@@ -14,7 +14,7 @@ import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, PlanView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
 
-interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null }
+interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
 interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
 interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null }
@@ -157,7 +157,7 @@ function ClientView({ id }: { id: string }) {
     <div className={`cl scr cp-${c?.partner.id ?? ''} ${dyn}`} style={pview && c ? ({ ['--acc' as any]: c.partner.color } as React.CSSProperties) : undefined}>
       <nav className="rail" aria-label="Menu Wazo du client">
         <Link href="/" className="back"><ArrowLeft size={15} />Espace {c?.partner.name ?? ''}</Link>
-        <div className="cid"><span className="mg2" style={{ background: c?.partner.color }}>{c?.partner.name.charAt(0) ?? '·'}</span><span><b>{c?.name ?? '…'}</b><small>{c?.city}</small></span></div>
+        <div className="cid"><span className="mg2" style={{ background: c?.partner.color }}>{c?.partner.name.charAt(0) ?? '·'}</span><span><b>{c?.name ?? '…'}</b><small>{c?.city}{(c?.sites?.length ?? 0) > 1 ? ` · ${c!.sites.length} sites` : ''}</small></span></div>
         {grFor(me.kind === 'GC').map(([head, items]) => (
           <div key={head} style={{ display: 'contents' }}>
             <p className="rg">{head}</p>
@@ -189,6 +189,9 @@ function ClientView({ id }: { id: string }) {
         </div>
         {edit && c && <div style={{ margin: '0 0 4px' }}><ClientForm partners={edit} initial={{ id: c.id, name: c.name, city: c.city, partnerId: c.partner.id, mainNumber: c.mainNumber ?? '', internalNote: c.internalNote ?? '', synapseId: c.synapseId ?? '' }}
           onCancel={() => setEdit(null)} onDone={(_, m) => { setEdit(null); say(m); loadC(); loadLogs(); }} /></div>}
+        {c?.synapseImport && c.synapseImport.warnings?.length > 0 && cfg?.draftBy === 'Synapse' && (
+          <details className="syni"><summary><ExternalLink size={15} /><b>Importé de Synapse</b>{c.synapseImport.warnings.length} point{c.synapseImport.warnings.length > 1 ? 's' : ''} à reprendre avant de publier<ChevronRight size={14} className="chv2" /></summary>
+            <ul>{c.synapseImport.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>)}
         {c?.internalNote && <div className="notei"><Lock size={16} /><b>Note interne GC</b>{c.internalNote}</div>}
 
         <div className="cb2">

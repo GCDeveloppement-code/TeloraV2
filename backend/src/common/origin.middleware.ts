@@ -7,6 +7,8 @@ import type { NextFunction, Request, Response } from 'express';
 export class OriginMiddleware implements NestMiddleware {
   use(req: Request, _res: Response, next: NextFunction) {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    // Synapse (serveur à serveur) : pas de cookie, donc pas de CSRF possible ; sa clé est vérifiée par SyncKeyGuard.
+    if (req.originalUrl.startsWith('/api/sync/')) return next();
     const expected = process.env.APP_ORIGIN;
     const origin = req.headers.origin;
     if (!expected || origin !== expected) throw new ForbiddenException('Origine refusée');

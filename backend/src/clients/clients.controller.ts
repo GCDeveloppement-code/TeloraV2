@@ -52,6 +52,7 @@ export class ClientsController {
     return {
       id: c.id, name: c.name, city: c.city, mainNumber: c.mainNumber, partner: { id: c.partner.id, name: c.partner.name, color: c.partner.color },
       internalNote: gc ? c.internalNote : null, synapseId: gc ? c.synapseId : null, synapseUrl: gc ? synapseUrl(c.synapseId) : null,
+      synapseImport: gc ? ((c.meta as any)?.synapse ?? null) : null, sites: (c.meta as any)?.sites ?? [],
     };
   }
 

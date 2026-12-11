@@ -31,30 +31,47 @@ identifiant plus tard (bouton « Modifier » de la fiche client).
   l'identifiant Synapse. Exemple : `https://synapse.exemple.fr/clients/{id}`.
   Sans identifiant ou sans cette variable, le bouton reste grisé.
 
-## Ce qu'il reste à faire pour la synchronisation
+## Bouton « Telora » de Synapse
 
-1. **Choisir le sens.** Il est recommandé que Synapse pousse vers Telora à chaque
-   création ou modification. Telora n'a alors aucun accès à donner à la base de
-   Synapse.
-2. **Authentifier Synapse.** Il faut une clé de service propre à Synapse, distincte
-   des comptes humains : un garde dédié qui compare l'empreinte de la clé, avec
-   une liste d'adresses IP autorisées et une limite de débit. L'acteur à passer au
-   service est `{ id: null, name: 'Synapse', kind: 'GC' }`, et l'historique
-   affichera « Synapse ».
-3. **Exposer deux routes**, qui appellent simplement le service existant :
-   - `PUT /api/sync/partners/:synapseId` → `createPartner` puis, si la fiche existe
-     déjà, `updatePartner` ;
-   - `PUT /api/sync/clients/:synapseId` → même chose avec `createClient` et
-     `updateClient`. Le partenaire est désigné par son `synapseId`, que la route
-     traduit en `partnerId`.
-4. **Suppression.** Elle n'est pas prévue : un client supprimé dans Synapse ne doit
-   jamais effacer sa téléphonie sans décision humaine. À trancher avec Geoffroy.
+Sur un plan d'appels dont la plateforme est « Wazo (Telora) », Synapse envoie :
 
-## Format attendu (proposition)
-
-```json
-PUT /api/sync/clients/CLI-4242
-{ "name": "Pharmacie du Centre", "city": "Cholet", "partnerSynapseId": "PART-12", "mainNumber": "02 41 00 00 00" }
+```
+PUT /api/sync/clients/<identifiant Synapse du client>
+Authorization: Bearer <SYNAPSE_SYNC_KEY>
+{ "name", "city", "mainNumber"?, "internalNote"?,
+  "partner": { "synapseId", "name", "color"? },
+  "sites": [ { "id", "nom", "plan": <données du plan d'appels Synapse> } ] }
 ```
 
-Réponse : `{ "id": "<uuid Telora>", "existing": true|false }`.
+Ce que fait Telora (`backend/src/sync/`) :
+
+1. **Partenaire** repris par son identifiant Synapse, ou par son nom s'il a été créé
+   à la main (il est alors relié), sinon créé.
+2. **Client** créé avec son tenant Wazo, ou mis à jour (nom, ville, numéro, partenaire).
+3. **Plan d'appels** converti en **brouillon** (`synapse-plan.ts`) : postes devenus
+   utilisateurs avec leur ligne, téléphones par MAC, messageries, groupes, files,
+   SVI, calendriers, numéros entrants et lignes directes (SDA). Rien n'est écrit
+   dans la téléphonie : le staging relit dans Telora et clique « Publier ».
+   Les téléphones sont créés et rattachés à leur ligne pendant la publication.
+4. **Multi-site** : tous les sites dans le même tenant, pour qu'ils s'appellent en
+   interne. Le site de chaque utilisateur est gardé par Telora, pas dans son nom.
+   Un numéro court en double entre deux sites est écarté et signalé.
+5. **Points à reprendre** : tout ce que Telora ne sait pas encore représenter
+   (annonces à enregistrer, horaires propres à un numéro, filtre appelant,
+   interrupteur, conférence, fax, bloc relié à aucun numéro…) est renvoyé à
+   Synapse et affiché sur la fiche client tant que le brouillon n'est pas publié.
+
+Garde-fous : clé de service comparée en temps constant, refus si elle n'est pas
+configurée, route exemptée du contrôle d'origine (pas de cookie), traces au nom
+« Synapse ». Un client **déjà en service** n'est jamais réécrit : sa fiche suit
+Synapse, mais le plan d'appels ne l'est plus, car la publication supprimerait ce
+qui n'est pas dans le brouillon.
+
+Réglages : `SYNAPSE_SYNC_KEY` (même valeur dans le `.env` de Telora et de Synapse,
+`openssl rand -hex 32`) et, côté Synapse, l'adresse de Telora.
+
+## Pas encore fait
+
+- Annonces : Synapse n'a que leur description ; les fichiers son se déposent dans Telora.
+- Suppression : un client supprimé dans Synapse n'efface jamais sa téléphonie.
+- Mise à jour d'un client déjà en service depuis Synapse.

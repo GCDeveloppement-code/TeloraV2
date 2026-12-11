@@ -9,12 +9,13 @@ import { ClientsModule } from './clients/clients.module';
 import { ConfigModule } from './config/config.module';
 import { OpsModule } from './ops/ops.module';
 import { AccountsModule } from './accounts/accounts.module';
+import { SyncModule } from './sync/sync.module';
 import { HealthController } from './health/health.controller';
 import { SessionGuard } from './auth/session.guard';
 import { OriginMiddleware } from './common/origin.middleware';
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), PrismaModule, AuditModule, AuthModule, WazoModule, ClientsModule, ConfigModule, OpsModule, AccountsModule],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), PrismaModule, AuditModule, AuthModule, WazoModule, ClientsModule, ConfigModule, OpsModule, AccountsModule, SyncModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
