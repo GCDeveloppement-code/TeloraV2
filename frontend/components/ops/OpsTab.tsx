@@ -5,7 +5,7 @@
 // direct dans Wazo par /clients/:id/ops/:écran.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDownLeft, ArrowUpRight, Ban, BookUser, Car, Cpu, FileText, Filter, Hash, Headphones, Loader2, Mail, Megaphone, Mic, Network,
+  ArrowDownLeft, ArrowUpRight, Ban, BookUser, Car, Cpu, FileText, Filter, Hash, Headphones, Loader2, Mail, Megaphone, Mic,
   Pause, Pencil, PhoneCall, PhoneIncoming, PhoneMissed, Play, Plus, RefreshCw, Route, Shield, ShieldAlert, Sparkles, UserRound, Users, Video, Wifi, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -111,17 +111,6 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
       </>);
     }
 
-
-    // ===== Lignes SIP =====
-    case 'lines':
-      return (<>{head}
-        {d.lines.length === 0 ? <Empty>Aucune ligne pour ce client.</Empty> : <div className="pairs stg">{d.lines.map((l: any) => (
-          <div className="hrow" key={l.lineId}>
-            <span className="node t-user uN"><Av who={l.who} /><span className="nt"><b>{l.who}</b><small>Utilisateur</small></span></span><span className="hw" />
-            <span className="node t-route"><span className="ni"><Network size={16} /></span><span className="nt"><span className="pk">Ligne SIP · {l.sip}</span><b className="mono">{l.ext}</b><small>Contexte {l.ctx} · {l.codec}</small></span></span><span className="hw" />
-            <button className={`node t-call pN ${l.st}`} onClick={() => onPoste(l.ext)} disabled={l.st === 'none'}><span className={`dot ${l.st}`} /><small>{l.model}</small></button>
-          </div>))}</div>}
-      </>);
 
     // ===== Filtrage d'appels =====
     case 'filt':
@@ -309,4 +298,4 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
   return <>{view}{edEl}</>;
 }
 
-export const OPS_TABS = ['prov', 'keys', 'pres', 'lines', 'filt', 'sb', 'pick', 'conf', 'park', 'page', 'dir', 'fax', 'codes', 'live', 'cdr', 'rec', 'stats', 'perm', 'block', 'alerts'];
+export const OPS_TABS = ['prov', 'keys', 'pres', 'filt', 'sb', 'pick', 'conf', 'park', 'page', 'dir', 'fax', 'codes', 'live', 'cdr', 'rec', 'stats', 'perm', 'block', 'alerts'];
