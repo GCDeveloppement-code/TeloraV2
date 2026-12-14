@@ -170,7 +170,7 @@ export class PhonebookService {
 
   async contacts(user: AuthUser, id: string, uuid: string, q: { search?: string; offset?: number; limit?: number }) {
     const x = await this.ctx(user, id); await this.book(x, uuid);
-    const p = new URLSearchParams({ limit: String(Math.min(q.limit ?? 50, 200)), offset: String(q.offset ?? 0), order: 'display_name', direction: 'asc' });
+    const p = new URLSearchParams({ limit: String(Math.min(q.limit ?? 50, 200)), offset: String(q.offset ?? 0), order: 'lastname', direction: 'asc' });
     if (q.search?.trim()) p.set('search', q.search.trim().slice(0, 80));
     const r = await this.wazo.get<any>(this.D(`/phonebooks/${uuid}/contacts?${p}`), x.t);
     return { total: r?.total ?? 0, filtered: r?.filtered ?? r?.total ?? 0, items: (r?.items ?? []).map((c: any) => ({ id: c.id, ...Object.fromEntries(FIELDS.map((f) => [f, c[f] ?? ''])), display_name: c.display_name ?? '' })) };
@@ -219,7 +219,7 @@ export class PhonebookService {
     const x = await this.ctx(user, id); const b = await this.book(x, uuid);
     const items: any[] = [];
     for (let off = 0; ; off += 500) {
-      const r = await this.wazo.get<any>(this.D(`/phonebooks/${uuid}/contacts?limit=500&offset=${off}&order=display_name`), x.t);
+      const r = await this.wazo.get<any>(this.D(`/phonebooks/${uuid}/contacts?limit=500&offset=${off}&order=lastname`), x.t);
       items.push(...(r?.items ?? [])); if ((r?.items ?? []).length < 500) break;
     }
     const head = 'Prénom;Nom;Société;Téléphone;Mobile;E-mail';

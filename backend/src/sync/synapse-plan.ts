@@ -1,4 +1,5 @@
 import type { Config, Dest, Grp, Hor, Ivr, Num, Queue, Vm } from '../config/config.types';
+import { isEmergency } from '../common/emergency';
 
 // Conversion du plan d'appels de Synapse (blocs reliés, ressources) en brouillon
 // Telora. Fonction pure : aucun appel à Wazo ici, le brouillon est relu par le
@@ -75,6 +76,7 @@ export function convertPlans(sites: SynSite[], base: Config, mainNumber: string 
     for (const p of P.ressources.postes) {
       const who = s(p.nom) || 'Sans nom', ext = DIGITS(s(p.numero));
       if (!ext) { warn(`Poste ${who} sans numéro court : ignoré`); continue; }
+      if (isEmergency(ext)) { warn(`Poste ${who} : ${ext} est un numéro d’urgence, à renuméroter dans Synapse`); continue; }
       if (extUsed.has(ext)) { warn(`Poste ${who} : le numéro ${ext} est déjà pris par ${extUsed.get(ext)}, à renuméroter dans Synapse`); continue; }
       extUsed.set(ext, who);
       const key = uKey(p.id);
