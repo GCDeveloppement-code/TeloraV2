@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import './telora.css';
 import './extra.css';
+import './schemas.css';
+import './rangement.css';
 
 export const metadata: Metadata = { title: 'Telora', description: 'Téléphonie Wazo opérée par GC Développement', robots: { index: false, follow: false } };
 

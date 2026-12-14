@@ -57,8 +57,41 @@ with sync_playwright() as p:
     sub('Historique', 'Versions')
     check(pg.locator('.tab2').first.inner_text().strip() != '', 'les versions s’affichent')
 
+    # ===== Navigation rangée et badges Brouillon / Immédiat =====
+    def subs(g):
+        pg.locator('.rail .mi', has_text=g).click(); pg.wait_for_timeout(400)
+        return [t.strip() for t in pg.locator('.sbn button').all_inner_texts()]
+    check(subs('Postes') == ['Postes', 'Lignes SIP', 'À attribuer', 'Touches de fonction'], 'les lignes SIP sont rangées dans Postes')
+    check(subs('Utilisateurs') == ['Utilisateurs', 'Présence et renvois', 'Filtrage d’appels'], 'le filtrage d’appels est rangé dans Utilisateurs')
+    check(pg.locator('.rail p.rg', has_text='Le suivi').locator('xpath=following-sibling::button[1]').inner_text().strip() == 'Activité', 'le trunk n’est plus dans « Le suivi »')
+    check(pg.locator('.sbn .mode.m-d').count() == 1 and pg.locator('.sbn .mode.m-i').count() == 2, 'badges brouillon et immédiat sur les sous-parties')
+
+    # ===== Plan d'appel en schéma : palette, lien glissé, liste, simulation =====
+    sub('Plan d’appel', 'Chemin des appels')
+    pg.wait_for_selector('.sb'); pg.wait_for_timeout(1200)
+    check(pg.locator('.sb').count() >= 8, f'plan d’appel en blocs ({pg.locator(".sb").count()} blocs)')
+    check(pg.locator('.react-flow__edge').count() >= 8, 'liens entre les blocs')
+    # Écran haut : tout le schéma tient dans le canevas, rien n'est caché par le défilement.
+    pg.set_viewport_size({'width': 1440, 'height': 1400}); pg.wait_for_timeout(400)
+    pg.get_by_role('button', name='Recentrer le schéma').click(); pg.wait_for_timeout(900)
+    pg.locator('.sx-main').scroll_into_view_if_needed(); pg.wait_for_timeout(300)
+    pg.locator('.sx-it', has_text='Équipe').drag_to(pg.locator('.sb', has_text='Bureaux').locator('.sb-r', has_text='Fermé')); pg.wait_for_timeout(900)
+    pg.set_viewport_size({'width': 1440, 'height': 900})
+    pg.get_by_role('tab', name='Liste').click(); pg.wait_for_timeout(600)
+    ferme = pg.locator('.sx-lr').filter(has=pg.locator('.lname', has_text='Bureaux')).locator('dd').nth(1).inner_text()
+    check('Équipe' in ferme, f'glisser un groupe de la palette sur la sortie « Fermé » ({ferme!r})')
+    pg.get_by_role('tab', name='Simuler').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.sx-steps li').count() >= 2 and pg.locator('.sx-res').count() == 1, 'simulation d’un appel pas à pas')
+    pg.locator('.sx-days button', has_text='Dim.').click(); pg.wait_for_timeout(400)
+    steps = ' '.join(pg.locator('.sx-steps li').all_inner_texts())
+    check('fermé' in steps and 'Équipe' in steps, f'le dimanche, l’appel suit la branche Fermé ({steps[:90]!r})')
+    shot('plan_simulation')
+    pg.get_by_role('tab', name='Schéma').click(); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name='Tout annuler').click(); pg.get_by_role('button', name='Oui, tout annuler').click(); pg.wait_for_timeout(1200)
+    check(pg.locator('.sb-chg').count() == 0, 'brouillon abandonné, plan revenu à la version publiée')
+
     # ===== Exploitation : chaque écran lit les données =====
-    tabs = [('Postes', 'À attribuer', 'prov'), ('Postes', 'Touches de fonction', 'keys'), ('Utilisateurs', 'Présence et renvois', 'pres'), ('Utilisateurs', 'Lignes SIP', 'lines'),
+    tabs = [('Postes', 'À attribuer', 'prov'), ('Postes', 'Touches de fonction', 'keys'), ('Utilisateurs', 'Présence et renvois', 'pres'), ('Postes', 'Lignes SIP', 'lines'),
             ('Utilisateurs', 'Filtrage d’appels', 'filt'), ('Features', 'Standard', 'sb'), ('Features', 'Interception', 'pick'), ('Services', 'Conférences', 'conf'), ('Services', 'Parking', 'park'),
             ('Services', 'Interphone', 'page'), ('Services', 'Annuaire', 'dir'), ('Services', 'Fax', 'fax'), ('Services', 'Codes de service', 'codes'), ('Activité', 'En direct', 'live'),
             ('Activité', 'Journal d’appels', 'cdr'), ('Activité', 'Enregistrements', 'rec'), ('Activité', 'Rapports', 'stats'), ('Sécurité', 'Droits d’appel', 'perm'),
@@ -98,7 +131,13 @@ with sync_playwright() as p:
     insp.get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(1000)
     check(pg.locator('.pcol').nth(2).locator('.pu', has_text='Accueil').count() == 1, 'renvoi immédiat enregistré')
     shot('pres-renvoi')
+    sub('Utilisateurs', 'Utilisateurs')
+    pg.locator('.uN', has_text='Dr Caillaud').click(); pg.wait_for_timeout(1200)
+    check('06 12 34 56 78' in pg.locator('.ufw').inner_text(), 'la fiche utilisateur montre ses renvois Wazo')
+    pg.locator('.ufw').get_by_role('button', name='Modifier les renvois').click(); pg.wait_for_timeout(1200)
+    check(pg.locator('.pz-insp h3', has_text='Dr Caillaud').count() == 1 and pg.locator('.pz-fb').count() == 1, 'renvois ouverts depuis la fiche, avec la suite du brouillon')
     sub('Sécurité', 'Droits d’appel')
+    check(pg.locator('.rsk .permN', has_text='Numéros surtaxés').count() == 1, 'numéros à risque réglés dans Sécurité, avec les droits d’appel')
     pg.locator('.permN', has_text='International pour la direction').click(); pg.wait_for_timeout(700)
     check('on' in (pg.locator('.permN', has_text='International pour la direction').get_attribute('class') or ''), 'activer un droit d’appel')
     sub('Activité', 'Enregistrements')
@@ -113,6 +152,7 @@ with sync_playwright() as p:
     # ===== Trunk : diagnostic, réparation, trunk UNYC simple, codecs, avancé, sortie, test =====
     sub('Trunk')
     check(pg.locator('.rail .mi', has_text='Raccordement').count() == 0, 'menu : « Trunk » remplace « Raccordement opérateur »')
+    check(pg.locator('.rk-risk').count() == 1, 'le trunk renvoie vers Sécurité pour les numéros à risque')
     pg.get_by_role('button', name='Tester').click(); pg.wait_for_timeout(900)
     check(pg.locator('.rk-res.bad').count() == 1, 'trunk : problèmes détectés sans contexte sortant')
     pg.locator('.rk-res').get_by_role('button', name='Réparer').click(); pg.wait_for_timeout(1500)

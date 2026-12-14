@@ -203,7 +203,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     let edv={on:false};
     const EDD=ED?draftOf(ED.t,ED.id):null;
     if(ED&&EDD){const d=EDD,t=ED.t,nm=t==='user'?'who':'name';
-      const dRow=(f,l)=>{const v=getF(d,f);return {f:f,l:l,dl:dl(v),ty:dty(v),tc:dtc(v),is:isT(v),open:ED.dpf===f,cls:ED.dpf===f?'on':'',edit:()=>setX({dpf:ED.dpf===f?'':f}),clear:()=>setF(f,null),canClear:f==='fwd'&&!!v};};
+      const dRow=(f,l)=>{const v=getF(d,f);const dv=f==='fwd'&&!v&&d.vm?{t:'vm',id:'vu'+ED.id}:v;/* sans renvoi : sa messagerie, par défaut */return {f:f,l:l,dl:dv!==v?'Sa messagerie':dl(v),ty:dv!==v?'Par défaut':dty(v),tc:dtc(dv),is:isT(dv),open:ED.dpf===f,cls:ED.dpf===f?'on':'',edit:()=>setX({dpf:ED.dpf===f?'':f}),clear:()=>setF(f,null),canClear:f==='fwd'&&!!v};};
       const dests=t==='grp'?[dRow('over','Si personne ne répond')]:t==='files'?[dRow('over','Si personne ne prend l’appel')]:t==='svi'?d.keys.map(k=>Object.assign(dRow('k:'+k.k,'Touche '+k.k),{isKey:true,rmKey:()=>{setD({keys:d.keys.filter(x=>x.k!==k.k)});if(ED.dpf==='k:'+k.k)setX({dpf:''});}})).concat([dRow('timeout','Si rien n’est tapé en 5 s'),dRow('invalid','Après 3 erreurs de saisie')]):t==='user'?[dRow('fwd','Si pas de réponse en 20 s')]:[];
       dests.forEach(x=>{if(x.isKey===undefined)x.isKey=false;if(!x.rmKey)x.rmKey=()=>{};});
       const ctx=t==='svi'?'svi':t==='user'?'fwd':'over';
