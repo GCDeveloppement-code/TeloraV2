@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
 import { ClientsService, type Poste } from '../clients/clients.service';
+import { DevicesService } from '../devices/devices.service';
 import type { AuthUser } from '../auth/auth.types';
 
 // Écrans d'exploitation d'un client : postes à attribuer, touches, présence,
@@ -58,7 +59,7 @@ export type Area = (typeof AREAS)[number];
 @Injectable()
 export class OpsService {
   private log = new Logger('Ops');
-  constructor(private prisma: PrismaService, private wazo: WazoService, private audit: AuditService, private clients: ClientsService) {}
+  constructor(private prisma: PrismaService, private wazo: WazoService, private audit: AuditService, private clients: ClientsService, private devices?: DevicesService) {}
 
   private async ctx(user: AuthUser, id: string, ip = ''): Promise<Ctx> {
     const c = (await this.clients.get(user, id)) as any;
@@ -143,8 +144,9 @@ export class OpsService {
     await this.trace(x, 'Poste attribué', `${deviceId} à ${who}`, async () => {
       if (!mine) await this.wazo.put(`/confd/1.1/devices/unallocated/${encodeURIComponent(deviceId)}`, undefined, x.t);
       await this.wazo.put(`/confd/1.1/lines/${lineId}/devices/${encodeURIComponent(deviceId)}`, undefined, x.t);
-      // Le poste recharge tout de suite sa configuration, sans attendre un redémarrage manuel.
-      await this.wazo.get(`/confd/1.1/devices/${encodeURIComponent(deviceId)}/synchronize`, x.t).catch(() => undefined);
+      // Identifiants d'administration propres à ce poste, puis renvoi immédiat de sa configuration.
+      if (this.devices) await this.devices.secure(user, id, deviceId, ip, true, true).catch((e) => this.log.warn(`Mot de passe du poste non posé : ${(e as Error).message}`));
+      else await this.wazo.get(`/confd/1.1/devices/${encodeURIComponent(deviceId)}/synchronize`, x.t).catch(() => undefined);
     });
     return { ok: true };
   }
