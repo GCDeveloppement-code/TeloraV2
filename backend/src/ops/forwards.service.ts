@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
@@ -254,25 +254,5 @@ export class ForwardsService {
       await this.wazo.put(`/confd/1.1/users/${uuid}/forwards`, body, x.t);
     }, { nePasDeranger: !!sv?.dnd?.enabled, ...Object.fromEntries(KINDS.map((k) => [k, !!cur?.[k]?.enabled])) }, { nePasDeranger: false, renvois: 'tous coupés' });
     return this.boardOf(x, E);
-  }
-
-  // GC : inclut dans le contexte interne des postes les contextes des sorties actives.
-  // Sans cette inclusion, Wazo ne trouve pas la sortie quand il compose le renvoi.
-  async linkOutcalls(user: AuthUser, id: string, ip: string) {
-    if (user.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC');
-    const x = await this.ctx(user, id, ip); const E = await this.env(x);
-    if (!E.incl) throw bad('Wazo n’indique pas les contextes inclus : à faire dans Wazo.');
-    const todo = new Map<string, Set<string>>();
-    for (const m of E.me.values()) if (m.ctx) for (const r of E.routes) if (r.enabled && r.trunks > 0) for (const p of r.patterns)
-      if (this.reach(E, m.ctx)(p.context) === false) { const s = todo.get(m.ctx) ?? new Set<string>(); s.add(p.context); todo.set(m.ctx, s); }
-    if (!todo.size) return this.boardOf(x, E);
-    for (const [ctx, outs] of todo) {
-      const c = E.ctxByName.get(ctx); if (!c) continue;
-      const ids = [...(c.contexts ?? []).map((i: any) => i.id ?? E.ctxByName.get(i.name)?.id), ...[...outs].map((o) => E.ctxByName.get(o)?.id)].filter((v) => v != null);
-      await this.trace(x, 'Sorties reliées aux postes', `${ctx} inclut ${[...outs].join(', ')}`,
-        () => this.wazo.put(`/confd/1.1/contexts/${c.id}/contexts`, { contexts: [...new Set(ids)].map((v) => ({ id: v })) }, x.t),
-        { inclus: (c.contexts ?? []).map((i: any) => i.name ?? i.id) }, { ajoutes: [...outs] });
-    }
-    return this.board(user, id);
   }
 }

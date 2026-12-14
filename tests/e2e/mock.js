@@ -73,7 +73,6 @@ const fws = new ForwardsService({ client: { update: async ({ data }) => { cmeta 
 // Présence et renvois : le vrai ForwardsService sur le même faux Wazo.
 async function presRoute(m, parts, b, ip) {
   if (m === 'GET' && parts[1] === 'board') return fws.board(ME, 'x');
-  if (m === 'POST' && parts[1] === 'outcalls') return fws.linkOutcalls(ME, 'x', ip);
   if (m === 'POST' && parts[2] === 'check') return fws.preview(ME, 'x', parts[1], b.destination);
   if (m === 'PUT' && parts[2] === 'state') return fws.setState(ME, 'x', parts[1], b.state, ip);
   if (m === 'PUT' && parts[2] === 'forwards') return parts[3] ? fws.setOne(ME, 'x', parts[1], parts[3], b, ip) : fws.setAll(ME, 'x', parts[1], b, ip);

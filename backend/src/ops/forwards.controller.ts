@@ -51,6 +51,4 @@ export class ForwardsController {
     return this.fw.setOne(u, id, user, kind as FwdKind, b, r.ip ?? '');
   }
 
-  @Post('outcalls/link') @HttpCode(200)
-  link(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() r: Request) { return this.fw.linkOutcalls(u, id, r.ip ?? ''); }
 }

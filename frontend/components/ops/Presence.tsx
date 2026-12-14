@@ -170,8 +170,8 @@ export function Presence({ id, say }: { id: string; say: (t: string) => void }) 
       <Bar onReload={load} rules={b.rules} />
       {b.out.msg && (
         <div className="pz-out" role="status"><TriangleAlert size={16} /><b>{b.out.msg}</b>
-          {b.out.canLink && <button className="btn sm2" disabled={pending === 'link'} onClick={async () => { setPending('link'); try { setB(await api<Board>(`${base}/outcalls/link`, { method: 'POST', body: {} })); say('Sortie opérateur reliée aux postes'); } catch (e: any) { say(`Échec : ${e.message}`); } setPending(null); }}>
-            {pending === 'link' ? <Loader2 size={14} className="spin" /> : <Link2 size={14} />}Relier la sortie aux postes</button>}
+          {b.out.canLink && <button className="btn sm2" disabled={pending === 'link'} onClick={async () => { setPending('link'); try { await api(`/clients/${id}/raccordement/reparer`, { method: 'POST', body: {} }); await load(); say('Raccordement réparé'); } catch (e: any) { say(`Échec : ${e.message}`); } setPending(null); }}>
+            {pending === 'link' ? <Loader2 size={14} className="spin" /> : <Link2 size={14} />}Réparer</button>}
         </div>)}
       <div className={`pz-main ${sel ? 'open' : ''}`}>
         <div className="prc pz-board" role="list" aria-label="Présence des personnes, par état">

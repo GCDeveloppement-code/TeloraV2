@@ -188,18 +188,13 @@ test('aucune sortie : le renvoi externe est enregistré mais signalé', async ()
   assert.equal(pv.status, 'ok'); assert.match(pv.warn, /ne pourra pas aboutir/);
 });
 
-test('sortie hors du contexte des postes : signalée, puis reliée par GC', async () => {
+test('sortie hors du contexte des postes : signalée, réparable par GC', async () => {
   const contexts = [{ id: 1, name: 'arcades-internal', type: 'internal', contexts: [] }, { id: 2, name: 'to-extern', type: 'outcall', contexts: [] }];
   const outcalls = [{ id: 1, label: 'Sortie France', enabled: true, extensions: [{ extension: { exten: '_0XXXXXXXXX', context: 'to-extern' } }], trunks: [{ id: 1 }] }];
-  const { fws, puts, log, uuid } = setup({ contexts, outcalls });
+  const { fws, uuid } = setup({ contexts, outcalls });
   const b = await fws.board(GC, 'c1');
   assert.match(b.people.find((p) => p.uuid === uuid(4)).warn, /inaccessible aux postes/);
   assert.equal(b.out.canLink, true);
-  await assert.rejects(fws.linkOutcalls(PART, 'c1', ''), (e) => e.getStatus() === 403);
-  const a = await fws.linkOutcalls(GC, 'c1', '');
-  assert.deepEqual(puts, [{ contexts: [{ id: 2 }] }]);
-  assert.equal(a.people.find((p) => p.uuid === uuid(4)).warn, null);
-  assert.equal(a.out.ok, true); assert.equal(log.at(-1).action, 'Sorties reliées aux postes');
 });
 
 test('numéro enregistré dans un format que la sortie ne reconnaît pas', async () => {
