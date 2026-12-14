@@ -67,7 +67,7 @@ chacune est tracée dans le journal des actions.
 | Écran | Wazo | Action possible |
 | --- | --- | --- |
 | À attribuer | `devices`, `lines`, `devices/unallocated` (GC seulement) | Attribuer un poste à une ligne libre (`PUT /devices/unallocated/{id}` puis `PUT /lines/{id}/devices/{id}`) |
-| Touches de fonction | `users/{uuid}/funckeys` | « Ajouter les collègues » : une touche de supervision par collègue, et retrait de toute touche vers le poste lui-même |
+| Touches de fonction | `users/{uuid}/funckeys` | Tous les types de touches : ajouter, modifier, supprimer, glisser-déposer, et « Ajouter les collègues » (jamais de touche vers le poste lui-même). Détail dans [touches-programmables.md](touches-programmables.md) |
 | Présence et renvois | `users/{uuid}/services`, `users/{uuid}/forwards` | Mettre ou retirer « Ne pas déranger » |
 | Lignes SIP | `lines`, `endpoints/sip/{uuid}` (codecs seulement, jamais les mots de passe) | Aller au poste |
 | Patron et secrétaire | `callfilters` | Lecture |

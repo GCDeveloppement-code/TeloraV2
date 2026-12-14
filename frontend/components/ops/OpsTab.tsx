@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
+import { Keys } from './Keys';
 
 type P = { uuid: string | null; who: string; ext: string; st: string };
 const LIVE = ['live', 'sb', 'park', 'conf'];
@@ -26,16 +27,16 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
-  const [keyUser, setKeyUser] = useState<string | null>(null);
   const [play, setPlay] = useState<string | null>(null);
   const [asg, setAsg] = useState<Record<string, string>>({});
   const audio = useRef<HTMLAudioElement | null>(null);
   const base = `/clients/${id}/ops`;
 
   const load = useCallback((quiet = false) => {
+    if (tab === 'keys') return Promise.resolve(); // l'écran Touches lit ses propres données (Keys.tsx)
     if (!quiet) { setD(null); setErr(''); }
-    return api(`${base}/${tab}${tab === 'keys' && keyUser ? `?user=${keyUser}` : ''}`).then((r) => { setD(r); setErr(''); }).catch((e) => setErr(e.message));
-  }, [base, tab, keyUser]);
+    return api(`${base}/${tab}`).then((r) => { setD(r); setErr(''); }).catch((e) => setErr(e.message));
+  }, [base, tab]);
 
   useEffect(() => { load(); }, [load]);
   // Les écrans « en direct » se rafraîchissent seuls toutes les 5 secondes.
@@ -63,6 +64,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
       <button className="btn ghost sm2" onClick={() => load(true)} aria-label="Relire dans Wazo"><RefreshCw size={14} />Relire</button>
     </div>
   );
+  if (tab === 'keys') return <Keys id={id} say={say} />;
   if (err) return <>{head}<p className="err">{err}</p></>;
   if (!d) return <>{head}<p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p></>;
 
@@ -91,25 +93,6 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         {d.running.length > 0 && (<><h3 className="sub3">En cours de mise en service</h3><div className="pairs">{d.running.map((r: any) => (
           <div className="prun" key={r.id}><span className="ni"><Wifi size={16} /></span><span className="nt"><b>{r.who}</b><small className="mono">{r.mac} · {r.model}</small></span>
             <span className="dots">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < r.step ? 'ok' : i === r.step ? 'cur' : ''} />)}</span><span className="stp">{steps[r.step]}</span></div>))}</div></>)}
-      </>);
-    }
-
-    // ===== Touches de fonction =====
-    case 'keys': {
-      const sel = d.sel;
-      return (<>{head}
-        {!sel ? <Empty>Aucun utilisateur n’a encore de poste.</Empty> : (<div className="flow">
-          <span className="node t-call wide"><span className="ni"><PhoneCall size={17} /></span><span className="nt"><span className="pk">Poste</span>
-            <select className="in" value={sel.uuid} onChange={(e) => setKeyUser(e.target.value)} aria-label="Poste à afficher">{d.choices.map((c: any) => <option key={c.uuid} value={c.uuid}>{c.ext} · {c.who}</option>)}</select>
-            <small>{sel.model}</small></span>
-            <button className="btn sm2" disabled={!!busy} onClick={() => run('blf', 'Touches de supervision mises à jour', () => api(`${base}/keys/${sel.uuid}/blf`, { method: 'POST', body: {} }))}>{busy === 'blf' ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}Ajouter les collègues</button>
-          </span>
-          {d.keys.length === 0 ? <><span className="vw" /><Empty>Aucune touche programmée sur ce poste.</Empty></> : (
-            <div className="fork stg">{d.keys.map((k: any) => (
-              <div className="branch" key={k.pos}><span className="bl mono">Touche {k.pos}</span><span className="vw" />
-                <span className={`node ${k.user ? 't-user' : k.type === 'Service' || k.type === 'Renvoi' ? 't-svc' : 't-ext'} kN ${k.self ? 'bad2' : ''}`}><Av who={k.who} /><span className="nt"><span className="pk">{k.type}</span><b>{k.who}</b>{k.self && <small className="err">Vers le poste lui-même : à retirer</small>}</span>{k.user && <span className={`dot ${k.st}`} />}</span></div>))}</div>)}
-        </div>)}
-        <Rule>« Ajouter les collègues » met une touche de supervision par collègue sur les touches libres, et retire toute touche qui pointe vers le poste lui-même. Les autres touches ne bougent pas.</Rule>
       </>);
     }
 
