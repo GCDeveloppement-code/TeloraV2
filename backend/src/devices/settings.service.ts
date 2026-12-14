@@ -1,0 +1,145 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { WazoService } from '../wazo/wazo.service';
+import { AuditService } from '../audit/audit.service';
+import { ClientsService } from '../clients/clients.service';
+import type { AuthUser } from '../auth/auth.types';
+import { cfgId } from './devices.service';
+import { ClockService } from './clock.service';
+import { brandOf, zoneOf } from './clock';
+import { ensureClientCfg, withClientParent } from './provd-chain';
+import { applyLevel, catalog, checkEffective, checkRaw, checkValues, diff, readLevel, type Row, type Values } from './phone-settings';
+
+// Réglages des postes d'un client (comptes GC) : un niveau commun au client et un
+// niveau propre à chaque poste, rangés dans les configurations wazo-provd
+// (voir provd-chain.ts et phone-settings.ts). Rien n'est stocké dans Telora, sauf
+// la liste des postes à resynchroniser la nuit.
+//
+// Appliquer : un poste ne lit sa configuration qu'à sa resynchronisation, qui le
+// redémarre et coupe un appel en cours. D'où le choix « maintenant » ou « cette nuit »
+// (tâche de nuit de l'heure des postes, vers 3 h).
+
+export type Apply = 'now' | 'night';
+export type SettingsInput = { set?: Record<string, unknown>; raw?: unknown; apply: Apply };
+type Dev = { id: string; mac?: string; vendor?: string; plugin?: string; model?: string; version?: string; ip?: string; status?: string; template_id?: string };
+type Ctx = { id: string; t: string; user: AuthUser; ip: string; meta: Record<string, unknown> };
+
+const bad = (fn: () => any) => { try { return fn(); } catch (e) { throw new BadRequestException((e as Error).message); } };
+
+@Injectable()
+export class SettingsService {
+  constructor(private prisma: PrismaService, private wazo: WazoService, private audit: AuditService, private clients: ClientsService, private clock: ClockService) {}
+
+  private gc(u: AuthUser) { if (u.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC'); }
+  private async ctx(user: AuthUser, id: string, ip = ''): Promise<Ctx> {
+    this.gc(user);
+    const c = (await this.clients.get(user, id)) as any;
+    return { id: c.id, t: c.wazoTenantUuid, user, ip, meta: (c.meta ?? {}) as Record<string, unknown> };
+  }
+  // after : valeur ou fonction, évaluée une fois l'action faite.
+  private async trace(x: Ctx, action: string, target: string, fn: () => Promise<unknown>, after: unknown) {
+    try { await fn(); await this.audit.log({ actorId: x.user.id, actorName: x.user.name, action, target, clientId: x.id, ip: x.ip, after: typeof after === 'function' ? after() : after }); }
+    catch (e) { await this.audit.log({ actorId: x.user.id, actorName: x.user.name, action, target, clientId: x.id, ip: x.ip, ok: false, after: { erreur: (e as Error).message } }); throw e; }
+  }
+  private cfg = async (id: string) => (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${id}`).catch(() => null))?.config ?? null;
+  private devices = async (t: string) => ((await this.wazo.get<{ items: Dev[] }>('/confd/1.1/devices', t))?.items ?? []).filter((d) => /^[0-9a-f]{32}$/.test(d.id ?? '') && d.status !== 'autoprov');
+  private pendingList = (x: Ctx) => (Array.isArray(x.meta.pendingSync) ? (x.meta.pendingSync as unknown[]).map(String) : []);
+  private async addPending(x: Ctx, ids: string[]) {
+    const cur = this.pendingList(x);
+    const next = cur.includes('*') || ids.includes('*') ? ['*'] : [...new Set([...cur, ...ids])];
+    await this.prisma.client.update({ where: { id: x.id }, data: { meta: { ...x.meta, pendingSync: next } } as any });
+  }
+  private sync = (x: Ctx, id: string) => this.wazo.get(`/confd/1.1/devices/${id}/synchronize`, x.t).then(() => true, () => false);
+
+  catalog() { return catalog(); }
+
+  // ===== Niveau client =====
+  async client(user: AuthUser, id: string) {
+    const x = await this.ctx(user, id);
+    const cli = await ensureClientCfg(this.wazo, x.t);
+    const devs = await this.devices(x.t);
+    return { ...readLevel((await this.cfg(cli))?.raw_config), pending: this.pendingList(x).includes('*'), devices: devs.length,
+      brands: [...new Set(devs.map((d) => brandOf(d)))] };
+  }
+
+  async saveClient(user: AuthUser, id: string, b: SettingsInput, ip: string) {
+    const x = await this.ctx(user, id, ip);
+    const set: Values = bad(() => checkValues(b.set ?? {})); const raw: Row[] = bad(() => checkRaw(b.raw));
+    bad(() => checkEffective(set));
+    const cli = await ensureClientCfg(this.wazo, x.t);
+    const cur = await this.cfg(cli);
+    if (!cur) throw new BadRequestException('Configuration du client introuvable dans Wazo');
+    const before = readLevel(cur.raw_config);
+    const changes = diff(before, { set, raw });
+    let r = { postes: 0, envoyes: 0, echecs: 0 };
+    await this.trace(x, 'Réglages des postes du client modifiés', b.apply === 'now' ? 'appliqués maintenant' : 'appliqués cette nuit', async () => {
+      await this.wazo.provd('PUT', `/cfg_mgr/configs/${cli}`, { config: { ...cur, raw_config: applyLevel(cur.raw_config, 'client', set, raw) } });
+      r = await this.attachAll(x, cli, b.apply);
+      if (b.apply === 'night') await this.addPending(x, ['*']);
+    }, () => ({ changements: changes, ...r }));
+    return { ...(await this.client(user, id)), ...r };
+  }
+
+  // Chaque poste du client hérite de la configuration du client : une configuration
+  // propre est créée si besoin (avec l'heure), et d'anciennes valeurs posées
+  // automatiquement (langue) sont retirées pour ne pas masquer celles du client.
+  private async attachAll(x: Ctx, cli: string, apply: Apply) {
+    const r = { postes: 0, envoyes: 0, echecs: 0 };
+    const zone = zoneOf(x.meta);
+    for (const d of await this.devices(x.t)) {
+      try {
+        await this.clock.applyDevice(x.t, zone, d);
+        const own = await this.cfg(cfgId(d.id));
+        if (own) {
+          const lv = readLevel(own.raw_config);
+          const next = { ...own, parent_ids: withClientParent(own.parent_ids, cli), raw_config: applyLevel(own.raw_config, 'device', lv.set, lv.raw) };
+          if (JSON.stringify(next) !== JSON.stringify(own)) await this.wazo.provd('PUT', `/cfg_mgr/configs/${own.id}`, { config: next });
+        }
+        r.postes++;
+        if (apply === 'now') { if (await this.sync(x, d.id)) r.envoyes++; else r.echecs++; }
+      } catch { r.echecs++; }
+    }
+    return r;
+  }
+
+  // ===== Niveau poste =====
+  private async device(x: Ctx, deviceId: string) {
+    if (!/^[0-9a-f]{32}$/.test(deviceId)) throw new NotFoundException();
+    return this.wazo.get<Dev>(`/confd/1.1/devices/${deviceId}`, x.t).catch(() => { throw new NotFoundException('Poste introuvable'); });
+  }
+
+  async deviceSettings(user: AuthUser, id: string, deviceId: string) {
+    const x = await this.ctx(user, id);
+    const d = await this.device(x, deviceId);
+    const cli = await ensureClientCfg(this.wazo, x.t);
+    const own = d.template_id === cfgId(deviceId) ? await this.cfg(cfgId(deviceId)) : null;
+    return {
+      client: readLevel((await this.cfg(cli))?.raw_config), own: readLevel(own?.raw_config), brand: brandOf(d),
+      model: `${d.vendor ?? ''} ${d.model ?? ''}`.trim(), version: d.version ?? '', mac: d.mac ?? '', ip: d.ip ?? '',
+      waiting: d.status === 'autoprov', pending: this.pendingList(x).some((p) => p === '*' || p === deviceId),
+    };
+  }
+
+  async saveDevice(user: AuthUser, id: string, deviceId: string, b: SettingsInput, ip: string) {
+    const x = await this.ctx(user, id, ip);
+    const d = await this.device(x, deviceId);
+    if (d.status === 'autoprov') throw new BadRequestException('Poste en attente : attribue-le d’abord à une ligne');
+    const set: Values = bad(() => checkValues(b.set ?? {})); const raw: Row[] = bad(() => checkRaw(b.raw));
+    const cli = await ensureClientCfg(this.wazo, x.t);
+    const client = readLevel((await this.cfg(cli))?.raw_config);
+    bad(() => checkEffective({ ...client.set, ...set }));
+    const label = `${`${d.vendor ?? ''} ${d.model ?? ''}`.trim() || 'Poste'} ${d.mac ?? deviceId}`;
+    const before = readLevel((d.template_id === cfgId(deviceId) ? await this.cfg(cfgId(deviceId)) : null)?.raw_config);
+    let sent = false;
+    await this.trace(x, 'Réglages du poste modifiés', label, async () => {
+      // Configuration propre au poste, créée avec l'heure si le poste n'en a pas encore.
+      await this.clock.applyDevice(x.t, zoneOf(x.meta), d);
+      const own = await this.cfg(cfgId(deviceId));
+      if (!own) throw new BadRequestException('Configuration du poste introuvable dans Wazo');
+      await this.wazo.provd('PUT', `/cfg_mgr/configs/${own.id}`, { config: { ...own, parent_ids: withClientParent(own.parent_ids, cli), raw_config: applyLevel(own.raw_config, 'device', set, raw) } });
+      if (b.apply === 'now') sent = await this.sync(x, deviceId);
+      else await this.addPending(x, [deviceId]);
+    }, { changements: diff(before, { set, raw }), application: b.apply === 'now' ? 'maintenant' : 'cette nuit' });
+    return { ...(await this.deviceSettings(user, id, deviceId)), sent };
+  }
+}

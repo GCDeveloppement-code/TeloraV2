@@ -5,6 +5,8 @@ import { DevicesController } from './devices.controller';
 import { DevicesService } from './devices.service';
 import { ClockController } from './clock.controller';
 import { ClockService } from './clock.service';
+import { SettingsController } from './settings.controller';
+import { SettingsService } from './settings.service';
 
-@Module({ imports: [ClientsModule, AuthModule], controllers: [DevicesController, ClockController], providers: [DevicesService, ClockService], exports: [DevicesService] })
+@Module({ imports: [ClientsModule, AuthModule], controllers: [SettingsController, DevicesController, ClockController], providers: [DevicesService, ClockService, SettingsService], exports: [DevicesService] })
 export class DevicesModule {}

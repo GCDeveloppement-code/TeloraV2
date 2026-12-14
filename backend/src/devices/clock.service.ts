@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import { cfgId, editableDevice } from './devices.service';
+import { ensureClientCfg, withClientParent } from './provd-chain';
 import { clockRaw, describe, LOCALE, ntpServer, parisNow, sameClock, withClock, type Zone, zoneById, zoneOf, ZONES } from './clock';
 
 // Heure des postes d'un client : fuseau réglable par client (Europe/Paris par défaut),
@@ -44,12 +45,13 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
     const id = cfgId(d.id); const own = d.template_id === id;
     const cur = (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${id}`).catch(() => null))?.config;
     if (own && cur && sameClock(cur.raw_config, want)) return 'same';
-    if (cur) await this.wazo.provd('PUT', `/cfg_mgr/configs/${id}`, { config: { ...cur, raw_config: withClock(cur.raw_config, want) } });
+    const cli = await ensureClientCfg(this.wazo, t);
+    if (cur) await this.wazo.provd('PUT', `/cfg_mgr/configs/${id}`, { config: { ...cur, parent_ids: withClientParent(cur.parent_ids, cli), raw_config: withClock(cur.raw_config, want) } });
     else {
       // Pas encore de configuration propre : on la crée avec seulement l'heure. Le mot de passe
-      // reste celui du modèle actuel du poste, qui devient son parent.
-      const parent = d.template_id && d.template_id !== id ? d.template_id : 'defaultconfigdevice';
-      await this.wazo.provd('POST', '/cfg_mgr/configs', { config: { id, label: `Telora ${d.mac ?? d.id}`, X_type: 'device', parent_ids: [parent], raw_config: want, deletable: true } });
+      // reste celui du modèle actuel du poste, gardé en parent derrière la configuration du client.
+      const parent = d.template_id && d.template_id !== id ? [d.template_id] : [];
+      await this.wazo.provd('POST', '/cfg_mgr/configs', { config: { id, label: `Telora ${d.mac ?? d.id}`, X_type: 'device', parent_ids: withClientParent(parent, cli), raw_config: want, deletable: true } });
     }
     if (!own) await this.wazo.put(`/confd/1.1/devices/${d.id}`, { ...editableDevice(d), template_id: id }, t);
     return 'written';
@@ -129,8 +131,25 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
         total += r.corriges;
         await this.audit.log({ actorId: null, actorName: SYSTEM, action: 'Heure des postes corrigée (nuit)', target: `${zone.l} (${zone.id})`, clientId: c.id, ok: r.echecs === 0, after: r });
       }
+      await this.pending(c).catch((e) => this.log.warn(`Client ${c.id}, réglages en attente : ${(e as Error).message}`));
     }
     if (total) this.log.log(`${total} poste(s) remis à l'heure`);
     return total;
+  }
+
+  // Réglages des postes enregistrés « pour cette nuit » (SettingsService) : les postes
+  // concernés relisent leur configuration, puis la liste est vidée.
+  async pending(c: { id: string; wazoTenantUuid: string; meta: unknown }) {
+    const meta = (c.meta ?? {}) as Record<string, unknown>;
+    const want = Array.isArray(meta.pendingSync) ? (meta.pendingSync as unknown[]).map(String) : [];
+    if (!want.length) return 0;
+    const all = want.includes('*');
+    const devs = (await this.devices(c.wazoTenantUuid)).filter((d) => d.status !== 'autoprov' && (all || want.includes(d.id)));
+    let ok = 0, ko = 0;
+    for (const d of devs) await this.sync(c.wazoTenantUuid, d.id).then(() => ok++, () => ko++);
+    const { pendingSync: _p, ...rest } = meta;
+    await this.prisma.client.update({ where: { id: c.id }, data: { meta: rest } as any });
+    await this.audit.log({ actorId: null, actorName: SYSTEM, action: 'Réglages des postes envoyés (nuit)', target: `${ok} poste(s)`, clientId: c.id, ok: ko === 0, after: { envoyes: ok, echecs: ko } });
+    return ok;
   }
 }

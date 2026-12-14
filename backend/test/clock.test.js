@@ -58,7 +58,8 @@ test('réglages par marque', () => {
   assert.equal(y.timezone, undefined, 'Yealink : pas de timezone générique, sinon le greffon remet sa règle de l’année');
   assert.equal(y.XX_timezone, ['local_time.time_zone = +1', 'local_time.time_zone_name = France(Paris)', 'local_time.summer_time = 1', 'local_time.dst_time_type = 1',
     'local_time.start_time = 3/5/7/2', 'local_time.end_time = 10/5/7/3', 'local_time.offset_time = 60'].join('\n'));
-  assert.deepEqual({ ntp_enabled: y.ntp_enabled, ntp_ip: y.ntp_ip, locale: y.locale }, { ntp_enabled: true, ntp_ip: 'fr.pool.ntp.org', locale: 'fr_FR' });
+  assert.deepEqual({ ntp_enabled: y.ntp_enabled, ntp_ip: y.ntp_ip }, { ntp_enabled: true, ntp_ip: 'fr.pool.ntp.org' });
+  assert.equal(y.locale, undefined, 'la langue se règle dans Réglages des postes, plus avec l’heure');
   assert.equal(C.clockRaw(C.zoneById('America/Martinique'), { vendor: 'Yealink' }).XX_timezone, 'local_time.time_zone = -4\nlocal_time.summer_time = 0');
 
   const f = C.clockRaw(PARIS, { vendor: 'Fanvil', plugin: 'wazo-fanvil-serie-x' });
@@ -72,7 +73,7 @@ test('réglages par marque', () => {
   assert.equal(g.timezone, 'Europe/Brussels'); assert.equal(g.XX_timezone, 'CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00');
   assert.ok(C.ZONES.every((z) => /^[A-Za-z0-9,.:/+-]+$/.test(z.posix)), 'règle Grandstream sans caractère à échapper dans le XML');
 
-  assert.deepEqual(C.clockRaw(PARIS, {}), { ntp_enabled: true, ntp_ip: 'fr.pool.ntp.org', locale: 'fr_FR', timezone: 'Europe/Paris' }, 'marque inconnue : paramètre générique');
+  assert.deepEqual(C.clockRaw(PARIS, {}), { ntp_enabled: true, ntp_ip: 'fr.pool.ntp.org', timezone: 'Europe/Paris' }, 'marque inconnue : paramètre générique');
 });
 
 test('serveur NTP réglable, valeur douteuse ignorée', () => {
@@ -100,7 +101,8 @@ test('ancien poste sans configuration propre : l’heure est posée, le mot de p
   const d = f.devices[0];
   assert.equal(await clock.applyDevice('T1', PARIS, d), 'written');
   const cfg = f.configs[cfgId(A)];
-  assert.equal(d.template_id, cfgId(A)); assert.deepEqual(cfg.parent_ids, ['defaultconfigdevice']);
+  assert.equal(d.template_id, cfgId(A)); assert.deepEqual(cfg.parent_ids, ['telora-cli-T1']);
+  assert.deepEqual(f.configs['telora-cli-T1'].parent_ids, ['defaultconfigdevice'], 'la configuration du client hérite de Wazo');
   assert.equal(cfg.raw_config.admin_password, undefined); assert.match(cfg.raw_config.XX_timezone, /time_zone = \+1/);
   assert.equal(await clock.applyDevice('T1', PARIS, d), 'same', 'rien à réécrire la deuxième fois');
   assert.deepEqual(await devices.access(GC, 'c1', A), { secured: false, username: 'admin' });

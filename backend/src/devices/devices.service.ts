@@ -7,6 +7,8 @@ import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import { provisioningKey } from './tenant-net';
 import { clockRaw, withClock, zoneOf } from './clock';
+import { effectiveCreds, ensureClientCfg, withClientParent } from './provd-chain';
+import { EXTRA, META, STD_KEYS } from './phone-settings';
 
 // Maintenance des postes physiques.
 // - Mot de passe d'administration propre à chaque poste : une configuration
@@ -112,14 +114,15 @@ export class DevicesService {
 
   // Configuration provd propre au poste (identifiants + heure du client), posée comme
   // modèle du poste, puis resynchronisation. Renvoie la configuration d'avant, s'il y en avait une.
-  private async writeOwn(x: Ctx, d: any, deviceId: string, creds: Record<string, string>) {
+  private async writeOwn(x: Ctx, d: any, deviceId: string, creds: Record<string, string>, settings: Record<string, unknown> = {}) {
     // Sans clé pour ce client, Wazo refuse de configurer le poste quand la clé est exigée.
     await provisioningKey(this.wazo, x.t).catch(() => undefined);
     // Le poste reçoit aussi l'heure du client (fuseau, heure d'été, NTP) : voir clock.ts.
     const prev = (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${cfgId(deviceId)}`).catch(() => null))?.config;
-    const raw = { ...withClock(prev?.raw_config, clockRaw(zoneOf(x.meta), d)), ...creds };
-    const parent = d.template_id && d.template_id !== cfgId(deviceId) ? d.template_id : 'defaultconfigdevice';
-    const config = { id: cfgId(deviceId), label: `Telora ${d.mac ?? deviceId}`, X_type: 'device', parent_ids: prev?.parent_ids?.length ? prev.parent_ids : [parent], raw_config: raw, deletable: true };
+    const raw = { ...withClock(prev?.raw_config, clockRaw(zoneOf(x.meta), d)), ...settings, ...creds };
+    const cli = await ensureClientCfg(this.wazo, x.t);
+    const parent = prev?.parent_ids?.length ? prev.parent_ids : d.template_id && d.template_id !== cfgId(deviceId) ? [d.template_id] : [];
+    const config = { id: cfgId(deviceId), label: `Telora ${d.mac ?? deviceId}`, X_type: 'device', parent_ids: withClientParent(parent, cli), raw_config: raw, deletable: true };
     await this.wazo.provd(prev ? 'PUT' : 'POST', prev ? `/cfg_mgr/configs/${cfgId(deviceId)}` : '/cfg_mgr/configs', { config });
     if (d.template_id !== cfgId(deviceId)) await this.wazo.put(`/confd/1.1/devices/${deviceId}`, { ...editableDevice(d), template_id: cfgId(deviceId) }, x.t);
     await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
@@ -133,9 +136,9 @@ export class DevicesService {
     await this.auth.confirmCode(user, code, ip, `mot de passe du poste ${d.mac ?? deviceId}`);
     const mine = await this.ownConfig(d, deviceId);
     const own = !!mine?.raw_config?.admin_password;
-    // Sans mot de passe propre, c'est celui du modèle dont hérite le poste.
-    const from = mine ? mine.parent_ids?.[0] : d.template_id;
-    const raw = own ? mine.raw_config : (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${from || 'defaultconfigdevice'}`))?.config?.raw_config ?? {};
+    // Sans mot de passe propre, c'est celui du premier modèle de la chaîne qui en a un
+    // (client, puis Wazo).
+    const raw = own ? mine.raw_config : await effectiveCreds(this.wazo, mine ? cfgId(deviceId) : d.template_id || 'defaultconfigdevice');
     await this.log(x, 'Mot de passe du poste consulté', `${d.model ?? 'Poste'} ${d.mac ?? deviceId}`);
     return { username: raw.admin_username || 'admin', password: raw.admin_password || 'admin', shared: !own };
   }
@@ -240,6 +243,9 @@ export class DevicesService {
 
     // Mot de passe d'accès de l'ancien poste (configuration provd propre), lu avant qu'il ne quitte sa ligne.
     const own = (await this.ownConfig(old, deviceId))?.raw_config;
+    // Les réglages propres à l'ancien poste (langue, VLAN, Yealink...) suivent aussi.
+    const settings: Record<string, unknown> = {};
+    for (const k of [...STD_KEYS, META.set, META.raw, EXTRA.device]) if (own?.[k] !== undefined) settings[k] = own[k];
     const creds = own?.admin_password
       ? { admin_username: own.admin_username || 'admin', admin_password: own.admin_password, user_username: own.user_username || 'user', user_password: own.user_password || genPassword() }
       : null;
@@ -261,7 +267,7 @@ export class DevicesService {
     // Le mot de passe suit le poste ; à défaut, le nouveau reçoit le sien.
     const fresh = await this.wazo.get<any>(`/confd/1.1/devices/${neo.id}`, x.t);
     let pw: 'conservé' | 'nouveau' | 'non posé' = creds ? 'conservé' : 'nouveau';
-    try { await this.writeOwn(x, fresh, neo.id, creds ?? { admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() }); }
+    try { await this.writeOwn(x, fresh, neo.id, creds ?? { admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() }, settings); }
     catch (e) { pw = 'non posé'; await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Mot de passe du poste non posé', target: this.name(fresh), clientId: x.id, ip, ok: false, after: { erreur: (e as Error).message } }).catch(() => undefined); }
     await this.dropOwn(deviceId);
     let removed = false;
