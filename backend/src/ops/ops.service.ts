@@ -143,6 +143,8 @@ export class OpsService {
     await this.trace(x, 'Poste attribué', `${deviceId} à ${who}`, async () => {
       if (!mine) await this.wazo.put(`/confd/1.1/devices/unallocated/${encodeURIComponent(deviceId)}`, undefined, x.t);
       await this.wazo.put(`/confd/1.1/lines/${lineId}/devices/${encodeURIComponent(deviceId)}`, undefined, x.t);
+      // Le poste recharge tout de suite sa configuration, sans attendre un redémarrage manuel.
+      await this.wazo.get(`/confd/1.1/devices/${encodeURIComponent(deviceId)}/synchronize`, x.t).catch(() => undefined);
     });
     return { ok: true };
   }

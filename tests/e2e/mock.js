@@ -15,6 +15,9 @@ const { AccountsService } = require(path.join(B, 'dist/accounts/accounts.service
 const { AuthService } = require(path.join(B, 'dist/auth/auth.service.js'));
 const adb = require(path.join(B, 'test/fake-db.js')).fakeDb();
 const auditLog = { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) };
+const { PhonebookService } = require(path.join(B, 'dist/phonebook/phonebook.service.js'));
+const FDIRD = require(path.join(B, 'test/fake-dird.js')).createDird();
+const books = new PhonebookService(FDIRD.wazo, auditLog, { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: 'T-arcades' }) });
 const accounts = new AccountsService(adb, auditLog); const authS = new AuthService(adb, auditLog);
 // Annuaire : le vrai DirectoryService sur une base et un Wazo en mémoire.
 const { DirectoryService } = require(path.join(B, 'dist/clients/directory.service.js'));
@@ -68,6 +71,16 @@ http.createServer((req, res) => {
     const u = req.url.replace(/^\/api/, ''); const b = body && req.headers['content-type']?.includes('json') ? JSON.parse(body) : {};
     if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true });
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
+    let pm;
+    if ((pm = u.match(/^\/clients\/[\w-]+\/phonebooks(?:\/([\w-]+))?(?:\/(contacts|import|export))?(?:\/([\w-]+))?(?:\?(.*))?$/))) {
+      const [, bk, sub, cid, qs] = pm; const M = req.method, ip = '127.0.0.1', id = 'x';
+      if (!bk) return wrap(res, M === 'POST' ? books.create(ME, id, b, ip) : books.list(ME, id));
+      if (!sub) return wrap(res, M === 'PUT' ? books.update(ME, id, bk, b, ip) : books.remove(ME, id, bk, ip));
+      if (sub === 'import') return wrap(res, books.importCsv(ME, id, bk, Buffer.from(body, 'utf8'), ip));
+      if (sub === 'export') return books.exportCsv(ME, id, bk).then((f) => { res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="export.csv"' }); res.end(f.body); });
+      if (!cid) return wrap(res, M === 'POST' ? books.addContact(ME, id, bk, b, ip) : books.contacts(ME, id, bk, { search: new URLSearchParams(qs ?? '').get('search') ?? '' }));
+      return wrap(res, M === 'PUT' ? books.updateContact(ME, id, bk, cid, b, ip) : books.removeContact(ME, id, bk, cid, ip));
+    }
     if (u === '/clients' && req.method === 'POST') return wrap(res, dir.createClient(ME, b, '127.0.0.1'));
     if (u === '/clients') return send(res, 200, [{ id: client.id, name: client.name, city: client.city, partner: client.partner, mainNumber: client.mainNumber, total: 5, reg: 4, off: 1, fail: 0, wazoOk: true },
       ...FD.clients.map((c) => ({ ...asClient(c), total: 0, reg: 0, off: 0, fail: 0, wazoOk: true }))]);

@@ -19,6 +19,8 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '512kb' });
   // Sons et musiques d'attente : fichier brut, 10 Mo au plus.
   app.useBodyParser('raw', { type: 'application/octet-stream', limit: '10mb' });
+  // Import d'annuaire : CSV brut, 5 Mo au plus.
+  app.useBodyParser('raw', { type: 'text/csv', limit: '5mb' });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   await app.listen(3001, '0.0.0.0');
 }

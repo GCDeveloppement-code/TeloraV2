@@ -93,6 +93,28 @@ with sync_playwright() as p:
     pg.locator('.alN', has_text='plus d’une heure').click(); pg.wait_for_timeout(800)
     check(pg.locator('.tle', has_text='plus d’une heure').count() >= 1, 'alerte activée et détectée')
 
+    # ===== Annuaire téléphonique : annuaire, contacts, import CSV =====
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600)
+    sub('Services', 'Annuaire')
+    pg.get_by_role('button', name='Nouvel annuaire').click()
+    pg.get_by_label('Nom de l’annuaire').fill('Laboratoires'); pg.get_by_role('button', name='Créer').click(); pg.wait_for_timeout(900)
+    check('sur les postes' in pg.locator('.abb', has_text='Laboratoires').inner_text(), 'annuaire créé et publié sur les postes')
+    pg.get_by_role('button', name='Ajouter un contact').click()
+    pg.get_by_label('Prénom').fill('Jean'); pg.get_by_label('Nom', exact=True).fill('Durand'); pg.get_by_label('Société').fill('Labo Ouest'); pg.get_by_label('Téléphone').fill('02 41 55 66 77')
+    pg.locator('.abcf').get_by_role('button', name='Ajouter').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.abcr', has_text='Jean Durand (Labo Ouest)').count() == 1, 'contact ajouté')
+    import tempfile
+    f = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8'); f.write('Prénom;Nom;Société;Téléphone;Mobile;E-mail\nMarie;Petit;;0240112233;;marie@ex.fr\n;;Pharmacie Centrale;0241000000;;\nSans;Numéro;;;;\n'); f.close()
+    pg.locator('.abt input[type=file]').set_input_files(f.name); pg.wait_for_timeout(1200)
+    check('2 importés, 1 ligne ignorée' in pg.locator('.abr').inner_text(), 'import CSV avec ligne refusée expliquée')
+    pg.get_by_label('Rechercher un contact').fill('pharma'); pg.wait_for_timeout(700)
+    check(pg.locator('.abcr').count() == 1, 'recherche dans l’annuaire')
+    pg.get_by_label('Rechercher un contact').fill(''); pg.wait_for_timeout(700)
+    pg.once('dialog', lambda d: d.accept())
+    pg.get_by_role('button', name='Supprimer Marie Petit').click(); pg.wait_for_timeout(800)
+    check(pg.locator('.abcr').count() == 2, 'contact supprimé')
+    shot('annuaire')
+
     # ===== Comptes : ajout d'un compte partenaire, invitation, désactivation =====
     pg.goto(BASE + '/'); pg.wait_for_selector('.side'); pg.wait_for_timeout(600)
     pg.locator('.side a', has_text='Comptes').click(); pg.wait_for_selector('.acr'); pg.wait_for_timeout(500)

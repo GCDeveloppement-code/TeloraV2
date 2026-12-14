@@ -12,6 +12,7 @@ import { ClientForm } from '@/components/directory/forms';
 import { WazoPill } from '@/components/Brand';
 import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
+import { Phonebook } from '@/components/ops/Phonebook';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, PlanView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null }
@@ -199,7 +200,8 @@ function ClientView({ id }: { id: string }) {
           <div className="tab2" key={tab}>
             {!sub[2] && (
               <div className="node t-ext" style={{ maxWidth: 600 }}><span className="ni"><Clock size={17} /></span><span className="nt"><b>{sub[1]} : pas encore branché sur Wazo</b><small>Cet écran arrive dans un prochain lot. Il existe dans la maquette, mais ici rien n’est affiché tant qu’il ne lit pas les vraies données de Wazo.</small></span></div>)}
-            {OPS_TABS.includes(tab) && c && (tab !== 'out' || me.kind === 'GC') && (
+            {tab === 'dir' && c && <Phonebook id={id} say={say} />}
+            {OPS_TABS.includes(tab) && tab !== 'dir' && c && (tab !== 'out' || me.kind === 'GC') && (
               <OpsTab tab={tab} id={id} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />)}
             {sub[2] && needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
 

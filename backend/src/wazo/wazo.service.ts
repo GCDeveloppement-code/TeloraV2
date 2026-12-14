@@ -77,9 +77,10 @@ export class WazoService {
   }
 
   // Envoi d'un fichier (sons, musiques d'attente).
-  async raw(method: string, path: string, body: Buffer, tenant: string) {
-    const r = await fetch(`${this.base}/api${path}`, { method, dispatcher: this.dispatcher, body, headers: { 'X-Auth-Token': await this.getToken(), 'Wazo-Tenant': tenant, 'Content-Type': 'application/octet-stream' } });
+  async raw<T = any>(method: string, path: string, body: Buffer, tenant: string, type = 'application/octet-stream'): Promise<T | undefined> {
+    const r = await fetch(`${this.base}/api${path}`, { method, dispatcher: this.dispatcher, body, headers: { 'X-Auth-Token': await this.getToken(), 'Wazo-Tenant': tenant, 'Content-Type': type } });
     if (!r.ok) { const txt = await r.text(); this.log.warn(`${method} ${path} -> ${r.status} ${txt.slice(0, 300)}`); throw new BadGatewayException(`Wazo a refusé le fichier (${r.status})`); }
+    return (await r.json().catch(() => undefined)) as T | undefined;
   }
 
   // Lecture d'un fichier (enregistrements d'appels) : renvoyé tel quel.
