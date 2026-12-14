@@ -40,7 +40,7 @@ const GR: [string, [string, string, Ic, string, [string, string, boolean][]][]][
     ['act', 'Activité', BarChart3, 'Ce qui se passe maintenant, et ce qui s’est passé.', [['live', 'En direct', true], ['cdr', 'Journal d’appels', true], ['rec', 'Enregistrements', true], ['stats', 'Rapports', true]]],
     ['sec', 'Sécurité', Shield, 'Droits d’appel, liste noire et alertes contre la fraude.', [['perm', 'Droits d’appel', true], ['block', 'Liste noire', true], ['alerts', 'Alertes', true]]],
     ['hist', 'Historique', ScrollText, 'Qui a fait quoi, et revenir à une version publiée.', [['jr', 'Journal des actions', true], ['backup', 'Versions', true]]],
-    ['racc', 'Raccordement opérateur', Route, '', [['trunks', 'Trunks et sorties', true]]]]],
+    ['racc', 'Trunk', Route, '', [['trunks', 'Trunks et sorties', true]]]]],
 ];
 // Le raccordement (trunks) est réservé aux équipes GC.
 const grFor = (gc: boolean) => GR.map(([h, it]) => [h, it.filter((x) => gc || x[0] !== 'racc')] as typeof GR[number]);

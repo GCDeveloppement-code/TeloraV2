@@ -60,7 +60,7 @@ export async function removePattern(w: WazoService, t: string, outcallId: number
 
 // À la création d'un client : contexte sortant inclus, puis une sortie « France »
 // sans trunk (motifs sûrs + urgences, numéro principal présenté). Il ne reste
-// qu'à déclarer le trunk de l'opérateur dans Raccordement opérateur.
+// qu'à déclarer le trunk de l'opérateur dans l'écran Trunk.
 export async function prepareOutgoing(w: WazoService, t: string, internalName: string, mainNumber: string | null) {
   const { out } = await ensureOutContext(w, t, internalName);
   if ((await items(w, '/confd/1.1/outcalls', t)).length) return;

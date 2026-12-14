@@ -4,6 +4,7 @@ require('reflect-metadata');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('../dist/ops/raccordement.rules.js');
+const T_ = require('../dist/ops/trunk.rules.js');
 const { RaccordementService } = require('../dist/ops/raccordement.service.js');
 
 const GC = { id: 'gc', name: 'Quentin', kind: 'GC', partnerId: null };
@@ -73,34 +74,108 @@ test('numéro le plus précis gagne, comme Asterisk', () => {
   assert.deepEqual(R.classify('0612345678'), []);
 });
 
-test('options SIP : saisie experte contrôlée, mot de passe jamais relu', () => {
-  assert.equal(R.parseOptions('endpoint', 'rtp_timeout = 120\n# commentaire\nset_var = A=1').err, null);
-  assert.match(R.parseOptions('endpoint', 'outbound_auth = x').err, /gérée par Telora/);
-  assert.match(R.parseOptions('registration', 'auth_password = x').err, /mot de passe/);
-  assert.match(R.parseOptions('endpoint', 'from_user = a;b').err, /refusée/);
-  assert.match(R.parseOptions('aor', 'pas une option').err, /clé = valeur/);
-  const t = { label: 'UNYC', model: 'unyc', host: 'sip.exemple.fr', port: 5060, transport: 'udp', username: '0241635570', password: 'Secr3t-Pass', register: true, codecs: ['alaw', 'g722'], cidFormat: 'national', fromUser: true, expert: { endpoint: 'rtp_timeout = 120' } };
-  assert.equal(R.checkTrunk(t, true), null);
-  assert.match(R.checkTrunk({ ...t, password: undefined }, true), /obligatoire/);
-  assert.equal(R.checkTrunk({ ...t, password: undefined }, false), null, 'modification : mot de passe gardé');
-  assert.match(R.checkTrunk({ ...t, host: 'sip:x.fr' }, true), /Serveur/);
-  assert.match(R.checkTrunk({ ...t, password: 'abc;defgh' }, true), /;/);
-  const sip = R.buildSip(t, 'Secr3t-Pass');
-  const get = (o, k) => o.find(([a]) => a === k)?.[1];
-  assert.equal(get(sip.endpoint_section_options, 'allow'), '!all,alaw,g722');
-  assert.equal(get(sip.endpoint_section_options, 'from_user'), '0241635570');
-  assert.equal(get(sip.endpoint_section_options, 'rtp_timeout'), '120');
-  assert.equal(get(sip.registration_section_options, 'server_uri'), 'sip:sip.exemple.fr:5060');
-  assert.equal(get(sip.registration_section_options, 'line'), 'yes');
-  assert.equal(get(sip.registration_outbound_auth_section_options, 'password'), 'Secr3t-Pass');
-  const back = R.readSip(sip);
-  assert.equal(back.host, 'sip.exemple.fr'); assert.equal(back.username, '0241635570'); assert.ok(back.register && back.hasPassword && back.fromUser);
-  assert.equal(back.expert.endpoint, 'rtp_timeout = 120');
-  assert.ok(!JSON.stringify(back).includes('Secr3t-Pass'), 'jamais de mot de passe dans la lecture');
-  assert.equal(R.currentPassword(sip), 'Secr3t-Pass');
-  const tls = R.buildSip({ ...t, transport: 'tls', port: 5061, register: false }, 'Secr3t-Pass');
-  assert.equal(get(tls.aor_section_options, 'contact'), 'sip:sip.exemple.fr:5061;transport=tls');
-  assert.deepEqual(tls.registration_section_options, []);
+// ---------- trunks SIP (valeurs fictives : les vraies sont propres à chaque client) ----------
+const get = (o, k) => o.find(([a]) => a === k)?.[1];
+const SIMPLE = { model: 'unyc', username: 'SIPTEST0001', password: 'Secr3t-Pass', number: '02 00 00 00 01', register: true, codecs: [], host: '', port: 5060, transport: 'udp', cidFormat: 'national' };
+
+test('modèle UNYC : quatre champs suffisent, le reste reprend la configuration Wazo en service', () => {
+  const p = T_.normParams(SIMPLE);
+  assert.equal(p.label, '0200000001', 'nom du trunk = numéro');
+  assert.deepEqual(p.codecs, ['alaw', 'ulaw', 'g722'], 'codecs de base par défaut, A-law en premier');
+  assert.equal(T_.checkTrunk(SIMPLE, p, {}, true), null);
+  const s = T_.build(p, {}, 'Secr3t-Pass');
+  assert.deepEqual(s.endpoint_section_options, [['allow', '!all,alaw,ulaw,g722'], ['contact_user', 'SIPTEST0001'], ['identify_by', 'header,username']]);
+  assert.deepEqual(s.aor_section_options, [['contact', 'sip:SIPTEST0001@sippbx.eqinoxe.com']]);
+  assert.deepEqual(s.identify_section_options, [['match', 'sippbx.eqinoxe.com'], ['match_header', 'Contact: /<sip:0200000001@.*>/']]);
+  assert.deepEqual(s.registration_section_options, [['line', 'yes'], ['outbound_proxy', 'sip:sippbx.eqinoxe.com\\;lr'], ['contact_user', '0200000001'],
+    ['server_uri', 'sip:pbx.eqinoxe.com:5060'], ['expiration', '600'], ['client_uri', 'sip:SIPTEST0001@pbx.eqinoxe.com:5060']]);
+  assert.deepEqual(s.outbound_auth_section_options, [['username', 'SIPTEST0001'], ['password', 'Secr3t-Pass']]);
+  assert.deepEqual(s.registration_outbound_auth_section_options, [['username', 'SIPTEST0001'], ['password', 'Secr3t-Pass']]);
+  assert.deepEqual(s.auth_section_options, []);
+  // Obligatoires pour UNYC : identifiant, numéro, mot de passe à la création.
+  assert.match(T_.checkTrunk({ ...SIMPLE, number: '' }, T_.normParams({ ...SIMPLE, number: '' }), {}, true), /Numéro du trunk/);
+  assert.match(T_.checkTrunk({ ...SIMPLE, password: '' }, p, {}, true), /Mot de passe/);
+  assert.match(T_.checkTrunk({ ...SIMPLE, username: '' }, T_.normParams({ ...SIMPLE, username: '' }), {}, true), /Identifiant/);
+  // Proxy de secours : les appels qui arrivent par lui sont aussi reconnus.
+  assert.equal(get(T_.build({ ...p, proxy2: 'sippbx2.eqinoxe.com' }, {}, 'x').identify_section_options, 'match'), 'sippbx.eqinoxe.com,sippbx2.eqinoxe.com');
+});
+
+test('lecture inverse : aucun écart sur un trunk du modèle, client_uri différent gardé en réglage avancé', () => {
+  const p = T_.normParams({ ...SIMPLE, callerId: '02 00 00 00 02' });
+  const ep = { label: p.label, templates: [{ uuid: 'tpl-g' }, { uuid: 'tpl-reg' }], ...T_.build(p, {}, 'Secr3t-Pass') };
+  const back = T_.readParams(ep, {}, { model: 'unyc', number: '0200000001', cid: '0200000002' });
+  for (const k of ['username', 'number', 'host', 'port', 'domain', 'proxy', 'register', 'codecs']) assert.deepEqual(back[k], p[k], k);
+  assert.ok(back.hasPassword); assert.ok(!JSON.stringify(back).includes('Secr3t-Pass'), 'jamais de mot de passe à la lecture');
+  const r = T_.readOpts(ep, back);
+  assert.ok(T_.SECS.every((s) => r.opts[s].length === 0), JSON.stringify(r.opts));
+  // Sans méta (trunk créé hors Telora) : numéro retrouvé dans l'enregistrement.
+  assert.equal(T_.readParams(ep, {}, { model: 'unyc' }).number, '0200000001');
+  // Cas d'un trunk existant : client_uri avec un autre identifiant que l'authentification.
+  const odd = { ...ep, registration_section_options: ep.registration_section_options.map(([k, v]) => [k, k === 'client_uri' ? 'sip:AUTRE0002@pbx.eqinoxe.com:5060' : v]) };
+  const b2 = T_.readParams(odd, {}, { model: 'unyc' });
+  assert.equal(b2.username, 'SIPTEST0001', 'l’identifiant SIP est celui de l’authentification');
+  const o2 = T_.readOpts(odd, b2).opts;
+  assert.deepEqual(o2.registration, [{ k: 'client_uri', v: 'sip:AUTRE0002@pbx.eqinoxe.com:5060' }]);
+  // Réenregistré tel quel : la valeur particulière est conservée.
+  const again = T_.build(b2, { registration: o2.registration.map((x) => [x.k, x.v]) }, 'Secr3t-Pass');
+  assert.equal(get(again.registration_section_options, 'client_uri'), 'sip:AUTRE0002@pbx.eqinoxe.com:5060');
+  assert.equal(T_.currentPassword(ep), 'Secr3t-Pass');
+});
+
+test('avancé : surcharges, retrait, options étrangères gardées', () => {
+  assert.deepEqual(T_.applyOpts([['a', '1'], ['b', '2'], ['b', '3']], [['b', '9'], ['c', '4']]), [['a', '1'], ['b', '9'], ['c', '4']]);
+  assert.deepEqual(T_.applyOpts([['a', '1'], ['b', '2']], [['a', '']]), [['b', '2']], 'valeur vide = option retirée');
+  const p = T_.normParams(SIMPLE);
+  const s = T_.build(p, { endpoint: [['dtmf_mode', 'rfc4733'], ['identify_by', '']], registration: [['expiration', '300']] }, 'Secr3t-Pass', { endpoint: [['set_var', 'X=1']] });
+  assert.equal(get(s.endpoint_section_options, 'dtmf_mode'), 'rfc4733');
+  assert.equal(get(s.endpoint_section_options, 'identify_by'), undefined);
+  assert.equal(get(s.registration_section_options, 'expiration'), '300');
+  assert.equal(get(s.endpoint_section_options, 'set_var'), 'X=1', 'option posée dans Wazo hors de Telora conservée');
+  const r = T_.readOpts(s, T_.readParams(s, {}, { model: 'unyc', number: '0200000001' }));
+  assert.deepEqual(r.foreign.endpoint, [['set_var', 'X=1']]);
+  assert.deepEqual(r.opts.endpoint.map((x) => x.k).sort(), ['dtmf_mode', 'identify_by']);
+  // Authentification demandée à l'opérateur : même mot de passe, jamais relu.
+  const a = T_.build(p, { auth: [['username', 'SIPTEST0001']] }, 'Secr3t-Pass');
+  assert.equal(get(a.auth_section_options, 'password'), 'Secr3t-Pass');
+});
+
+test('avancé : liste blanche par section et valeurs contrôlées (anti-fraude)', () => {
+  const p = T_.normParams(SIMPLE);
+  const bad = (sec, k, v) => T_.checkTrunk(SIMPLE, p, { [sec]: [[k, v]] }, true);
+  assert.match(bad('endpoint', 'context', 'ctx-int'), /n’est pas autorisée/, 'contexte : routage des appels');
+  assert.match(bad('endpoint', 'set_var', 'A=1'), /n’est pas autorisée/);
+  assert.match(bad('endpoint', 'allow', 'all'), /n’est pas autorisée/, 'codecs : onglet Codecs');
+  assert.match(bad('outbound_auth', 'password', 'x'), /n’est pas autorisée/);
+  assert.match(bad('outbound_auth', 'username', 'x'), /n’est pas autorisée/);
+  assert.match(bad('identify', 'endpoint', 'x'), /n’est pas autorisée/);
+  assert.match(bad('endpoint', 'from_user', 'a\nb'), /retour à la ligne/);
+  assert.match(bad('endpoint', 'from_user', 'a;b'), /\\;/);
+  assert.match(bad('endpoint', 'from_user', 'a\\b'), /barre/);
+  assert.match(bad('endpoint', 'from_user', 'x'.repeat(256)), /255/);
+  assert.match(bad('registration', 'expiration', 'dix'), /nombre/);
+  assert.match(bad('identify', 'match', '1.2.3.4 OR 1=1'), /adresses IP/);
+  assert.equal(bad('registration', 'outbound_proxy', 'sip:proxy.exemple.fr\\;lr'), null);
+  assert.equal(bad('identify', 'match', '192.0.2.0/24,proxy.exemple.fr'), null);
+  assert.equal(bad('identify', 'match_header', 'Contact: /<sip:0200000001@.*>/'), null);
+  assert.match(T_.checkTrunk(SIMPLE, { ...p, codecs: ['alaw', 'alaw'] }, {}, true), /doublon/);
+  assert.match(T_.checkTrunk(SIMPLE, { ...p, host: 'sip:x.fr' }, {}, true), /Serveur/);
+  assert.match(T_.checkTrunk({ ...SIMPLE, password: 'abc;defgh' }, p, {}, true), /;/);
+});
+
+test('modèles Orange et Autre : formulaire court, valeurs raisonnables', () => {
+  const o = T_.normParams({ model: 'orange', host: 'sbc.exemple.fr', port: 5060, transport: 'udp', register: false, codecs: [], cidFormat: '+E164', number: '0200000003' });
+  assert.equal(T_.checkTrunk({ model: 'orange', number: '0200000003' }, o, {}, true), null, 'Orange sans compte : reconnu par l’adresse IP');
+  const so = T_.build(o, {}, null);
+  assert.deepEqual(so.registration_section_options, []);
+  assert.equal(get(so.aor_section_options, 'contact'), 'sip:sbc.exemple.fr:5060');
+  assert.equal(get(so.identify_section_options, 'match'), 'sbc.exemple.fr');
+  const g = T_.normParams({ model: 'generic', host: 'sip.exemple.fr', port: 5061, transport: 'tls', register: true, username: 'compte1', codecs: ['alaw'], cidFormat: 'national' });
+  const sg = T_.build(g, {}, 'Secr3t-Pass');
+  assert.equal(get(sg.registration_section_options, 'server_uri'), 'sip:sip.exemple.fr:5061\\;transport=tls');
+  assert.equal(get(sg.registration_section_options, 'contact_user'), 'compte1');
+  const back = T_.readParams(sg, {}, { model: 'generic' });
+  assert.equal(back.transport, 'tls'); assert.equal(back.port, 5061); assert.equal(back.username, 'compte1');
+  assert.ok(T_.SECS.every((s) => T_.readOpts(sg, back).opts[s].length === 0));
 });
 
 // ---------- service contre un faux Wazo ----------
@@ -109,7 +184,7 @@ function setup() {
   const r = new RaccordementService({ client: { update: async ({ data }) => { client.meta = data.meta; } } }, wazo, { log: async (e) => log.push(e) }, { get: async () => client });
   return { r, s, log, client };
 }
-const TRUNK = { label: 'UNYC principal', model: 'unyc', host: 'sip.exemple.fr', port: 5060, transport: 'udp', username: '0241635570', password: 'Secr3t-Pass', register: true, codecs: ['alaw'], cidFormat: 'national', fromUser: false, callerId: '02 41 63 55 70' };
+const TRUNK = { label: 'UNYC principal', model: 'unyc', username: 'SIPTEST0001', password: 'Secr3t-Pass', number: '02 00 00 00 01', callerId: '02 41 63 55 70', register: true, codecs: ['alaw', 'ulaw', 'g722'], host: '', port: 5060, transport: 'udp', cidFormat: 'national' };
 const OUT = { name: 'Sortie principale', enabled: true, presets: ['fr', 'free', 'eu'], outPrefix: '', custom: [], callerId: '0241635570', trunkIds: [] };
 
 test('raccordement réservé aux équipes GC', async () => {
@@ -134,8 +209,8 @@ test('le cas du renvoi qui n’aboutit pas : diagnostic puis mise en service com
   const v = await r.createTrunk(GC, 'c1', TRUNK, '1.2.3.4');
   assert.ok(!JSON.stringify(v).includes('Secr3t-Pass'));
   const tr = v.trunks[0];
-  assert.equal(tr.hasPassword, true); assert.equal(tr.host, 'sip.exemple.fr'); assert.equal(tr.model, 'unyc'); assert.equal(tr.context, 'ctx-in');
-  assert.equal(s.eps[s.trunks[0].endpoint_sip.uuid].templates[0].uuid, 'tpl-reg');
+  assert.equal(tr.hasPassword, true); assert.equal(tr.host, 'pbx.eqinoxe.com'); assert.equal(tr.model, 'unyc'); assert.equal(tr.context, 'ctx-in');
+  assert.equal(s.eps[s.trunks[0].endpoint_sip.uuid].templates[1].uuid, 'tpl-reg');
   assert.ok(log.some((e) => e.action === 'Trunk créé' && !JSON.stringify(e).includes('Secr3t-Pass')), 'journal sans mot de passe');
   // Sortie avec ce trunk : urgences ajoutées d'office.
   const v2 = await r.saveOutcall(GC, 'c1', null, { ...OUT, trunkIds: [tr.id] }, '');
@@ -152,16 +227,40 @@ test('le cas du renvoi qui n’aboutit pas : diagnostic puis mise en service com
   assert.ok(t.steps.some((x) => x.s === 'bad' && /pas enregistré/.test(x.l)));
 });
 
-test('mot de passe : gardé s’il n’est pas changé, remplacé sinon', async () => {
-  const { r, s } = setup();
+test('trunk UNYC : création simple, mot de passe gardé, réglages avancés et contrôles Wazo', async () => {
+  const { r, s, log } = setup();
   const v = await r.createTrunk(GC, 'c1', TRUNK, '');
   const id = v.trunks[0].id; const ep = () => s.eps[s.trunks[0].endpoint_sip.uuid];
-  await r.updateTrunk(GC, 'c1', id, { ...TRUNK, password: '', codecs: ['alaw', 'g722'] }, '');
-  assert.equal(R.currentPassword(ep()), 'Secr3t-Pass');
-  assert.equal(R.readSip(ep()).codecs.join(), 'alaw,g722');
-  await r.updateTrunk(GC, 'c1', id, { ...TRUNK, password: 'Nouveau-123' }, '');
-  assert.equal(R.currentPassword(ep()), 'Nouveau-123');
-  await assert.rejects(r.updateTrunk(GC, 'c1', id, { ...TRUNK, transport: 'tcp' }, ''), /transport/i);
+  assert.deepEqual(ep().templates, [{ uuid: 'tpl-g' }, { uuid: 'tpl-reg' }], 'modèles parents global + registration_trunk');
+  assert.deepEqual(ep().transport, { uuid: 'tr-udp' });
+  assert.equal(s.trunks[0].context, 'ctx-in', 'contexte entrant du client');
+  assert.equal(ep().label, 'UNYC principal');
+  const t = v.trunks[0];
+  assert.equal(t.number, '0200000001'); assert.equal(t.hasPassword, true); assert.ok(T_.SECS.every((k) => t.opts[k].length === 0));
+  assert.ok(!JSON.stringify(v).includes('Secr3t-Pass') && !JSON.stringify(log).includes('Secr3t-Pass'));
+  // Statut d'enregistrement remonté par wazo-calld.
+  s.status.set(id, true);
+  assert.deepEqual((await r.read(GC, 'c1')).trunks[0].status, { registered: true, calls: 0 });
+  // Modification sans mot de passe : gardé ; codecs réordonnés ; réglage avancé.
+  const body = { ...TRUNK, password: '', codecs: ['g722', 'alaw'], templates: t.templates, context: t.context, opts: { endpoint: [{ k: 'dtmf_mode', v: 'rfc4733' }] } };
+  const v2 = await r.updateTrunk(GC, 'c1', id, body, '');
+  assert.equal(T_.currentPassword(ep()), 'Secr3t-Pass');
+  assert.equal(ep().endpoint_section_options[0][1], '!all,g722,alaw');
+  assert.deepEqual(v2.trunks[0].opts.endpoint, [{ k: 'dtmf_mode', v: 'rfc4733' }]);
+  assert.ok(log.some((e) => e.action === 'Trunk modifié' && e.after.avance && !JSON.stringify(e).includes('Secr3t-Pass')), 'réglage avancé tracé, sans mot de passe');
+  await r.updateTrunk(GC, 'c1', id, { ...body, password: 'Nouveau-123' }, '');
+  assert.equal(T_.currentPassword(ep()), 'Nouveau-123');
+  // Contrôles : transport, contexte (jamais l'interne), modèle parent inconnu, option interdite.
+  await assert.rejects(r.updateTrunk(GC, 'c1', id, { ...body, transport: 'tcp' }, ''), /transport/i);
+  await assert.rejects(r.updateTrunk(GC, 'c1', id, { ...body, context: 'ctx-int' }, ''), /Contexte entrant/);
+  await assert.rejects(r.updateTrunk(GC, 'c1', id, { ...body, templates: ['inconnu'] }, ''), /Modèle parent/);
+  await assert.rejects(r.updateTrunk(GC, 'c1', id, { ...body, opts: { endpoint: [{ k: 'context', v: 'ctx-int' }] } }, ''), /n’est pas autorisée/);
+  // Aperçu du modèle : rien d'écrit, aucun mot de passe.
+  const n = s.calls.length;
+  const pv = await r.preview(GC, 'c1', TRUNK);
+  assert.equal(pv.err, null); assert.equal(pv.gen.registration.find((x) => x.k === 'client_uri').v, 'sip:SIPTEST0001@pbx.eqinoxe.com:5060');
+  assert.ok(!JSON.stringify(pv).includes('Secr3t-Pass'));
+  assert.ok(s.calls.slice(n).every((c) => c.startsWith('GET')), 'l’aperçu n’écrit rien');
 });
 
 test('anti-fraude : surtaxés et hors Europe bloqués sans autorisation tracée', async () => {
