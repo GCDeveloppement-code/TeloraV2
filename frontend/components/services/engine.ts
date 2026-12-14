@@ -108,7 +108,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     const PAL={tabs:PALT.map(p=>({l:p[1],cls:palTab===p[0]?'on':'',cur:palTab===p[0]?'true':'false',pick:()=>setState({pal:p[0]})})),
       lists:(()=>{const o={};PALT.forEach(p=>{o[p[0]]=(palItems[p[0]]||[]).map(it=>Object.assign({},it,{isU:it.k==='user',noU:it.k!=='user',s:src({k:it.k,id:it.id,from:null},it.l)}));});return o;})(),
       is:(()=>{const o={};PALT.forEach(p=>{o[p[0]]=palTab===p[0];});return o;})(),
-      hint:!DG?'Glisse un élément sur le schéma pour le relier. Tout se règle aussi en touchant les blocs.':
+      hint:!DG?'Glisse un élément sur le schéma pour le relier.':
         DG.k==='user'?(DG.from?'Dépose sur un autre groupe pour le déplacer, sur un collègue pour changer l’ordre, ou dans la corbeille pour le retirer.':'Dépose sur un groupe ou une file pour l’ajouter, ou sur une destination pour y envoyer les appels.'):
         DG.k==='snd'?(sndK(DG.id)==='moh'?'Dépose sur un groupe ou une file : ce sera sa musique d’attente.':'Dépose sur un SVI pour son annonce d’accueil, ou sur une destination.'):
         DG.k==='vm'?'Dépose sur un groupe pour en faire sa boîte, ou sur « Ensuite », une touche, une branche, un numéro.':'Dépose sur « Ensuite », une touche de SVI, une branche du plan ou un numéro.',
@@ -407,9 +407,9 @@ export function buildServices(env: any, s: any, setState: any): any {
     const PBING=s.pubing||0;
     const pbv={has:DIFF.length>0||PBING>0||!!s.pubOk,n:DIFF.length,nL:DIFF.length>1?'changements non publiés':'changement non publié',busy:PBING>0,idle:!PBING&&DIFF.length>0,ok:!PBING&&!DIFF.length&&!!s.pubOk,
       cls:PBING?'busy':(!DIFF.length&&s.pubOk?'done':(nErr||s.pubErr?'bad':'')),
-      sub:s.pubErr?'Publication interrompue : '+s.pubErr:nErr?nErr+' erreur'+(nErr>1?'s':'')+' à corriger avant de publier':nWarn?nWarn+' point'+(nWarn>1?'s':'')+' à vérifier, rien n’est encore envoyé à Wazo':'Rien n’est envoyé à Wazo tant que tu ne publies pas',
+      sub:s.pubErr?'Publication interrompue : '+s.pubErr:nErr?nErr+' erreur'+(nErr>1?'s':'')+' à corriger avant de publier':nWarn?nWarn+' point'+(nWarn>1?'s':'')+' à vérifier':'Pas encore envoyé à Wazo',
       blocked:nErr>0,pubL:nErr?'Corriger d’abord':'Publier',
-      okL:'Publié à '+(VERS[0]?VERS[0].t:'')+', version enregistrée dans l’historique',
+      okL:'Publié à '+(VERS[0]?VERS[0].t:''),
       steps:STEPS.map((l,i)=>({l:l,cls:PBING>i+1||PBING===4?'done':PBING===i+1?'cur':''})),stepL:STEPS[Math.max(0,PBING-1)],pct:Math.round(Math.min(PBING,4)/4*100),
       open:!!s.pbOpen,toggle:()=>setState({pbOpen:!s.pbOpen}),openL:s.pbOpen?'Masquer':'Voir les changements',
       items:DIFF,probs:PRB.map(p=>Object.assign({},p,{cls:p.lvl,isErr:p.lvl==='err'})),hasProbs:PRB.length>0,noProbs:!PRB.length,

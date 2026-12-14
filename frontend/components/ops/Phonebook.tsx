@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookUser, Download, Loader2, Pencil, Phone, Plus, Search, Smartphone, Trash2, Upload, Users, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
+import { Help } from '@/components/Help';
 
 interface Book { uuid: string; name: string; description: string; count: number | null; onPhones: boolean }
 interface Contact { id: string; firstname: string; lastname: string; company: string; number: string; mobile: string; email: string; display_name: string }
@@ -81,7 +82,7 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
   return (
     <div className="abk">
       <aside className="abl">
-        <div className="abi"><span className="ni"><Users size={16} /></span><span className="nt"><b>Collaborateurs</b><small>{data.users ?? '?'} personnes, mis à jour par Wazo</small></span></div>
+        <div className="abi"><span className="ni"><Users size={16} /></span><span className="nt"><b>Collaborateurs</b><small>{data.users ?? '?'} personnes</small></span></div>
         <h3 className="sub3">Annuaires partagés</h3>
         <div className="stg abs">{data.books.map((b) => (
           <button key={b.uuid} className={`abb ${sel === b.uuid ? 'on' : ''}`} onClick={() => setSel(b.uuid)}>
@@ -98,7 +99,7 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
       </aside>
 
       <section className="abm">
-        {!book ? <p className="mute">Crée un annuaire pour y ajouter des contacts : fournisseurs, laboratoires, confrères… Ils apparaîtront sur les postes et leur nom s’affichera quand ils appellent.</p> : (<>
+        {!book ? <p className="mute">Crée un annuaire pour y ajouter des contacts.</p> : (<>
           <div className="abh">
             <div><h3>{book.name}</h3>{book.description && <p className="mute">{book.description}</p>}</div>
             <span className="abha">
@@ -109,13 +110,13 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
           <div className="abt">
             <label className="srch"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, société, numéro" aria-label="Rechercher un contact" /></label>
             <button className="btn pri sm2" onClick={() => setForm({ ...EMPTY })}><Plus size={14} />Ajouter un contact</button>
-            <button className="btn sm2" disabled={busy === 'imp'} onClick={() => file.current?.click()}>{busy === 'imp' ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}Importer un CSV</button>
+            <span className="hlph"><button className="btn sm2" disabled={busy === 'imp'} onClick={() => file.current?.click()}>{busy === 'imp' ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}Importer un CSV</button>
+              <Help label="Format du fichier CSV" text="Colonnes reconnues : Prénom, Nom, Société, Téléphone, Mobile, E-mail. Séparateur ; ou ,." /></span>
             <a className="btn ghost sm2" href={`/api${base}/${book.uuid}/export`}><Download size={14} />Exporter</a>
             <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
           </div>
           {rep && (<div className={`abr ${rep.ignored ? 'warn' : ''}`}><b>{rep.created} importé{rep.created > 1 ? 's' : ''}{rep.ignored ? `, ${rep.ignored} ligne${rep.ignored > 1 ? 's' : ''} ignorée${rep.ignored > 1 ? 's' : ''}` : ''}</b>
             {rep.errors.slice(0, 6).map((e) => <small key={e.line}>Ligne {e.line} : {e.error}</small>)}<button className="ico" onClick={() => setRep(null)} aria-label="Fermer"><X size={14} /></button></div>)}
-          <p className="hint">Colonnes reconnues à l’import : Prénom, Nom, Société, Téléphone, Mobile, E-mail (séparateur ; ou ,).</p>
 
           {form && (
             <form className="acf abcf" onSubmit={saveContact}>

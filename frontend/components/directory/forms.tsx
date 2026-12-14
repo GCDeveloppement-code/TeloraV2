@@ -41,7 +41,7 @@ export function PartnerForm({ initial, onDone, onCancel }: { initial?: PartnerFo
   return (
     <form className="acf dirf" onSubmit={submit} style={{ ['--acc' as any]: f.color }}>
       <div className="dirh"><span className="mg pv" style={{ background: f.color }}>{f.name.trim().charAt(0).toUpperCase() || <Building2 size={14} />}</span>
-        <div><b>{f.id ? 'Modifier le partenaire' : 'Nouveau partenaire'}</b><small>Le revendeur. Ses clients et ses comptes lui seront rattachés.</small></div></div>
+        <div><b>{f.id ? 'Modifier le partenaire' : 'Nouveau partenaire'}</b></div></div>
       <label className="fl"><span>Nom du partenaire</span><input className="in" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus maxLength={80} placeholder="VIP Telecom" /></label>
       <SynapseField value={f.synapseId} onChange={(v) => setF({ ...f, synapseId: v })} />
       <div className="fl full"><span>Couleur de l’espace</span>
@@ -79,8 +79,7 @@ export function ClientForm({ partners, initial, onDone, onCancel }: { partners: 
   return (
     <form className="acf dirf" onSubmit={submit} style={p ? ({ ['--acc' as any]: p.color } as React.CSSProperties) : undefined}>
       <div className="dirh"><span className="mg pv" style={{ background: p?.color ?? 'var(--line)' }}>{p?.name.charAt(0) ?? '·'}</span>
-        <div><b>{f.id ? 'Modifier la fiche client' : 'Nouveau client'}</b>
-          <small>{f.id ? 'Les changements sont tracés dans l’historique du client.' : 'Telora crée son espace dans Wazo : numéros internes de 100 à 199 et arrivée des appels entrants.'}</small></div></div>
+        <div><b>{f.id ? 'Modifier la fiche client' : 'Nouveau client'}</b></div></div>
       <label className="fl"><span>Partenaire</span><select className="in" value={f.partnerId} onChange={(e) => setF({ ...f, partnerId: e.target.value })} autoFocus={!f.id && !f.partnerId}>
         <option value="">Choisir le partenaire</option>{partners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <label className="fl"><span>Nom du client</span><input className="in" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus={!!f.partnerId && !f.id} maxLength={120} placeholder="Boulangerie Martin" /></label>

@@ -10,13 +10,14 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
+import { Help } from '@/components/Help';
 
 type P = { uuid: string | null; who: string; ext: string; st: string };
 const LIVE = ['live', 'sb', 'park', 'conf'];
 
 function Av({ who, cls = '' }: { who: string; cls?: string }) { return <span className={`av ${hueOf(who)} ${cls}`}>{iniOf(who)}</span>; }
 function Rule({ children }: { children: React.ReactNode }) { return <p className="rule"><Sparkles size={14} />{children}</p>; }
-function Soft({ err }: { err?: string | null }) { return err ? <p className="hint warn2" role="status">{err}. Les autres informations restent à jour.</p> : null; }
+function Soft({ err }: { err?: string | null }) { return err ? <p className="hint warn2" role="status">{err}</p> : null; }
 function Empty({ children }: { children: React.ReactNode }) { return <p className="mute empty2">{children}</p>; }
 function Person({ p, pk }: { p: P; pk?: string }) {
   return <span className="node t-user"><Av who={p.who} /><span className="nt">{pk && <span className="pk">{pk}</span>}<b>{p.who}</b>{p.ext && <small className="mono">{p.ext}</small>}</span>{p.st !== 'none' && <span className={`dot ${p.st}`} />}</span>;
@@ -59,7 +60,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
 
   const head = (
     <div className="opsbar">
-      {LIVE.includes(tab) ? <span className="livep"><i />En direct, mis à jour toutes les 5 s</span> : <span />}
+      {LIVE.includes(tab) ? <span className="livep"><i />En direct</span> : <span />}
       <button className="btn ghost sm2" onClick={() => load(true)} aria-label="Relire dans Wazo"><RefreshCw size={14} />Relire</button>
     </div>
   );
@@ -71,8 +72,6 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'prov': {
       const steps = ['Le poste est branché', 'Il demande sa configuration', 'On l’attribue à une ligne', 'Wazo lui envoie ses réglages', 'Il s’enregistre'];
       return (<>{head}
-        <div className="psteps stg">{steps.map((l, i) => <span className="pst" key={l}><b className="mono">{i + 1}</b>{l}</span>)}</div>
-        <Rule>Un poste détecté n’appartient à personne tant qu’on ne l’attribue pas. {isGc ? 'Tu vois aussi les postes branchés chez des clients pas encore rattachés.' : ''}</Rule>
         <Soft err={d.netErr} />
         <h3 className="sub3">Détectés, en attente d’attribution</h3>
         {d.detected.length === 0 ? <Empty>Aucun poste en attente.</Empty> : (
@@ -87,7 +86,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
                 <button className="btn pri sm2" disabled={!asg[x.id] || !!busy} onClick={() => run('asg', `Poste ${x.mac} attribué`, () => api(`${base}/prov/assign`, { method: 'POST', body: { deviceId: x.id, lineId: Number(asg[x.id]) } }))}>{busy === 'asg' ? <Loader2 size={14} className="spin" /> : 'Attribuer'}</button>
               </span>
             </div>))}</div>)}
-        {d.free.length === 0 && d.detected.length > 0 && <p className="hint">Aucune ligne libre : crée d’abord l’utilisateur et sa ligne dans l’onglet Utilisateurs.</p>}
+        {d.free.length === 0 && d.detected.length > 0 && <p className="hint">Aucune ligne libre : crée d’abord un utilisateur.</p>}
         {d.running.length > 0 && (<><h3 className="sub3">En cours de mise en service</h3><div className="pairs">{d.running.map((r: any) => (
           <div className="prun" key={r.id}><span className="ni"><Wifi size={16} /></span><span className="nt"><b>{r.who}</b><small className="mono">{r.mac} · {r.model}</small></span>
             <span className="dots">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < r.step ? 'ok' : i === r.step ? 'cur' : ''} />)}</span><span className="stp">{steps[r.step]}</span></div>))}</div></>)}
@@ -136,7 +135,6 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
             <span className="node t-route"><span className="ni"><Network size={16} /></span><span className="nt"><span className="pk">Ligne SIP · {l.sip}</span><b className="mono">{l.ext}</b><small>Contexte {l.ctx} · {l.codec}</small></span></span><span className="hw" />
             <button className={`node t-call pN ${l.st}`} onClick={() => onPoste(l.ext)} disabled={l.st === 'none'}><span className={`dot ${l.st}`} /><small>{l.model}</small></button>
           </div>))}</div>}
-        <Rule>Les mots de passe SIP ne quittent jamais Wazo : Telora ne les lit pas et ne les affiche pas.</Rule>
       </>);
 
     // ===== Patron et secrétaire =====
@@ -219,7 +217,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     // ===== Fax =====
     case 'fax':
       return (<>{head}
-        {d.lines.length === 0 ? <><Empty>Aucun numéro ne reçoit de fax chez ce client.</Empty><Rule>Un fax arrive par un numéro entrant dont la destination est « fax vers e-mail ». Ce réglage se fait aujourd’hui dans Wazo ; Telora l’affiche ici dès qu’il existe.</Rule></> : d.lines.map((f: any, i: number) => (
+        {d.lines.length === 0 ? <Empty><span>Aucun numéro ne reçoit de fax chez ce client.<Help align="start" label="Recevoir des fax" text="Un fax arrive par un numéro entrant dont la destination est « fax vers e-mail ». Ce réglage se fait dans Wazo, puis apparaît ici." /></span></Empty> : d.lines.map((f: any, i: number) => (
           <div className="hrow" key={i} style={{ marginBottom: 14 }}>
             <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Numéro de fax</span><b className="mono">{f.num}</b></span></div><span className="hw" />
             <div className="node t-svc"><span className="ni"><FileText size={17} /></span><span className="nt"><span className="pk">Conversion</span><b>Fax vers PDF</b></span></div><span className="hw" />
@@ -239,7 +237,6 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
             <span className="node t-call"><span className="ni">{c.dir === 'Sortant' ? <ArrowUpRight size={16} /> : <ArrowDownLeft size={16} />}</span><span className="nt"><span className="pk">{c.dir}{c.ringing ? ', sonne' : ''}</span><b>{c.a}</b></span></span><span className="hw" />
             <span className="node t-user"><Av who={c.to} /><span className="nt"><b>{c.to}</b></span></span><span className="dur mono">{c.d}</span>
           </div>))}</div>}
-        <Rule>Écouter, chuchoter et intervenir dans un appel arriveront avec le lot « superviseur » : Wazo le permet, mais il faut d’abord définir qui en a le droit.</Rule>
       </>);
 
     // ===== Journal d'appels =====
@@ -256,18 +253,17 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'rec':
       return (<>{head}<Soft err={d.err} />
         <div className={`node t-svc annN ${d.announce ? '' : 'need'}`} style={{ maxWidth: 640, marginBottom: 18 }}><span className="ni"><Megaphone size={16} /></span>
-          <span className="nt"><span className="pk">Message d’information, joué avant chaque enregistrement</span><b>{d.announce ?? 'Aucun message chargé'}</b>
+          <span className="nt"><span className="pk">Message d’information<Help align="start" size={13} label="À propos du message d’information" text="Joué à l’appelant avant chaque enregistrement. Il faut le choisir avant d’activer l’enregistrement." /></span><b>{d.announce ?? 'Aucun message chargé'}</b>
             <select className="in" value="" onChange={(e) => e.target.value && run('ann', 'Message d’information enregistré', () => api(`${base}/rec/announce`, { method: 'PUT', body: { sound: e.target.value } }))} aria-label="Choisir le message d’information">
               <option value="">{d.sounds.length ? 'Choisir une annonce' : 'Ajoute d’abord une annonce dans Musiques et annonces'}</option>{d.sounds.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></span></div>
         <div className="vgrid stg" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>{d.rules.map((r: any) => (
           <button key={r.k} className={`node t-svc permN okN ${r.st === 'on' ? 'on' : r.st}`} disabled={busy === r.k || (!d.announce && r.st === 'off')} aria-pressed={r.st === 'on'}
             onClick={() => run(r.k, r.st === 'on' ? 'Enregistrement coupé' : 'Enregistrement activé', () => api(`${base}/rec/rules/${r.k}`, { method: 'PUT', body: { enabled: r.st !== 'on' } }))}>
-            <span className="ni"><Mic size={15} /></span><span className="nt"><b>{r.l}</b><small>{!d.announce && r.st === 'off' ? 'Charge d’abord le message d’information' : 'Pour tous les utilisateurs du client'}</small></span><span className="sw3"><i /></span><span className="pt">{r.st === 'on' ? 'Enregistrés' : r.st === 'part' ? 'Pour certains' : 'Non enregistrés'}</span></button>))}</div>
+            <span className="ni"><Mic size={15} /></span><span className="nt"><b>{r.l}</b>{!d.announce && r.st === 'off' && <small>Choisis d’abord le message d’information</small>}</span><span className="sw3"><i /></span><span className="pt">{r.st === 'on' ? 'Enregistrés' : r.st === 'part' ? 'Pour certains' : 'Non enregistrés'}</span></button>))}</div>
         <h3 className="sub3">Derniers enregistrements</h3>
         {d.list.length === 0 ? <Empty>Aucun appel enregistré.</Empty> : <div className="pairs stg">{d.list.map((x: any) => { const k = `${x.id}/${x.recs[0]}`; return (
           <button key={x.id} className={`node t-svc sndN ${play === k ? 'play' : ''}`} onClick={() => listen(x.id, x.recs[0])} aria-label={play === k ? 'Arrêter' : `Écouter l’appel de ${x.num}`}>
             <span className="ni">{play === k ? <Pause size={15} /> : <Play size={15} />}</span><span className="mono mute">{x.t}</span><Av who={x.who || x.num} /><span className="nt"><b>{x.who || x.num}</b><small className="mono">{x.num} · {x.dur}</small></span><span className="eq"><i /><i /><i /><i /><i /></span></button>); })}</div>}
-        <Rule>Chaque écoute est tracée dans le journal des actions. Les enregistrements restent dans Wazo.</Rule>
       </>);
 
     // ===== Rapports =====
@@ -292,11 +288,10 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'block':
       return (<>{head}<Soft err={d.err} />
         <div className="flow">
-          <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Un appel entrant</span><b>Avant de sonner</b><small>Wazo vérifie le numéro</small></span></div><span className="vw" />
-          <div className="node t-sec"><span className="ni"><Ban size={17} /></span><span className="nt"><span className="pk">Liste noire</span><b>{d.numbers.length} numéro{d.numbers.length > 1 ? 's' : ''} bloqué{d.numbers.length > 1 ? 's' : ''}</b><small>L’appelant n’arrive pas jusqu’au poste</small></span></div>
+          <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Un appel entrant</span><b>Avant de sonner</b></span></div><span className="vw" />
+          <div className="node t-sec"><span className="ni"><Ban size={17} /></span><span className="nt"><span className="pk">Liste noire<Help align="start" size={13} label="Pourquoi la liste est en lecture seule" text="Dans Wazo, chaque utilisateur tient sa liste noire depuis son application. Telora peut la lire, pas la modifier." /></span><b>{d.numbers.length} numéro{d.numbers.length > 1 ? 's' : ''} bloqué{d.numbers.length > 1 ? 's' : ''}</b></span></div>
           <div className="fork stg">{d.numbers.map((b: any) => <div className="branch" key={b.n}><span className="vw" /><span className="node t-sec"><span className="nt"><b className="mono">{b.n}</b><small>{b.l}</small></span></span></div>)}</div>
         </div>
-        <Rule>Dans Wazo, chaque utilisateur tient sa propre liste noire depuis son application : un administrateur peut la lire, pas la modifier. Telora affiche donc ces listes sans pouvoir y toucher.</Rule>
       </>);
 
     // ===== Alertes =====
@@ -305,11 +300,10 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         <div className="vgrid stg" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>{d.rules.map((r: any) => (
           <button key={r.k} className={`node t-call permN alN ${r.on ? 'on' : ''}`} aria-pressed={r.on} disabled={busy === r.k}
             onClick={() => run(r.k, r.on ? 'Alerte désactivée' : 'Alerte activée', () => api(`${base}/alerts/${r.k}`, { method: 'PUT', body: { enabled: !r.on } }))}>
-            <span className="ni"><ShieldAlert size={15} /></span><span className="nt"><b>{r.l}</b><small>Surveillé sur les 7 derniers jours</small></span><span className="sw3"><i /></span><span className="pt">{r.on ? 'Surveillé' : 'Ignoré'}</span></button>))}</div>
+            <span className="ni"><ShieldAlert size={15} /></span><span className="nt"><b>{r.l}</b></span><span className="sw3"><i /></span><span className="pt">{r.on ? 'Surveillé' : 'Ignoré'}</span></button>))}</div>
         <h3 className="sub3">Appels suspects détectés</h3>
         {d.recent.length === 0 ? <Empty>Rien de suspect sur les 7 derniers jours.</Empty> : <div className="tl stg">{d.recent.map((a: any, i: number) => (
           <div className="tle" key={i}><span className="ni" style={{ ['--tc' as any]: 'var(--warn)' }}><ShieldAlert size={15} /></span><div><b>{a.l}</b><small><span className="mono">{a.t}</span>{a.who ? ` · depuis ${a.who}` : ''}</small></div></div>))}</div>}
-        <Rule>Telora détecte ces appels dans le journal. L’envoi automatique d’un e-mail ou d’un SMS viendra dans un prochain lot.</Rule>
       </>);
 
     // ===== Trunks et sorties =====

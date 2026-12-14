@@ -85,11 +85,10 @@ function Login() {
             <h2 style={{ display: 'flex', gap: 10, alignItems: 'center' }}><ShieldCheck size={22} />{step === 'setup' ? 'Active la double authentification' : 'Code de sécurité'}</h2>
             <form className={`lf ${shake}`} onSubmit={submitCode}>
               {step === 'setup' && (qr
-                ? <><p className="hint">Scanne ce QR code avec Google Authenticator, Microsoft Authenticator ou 2FAS, puis saisis le code affiché.</p>
+                ? <><p className="hint">Scanne ce QR code avec ton application d’authentification.</p>
                     <img className="qr" src={qr.qr} alt="QR code de double authentification" width={200} height={200} />
                     <p className="hint">Saisie manuelle : <span className="mono">{qr.secret}</span></p></>
                 : <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={20} /></span>)}
-              {step === 'code' && <p className="hint">Ouvre ton application d’authentification et saisis le code à 6 chiffres.</p>}
               <input className="in code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus aria-label="Code à 6 chiffres"
                 value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); if (state === 'error') setState('idle'); }} />
               {err && <p className="hint err" role="alert">{err}</p>}
