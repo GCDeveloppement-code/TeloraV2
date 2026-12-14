@@ -36,19 +36,32 @@ if [ "${1:-}" = "--strict" ]; then
   echo "Clé de provisioning : exigée"
 fi
 
-# 3. Modèles Yealink : les réglages des postes posés par Telora (texte
-#    X_telora_extra_client du client, puis X_telora_extra du poste) sont ajoutés en
-#    fin de fichier, donc l'emportent. Le modèle du greffon est recopié à chaque
-#    lancement : à relancer après chaque mise à jour des greffons Yealink.
-#    Un modèle personnalisé qui n'est pas de Telora est laissé tel quel.
-N=0
-for P in /var/lib/wazo-provd/plugins/wazo-yealink-*/; do
-  [ -f "${P}templates/base.tpl" ] || continue
-  T="${P}var/templates/base.tpl"
-  if [ -f "$T" ] && ! grep -q "Telora : réglages des postes" "$T"; then echo "$T : modèle personnalisé existant, laissé tel quel"; continue; fi
-  mkdir -p "${P}var/templates"
-  { cat "${P}templates/base.tpl"; printf '\n{# Telora : réglages des postes (client puis poste) #}\n{%% if X_telora_extra_client is defined %%}{{ X_telora_extra_client }}\n{%% endif %%}{%% if X_telora_extra is defined %%}{{ X_telora_extra }}\n{%% endif %%}\n'; } > "$T"
-  chown -R wazo-provd: "${P}var/templates" 2>/dev/null || true
-  N=$((N + 1))
-done
-if [ "$N" -gt 0 ]; then systemctl restart wazo-provd; echo "Modèles Yealink Telora : $N greffon(s)"; else echo "Modèles Yealink Telora : aucun greffon Yealink installé"; fi
+# 3. Modèles Yealink : les réglages des postes posés par Telora arrivent dans le
+#    fichier Yealink. Le script est installé avec une unité systemd qui le relance
+#    toute seule à chaque installation ou mise à jour d'un greffon : rien à refaire
+#    à la main ensuite. Les changements faits dans Telora, eux, s'appliquent sans
+#    script (wazo-provd régénère le fichier du poste).
+D=$(cd "$(dirname "$0")" && pwd)
+install -m 755 "$D/wazo-yealink-templates.sh" /usr/local/sbin/telora-yealink-templates
+cat > /etc/systemd/system/telora-yealink-templates.service <<'U'
+[Unit]
+Description=Telora : modèle Yealink (réglages des postes)
+After=wazo-provd.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/telora-yealink-templates
+[Install]
+WantedBy=multi-user.target
+U
+cat > /etc/systemd/system/telora-yealink-templates.path <<'U'
+[Unit]
+Description=Telora : surveille les greffons wazo-provd (installation, mise à jour)
+[Path]
+PathChanged=/var/lib/wazo-provd/plugins
+[Install]
+WantedBy=multi-user.target
+U
+systemctl daemon-reload
+systemctl enable --now telora-yealink-templates.path > /dev/null
+systemctl enable telora-yealink-templates.service > /dev/null
+/usr/local/sbin/telora-yealink-templates

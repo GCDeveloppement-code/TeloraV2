@@ -39,7 +39,7 @@ client se configure seul sur un Wazo hébergé sur internet.
 | NAT des postes en attente | compte autoprov partagé | `/etc/asterisk/pjsip.d/06-telora-autoprov-nat.conf` |
 | Annuaire des postes | provd, configuration `base` | `X_xivo_phonebook_ip` = adresse publique |
 | Heure des postes | provd, configuration `telora-<poste>` | posée par Telora, voir « Heure des postes » ci-dessous (`TELORA_NTP_SERVER` pour changer le serveur de temps) |
-| Réglages des postes | provd, `telora-cli-<tenant>` (client) puis `telora-<poste>` | voir [reglages-postes.md](reglages-postes.md) ; modèle Yealink Telora posé par `deploy/wazo-provisioning.sh` |
+| Réglages des postes | provd, `telora-cli-<tenant>` (client) puis `telora-<poste>` | voir [reglages-postes.md](reglages-postes.md) ; modèle Yealink Telora posé par `deploy/wazo-provisioning.sh`, entretenu ensuite par l'unité `telora-yealink-templates.path` |
 | Droits de Telora | politique wazo-auth `telora-backend` | `confd.#`, `provd.#`, `dird.#`, `calld.#`, `call-logd.#`, `amid.action.PJSIPShowEndpoints.create`, `amid.action.PJSIPShowContacts.create`, `amid.action.PJSIPNotify.create` |
 | Ports ouverts | hôte, `deploy/wazo-nat.nft` | seulement depuis les adresses des bureaux |
 

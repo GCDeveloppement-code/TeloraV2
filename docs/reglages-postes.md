@@ -51,14 +51,27 @@ relire), `X_telora_raw` (paramètres bruts) et le texte Yealink
 - Remplacer un poste : ses réglages propres passent au nouveau, avec son mot de passe.
 - Le mot de passe d'administration commun se retrouve en remontant la chaîne.
 
-### Modèle Yealink Telora (une fois par serveur)
+### Modèle Yealink Telora
 
-Le texte Yealink n'est écrit dans le fichier du poste que si le modèle du greffon
-le prévoit. `deploy/wazo-provisioning.sh` (étape 3) recopie `base.tpl` de chaque
-greffon Yealink dans `var/templates/` en y ajoutant le texte Telora, puis
-redémarre wazo-provd. **À relancer après chaque mise à jour des greffons Yealink.**
-Sans ce modèle, les réglages guidés communs marchent, les réglages Yealink restent
-enregistrés mais n'arrivent pas au poste.
+Le texte Yealink n'est écrit dans le fichier du poste que si le modèle du greffon le
+prévoit. Une fois ce modèle en place, **chaque changement fait dans Telora s'applique
+tout seul** : wazo-provd régénère le fichier du poste dès que sa configuration change.
+
+Le modèle se maintient lui-même : `telora-yealink-templates` recopie `base.tpl` de
+chaque greffon Yealink dans `var/templates/` avec le texte Telora, et une unité
+systemd (`telora-yealink-templates.path`) le relance dès qu'un greffon est installé ou
+mis à jour. Il ne réécrit que ce qui a changé et ne redémarre wazo-provd que dans ce cas.
+
+Seule étape manuelle, une fois par serveur Wazo (depuis l'hôte, en root, dans le
+dépôt) :
+
+```bash
+incus file push -r deploy wazo/root/
+incus exec wazo -- bash /root/deploy/wazo-provisioning.sh
+```
+
+Sans ce modèle, les réglages guidés communs marchent ; les réglages Yealink restent
+enregistrés et arrivent au poste dès que le modèle est posé.
 
 ## Avancé des lignes SIP (Lignes SIP > clic sur une ligne)
 
