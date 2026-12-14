@@ -5,6 +5,7 @@ import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { prepareTenant } from '../devices/tenant-net';
+import { prepareOutgoing } from '../ops/raccordement.wazo';
 
 // Annuaire : partenaires et clients. Seul endroit qui les crée ou les modifie,
 // que la demande vienne de l'interface ou, plus tard, de Synapse. Avec un
@@ -92,6 +93,9 @@ export class DirectoryService {
       tenant = await this.createTenant(name);
       const internal = await this.wazo.post<{ name: string }>('/confd/1.1/contexts', { label: 'Interne', type: 'internal', user_ranges: [{ start: '100', end: '199' }] }, tenant);
       await this.wazo.post('/confd/1.1/contexts', { label: 'Entrant', type: 'incall' }, tenant);
+      // Contexte sortant relié à l'interne et sortie France prête : sans eux, aucun
+      // numéro externe (ni renvoi vers un portable) ne peut sortir. Reste le trunk.
+      await prepareOutgoing(this.wazo, tenant, internal.name, mainNumber);
       const c = await this.prisma.client.create({ data: {
         name, city, partnerId: partner.id, wazoTenantUuid: tenant, wazoContext: internal.name, mainNumber, internalNote: clean(b.internalNote), synapseId,
       } });

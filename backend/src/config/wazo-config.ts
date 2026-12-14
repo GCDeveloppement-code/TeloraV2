@@ -83,7 +83,10 @@ export function fromDest(d: Dest | null | undefined, ctx: Ctx, ids: Map<string, 
     case 'user': { const uid = ctx.userIdByUuid.get(real(d.id)); if (!uid) throw new Error(`Utilisateur introuvable dans Wazo (${d.id})`); return { type: 'user', user_id: uid }; }
     case 'hang': return { type: 'hangup', cause: 'normal' };
     case 'snd': { const p = ctx.sndPath.get(d.id!); if (!p) throw new Error('Annonce introuvable dans Wazo'); return { type: 'sound', filename: p, skip: false, no_answer: false }; }
-    case 'ext': return ctx.outcallId ? { type: 'outcall', outcall_id: ctx.outcallId, exten: DIGITS(d.num ?? '') } : { type: 'extension', exten: DIGITS(d.num ?? ''), context: ctx.context };
+    // Numéro externe : composé dans le contexte interne, qui inclut le contexte
+    // sortant (Raccordement opérateur). Pas de destination « outcall » : Wazo
+    // passe outcall_id là où il attend l'identifiant d'un motif (WAZO_DSTID).
+    case 'ext': return { type: 'extension', exten: DIGITS(d.num ?? ''), context: ctx.context };
     case 'dir': return { type: 'application', application: 'directory', context: ctx.context };
     case 'raw': return d.raw;
     case 'plan': throw new Error('« Plan d’appel » n’est valable que pour un numéro');
