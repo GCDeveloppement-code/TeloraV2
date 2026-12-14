@@ -19,6 +19,17 @@ let keys = { [U(1).uuid]: { 1: { blf: true, label: '', destination: { type: 'use
 let perms = [{ id: 1, name: 'Bloquer l’international', mode: 'deny', extensions: ['_00.', '_+.'], enabled: true, users: [], groups: [], outcalls: [{ id: 1 }] },
   { id: 2, name: 'Bloquer les surtaxés', mode: 'deny', extensions: ['_089.', '_081.', '_082.'], enabled: true, users: [], groups: [], outcalls: [{ id: 1 }] },
   { id: 3, name: 'International pour la direction', mode: 'allow', extensions: ['_00.'], enabled: false, users: [{}, {}], groups: [], outcalls: [] }];
+// Fonctions de service modifiables (écrans Interception, Conférences...).
+const coll = {
+  incalls: [{ id: 1, extensions: [{ exten: '0241873012' }], destination: { type: 'user', user_id: 1 } }, { id: 2, extensions: [{ exten: '0241873099' }], destination: { type: 'application', application: 'fax_to_mail', email: 'fax@arcades.fr' } }],
+  switchboards: [{ uuid: 'sb-1', name: 'Standard Accueil', extensions: [{ exten: '700' }], members: { users: [{ uuid: U(1).uuid, firstname: 'Accueil', lastname: '' }] } }],
+  callpickups: [{ id: 1, name: 'Interception Arcades', interceptors: { users: [U(1), U(5)], groups: [] }, targets: { users: [U(2), U(3), U(4)], groups: [{ id: 1, name: 'grp1', label: 'Accueil' }] } }],
+  conferences: [{ id: 1, name: 'Réunion du lundi', pin: '4242', max_users: 10, extensions: [{ exten: '800' }] }, { id: 2, name: 'Salle des médecins', pin: null, extensions: [{ exten: '801' }] }],
+  parkinglots: [{ id: 1, name: 'Parking', slots_start: '701', slots_end: '706', timeout: 45, extensions: [{ exten: '700' }] }],
+  pagings: [{ id: 1, name: 'Tout le cabinet', number: '11', duplex: false, enabled: true, callers: { users: [U(1)] }, members: { users: [U(2), U(3), U(4), U(5)] } }],
+  callfilters: [{ id: 1, name: 'Dr Morin', strategy: 'all_surrogates_then_all_recipients', surrogates_timeout: 15, enabled: true, recipients: { users: [{ uuid: U(3).uuid, firstname: 'Dr', lastname: 'Morin', timeout: 20 }] }, surrogates: { users: [{ uuid: U(5).uuid, firstname: 'Secrétariat', lastname: '', member_id: 1, exten: '*37001' }] } }],
+};
+let nextId = 900; const exts = [];
 let announce = { recording_start: null, recording_stop: null };
 const now = Date.now();
 const iso = (minAgo) => new Date(now - minAgo * 60000).toISOString();
@@ -36,21 +47,21 @@ const routes = {
   '/confd/1.1/devices': () => ({ items: devices }),
   '/confd/1.1/devices/unallocated': () => ({ items: unalloc }),
   '/confd/1.1/groups': () => ({ items: [{ id: 1, uuid: 'grp-1', label: 'Accueil', name: 'grp1', extensions: [{ exten: '600' }] }] }),
-  '/confd/1.1/callfilters': () => ({ items: [{ id: 1, name: 'Dr Morin', strategy: 'all_surrogates_then_all_recipients', surrogates_timeout: 15, enabled: true, recipients: { users: [{ uuid: U(3).uuid, firstname: 'Dr', lastname: 'Morin', timeout: 20 }] }, surrogates: { users: [{ uuid: U(5).uuid, firstname: 'Secrétariat', lastname: '', member_id: 1, exten: '*37001' }] } }] }),
-  '/confd/1.1/switchboards': () => ({ items: [{ uuid: 'sb-1', name: 'Standard Accueil', extensions: [{ exten: '700' }], members: { users: [{ uuid: U(1).uuid, firstname: 'Accueil', lastname: '' }] } }] }),
+  '/confd/1.1/callfilters': () => ({ items: coll.callfilters }),
+  '/confd/1.1/switchboards': () => ({ items: coll.switchboards }),
   '/calld/1.0/switchboards/sb-1/calls/queued': () => ({ items: [{}, {}] }),
   '/calld/1.0/switchboards/sb-1/calls/held': () => ({ items: [{}] }),
-  '/confd/1.1/callpickups': () => ({ items: [{ id: 1, name: 'Interception Arcades', interceptors: { users: [U(1), U(5)], groups: [] }, targets: { users: [U(2), U(3), U(4)], groups: [{ id: 1, name: 'grp1', label: 'Accueil' }] } }] }),
+  '/confd/1.1/callpickups': () => ({ items: coll.callpickups }),
   '/confd/1.1/extensions/features': () => ({ items: [['pickup', '*8'], ['enablednd', '*25'], ['fwdunc', '_*21.'], ['fwdbusy', '_*23.'], ['fwdrna', '_*22.'], ['vmusermsg', '*98'], ['paging', '_*11.'], ['callrecord', '*26'], ['incallfilter', '*27'], ['blindxfer', '*1']].map(([feature, exten]) => ({ feature, exten, enabled: true })) }),
-  '/confd/1.1/conferences': () => ({ items: [{ id: 1, name: 'Réunion du lundi', pin: '4242', max_users: 10, extensions: [{ exten: '800' }] }, { id: 2, name: 'Salle des médecins', pin: null, extensions: [{ exten: '801' }] }] }),
+  '/confd/1.1/conferences': () => ({ items: coll.conferences }),
   '/calld/1.0/conferences/1/participants': () => ({ items: [{ caller_id_name: 'Dr Lefèvre', caller_id_number: '102' }, { caller_id_name: 'Dr Morin', caller_id_number: '103' }] }),
   '/calld/1.0/conferences/2/participants': () => ({ items: [] }),
-  '/confd/1.1/parkinglots': () => ({ items: [{ id: 1, name: 'Parking', slots_start: '701', slots_end: '706', timeout: 45, extensions: [{ exten: '700' }] }] }),
+  '/confd/1.1/parkinglots': () => ({ items: coll.parkinglots }),
   '/calld/1.0/parkings/1': () => ({ calls: [{ slot: '702', caller_id_name: 'M. Durand', caller_id_num: '0612345678', parker_caller_id_name: 'Accueil', parked_at: iso(2) }] }),
-  '/confd/1.1/pagings': () => ({ items: [{ id: 1, name: 'Tout le cabinet', number: '11', duplex: false, enabled: true, callers: { users: [U(1)] }, members: { users: [U(2), U(3), U(4), U(5)] } }] }),
+  '/confd/1.1/pagings': () => ({ items: coll.pagings }),
   '/dird/0.1/phonebooks': () => ({ items: [{ uuid: 'pb1', name: 'Laboratoires et confrères' }] }),
   '/dird/0.1/phonebooks/pb1/contacts': () => ({ items: [{}], total: 48 }),
-  '/confd/1.1/incalls': () => ({ items: [{ id: 1, extensions: [{ exten: '0241873012' }], destination: { type: 'user', user_id: 1 } }, { id: 2, extensions: [{ exten: '0241873099' }], destination: { type: 'application', application: 'fax_to_mail', email: 'fax@arcades.fr' } }] }),
+  '/confd/1.1/incalls': () => ({ items: coll.incalls }),
   '/calld/1.0/calls': () => ({ items: [{ call_id: 'c1', caller_id_name: '', caller_id_number: '0241556677', peer_caller_id_name: 'Accueil', status: 'Up', direction: 'inbound', creation_time: iso(3), talking_to: { c2: 'x' } }, { call_id: 'c2', caller_id_name: 'Accueil', status: 'Up', talking_to: { c1: 'x' } }, { call_id: 'c3', caller_id_number: '0611000000', peer_caller_id_name: 'Dr Morin', status: 'Ringing', direction: 'inbound', creation_time: iso(0.2) }] }),
   '/call-logd/1.0/cdr': () => ({ items: cdr }),
   '/confd/1.1/recordings/announcements': () => announce,
@@ -91,11 +102,42 @@ class FakeWazo {
     if (method === 'DELETE') {
       if ((m = p.match(/^\/confd\/1\.1\/users\/([\w-]+)\/funckeys\/(\d+)$/))) { delete keys[m[1]][m[2]]; return; }
     }
+
+    // Écriture générique des fonctions de service, des numéros internes et des droits d'appel.
+    const C = (n) => coll[n];
+    const byId = (n, id) => C(n).find((x) => String(x.id) === id || x.uuid === id);
+    const who = (l) => (l ?? []).map((x) => users.find((u) => u.uuid === x.uuid) ?? x);
+    if ((m = p.match(/^\/confd\/1\.1\/(switchboards|callpickups|conferences|parkinglots|pagings|callfilters|incalls)(?:\/([\w-]+))?(?:\/(extensions|interceptors|targets|callers|members|recipients|surrogates)(?:\/(\w+))?)?$/))) {
+      const [, n, id, sub, x] = m;
+      if (method === 'GET' && id && !sub) return byId(n, id);
+      if (method === 'POST' && !id) { const o = { id: nextId++, ...opts.body }; if (n === 'switchboards') o.uuid = `sb-${o.id}`; C(n).push(o); return o; }
+      const o = id && byId(n, id);
+      if (o && method === 'PUT' && !sub) { Object.assign(o, opts.body); return; }
+      if (o && method === 'DELETE' && !sub) { coll[n] = C(n).filter((y) => y !== o); return; }
+      if (o && sub === 'extensions') { if (method === 'PUT') o.extensions = [exts.find((e) => String(e.id) === x)]; else o.extensions = []; return; }
+      if (o && method === 'PUT' && sub) { o[sub] = { ...(o[sub] ?? {}), [x]: x === 'users' ? who(opts.body.users) : opts.body.groups }; if (n === 'switchboards') o.members = { users: who(opts.body.users) }; return; }
+    }
+    if (method === 'GET' && p === '/confd/1.1/contexts' && path.includes('type=incall')) return { items: [{ name: 'from-extern' }] };
+    if (method === 'GET' && p === '/confd/1.1/contexts') return { items: [{ id: 1, name: 'arcades-internal', user_ranges: [{ start: '100', end: '199' }], conference_room_ranges: [{ start: '800', end: '899' }] }] };
+    if (method === 'PUT' && p === '/confd/1.1/contexts/1') return;
+    if (method === 'GET' && p === '/confd/1.1/extensions') { const q = new URLSearchParams(path.split('?')[1] ?? ''); return { items: exts.filter((e) => e.exten === q.get('exten')) }; }
+    if (method === 'POST' && p === '/confd/1.1/extensions') { const e = { id: nextId++, ...opts.body }; exts.push(e); return e; }
+    if (method === 'PUT' && (m = p.match(/^\/confd\/1\.1\/extensions\/(\d+)$/))) { Object.assign(exts.find((e) => String(e.id) === m[1]) ?? {}, opts.body); return; }
+    if (method === 'DELETE' && p.startsWith('/confd/1.1/extensions/')) return;
+    if (method === 'GET' && p === '/confd/1.1/moh') return { items: [{ name: 'default', label: 'Musique par défaut' }] };
+    if (method === 'POST' && p === '/confd/1.1/callpermissions') { const o = { id: nextId++, users: [], groups: [], outcalls: [], ...opts.body }; perms.push(o); return o; }
+    if (method === 'DELETE' && (m = p.match(/^\/confd\/1\.1\/callpermissions\/(\d+)$/))) { perms = perms.filter((x) => x.id !== Number(m[1])); return; }
+    if ((m = p.match(/^\/confd\/1\.1\/(users|groups|outcalls)\/([\w-]+)\/callpermissions\/(\d+)$/))) {
+      const o = perms.find((x) => x.id === Number(m[3])); const k = m[1];
+      if (o) { o[k] = (o[k] ?? []).filter((y) => String(y.uuid ?? y.id) !== m[2]); if (method === 'PUT') o[k].push(k === 'users' ? { uuid: m[2] } : k === 'groups' ? { id: 1, uuid: m[2] } : { id: Number(m[2]) }); }
+      return;
+    }
     throw new Error(`Faux Wazo : ${method} ${path} non prévu`);
   }
   get(p, t) { return this.call('GET', p, { tenant: t }); }
   put(p, b, t) { return this.call('PUT', p, { tenant: t, body: b }); }
   post(p, b, t) { return this.call('POST', p, { tenant: t, body: b }); }
+  del(p, t) { return this.call('DELETE', p, { tenant: t }); }
   async download() { return { type: 'audio/wav', body: Buffer.from('RIFF....WAVEfmt ') }; }
   async endpointStates() { return new Map([['sip0', 'Not in use'], ['sip1', 'In use'], ['sip2', 'Unavailable'], ['sip3', 'Not in use']]); }
 }

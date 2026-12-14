@@ -1,0 +1,15 @@
+/* Fiche utilisateur : numéro présenté, coordonnées. */
+.ul-s .ul-c{gap:8px}
+.chip.pick.ul-o{height:auto;min-height:40px;padding:6px 12px;border-radius:12px;align-items:center;text-align:left}
+.chip.pick.ul-o .ul-l{display:flex;flex-direction:column;line-height:1.15}
+.chip.pick.ul-o .ul-l b{font-weight:600;font-size:12.5px;color:var(--ink)}
+.chip.pick.ul-o .ul-l small{font-size:10.5px;color:var(--mute);font-weight:400}
+.chip.pick.ul-o svg{flex:none;color:var(--mute);transition:color .2s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+.chip.pick.ul-o.on svg{color:var(--acc);transform:scale(1.15)}
+.chip.pick.ul-o:active{transform:scale(.97)}
+.ul-free{margin-top:10px;animation:ulIn .28s cubic-bezier(.2,.8,.2,1)}
+.ul-s .in.bad{border-color:var(--bad,#d64545)}
+@keyframes ulIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ul-free{animation:none}.chip.pick.ul-o svg{transition:none}}
+.edg.ul-g{grid-template-columns:1fr 1fr}
+@media (max-width:560px){.edg.ul-g{grid-template-columns:1fr}}

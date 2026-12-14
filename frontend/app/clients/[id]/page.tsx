@@ -3,7 +3,7 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle, ArrowLeft, BarChart3, Building2, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, MapPin, Pencil, Phone,
-  RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
+  RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AppRoot, ThemeToggle, Toast, useTheme } from '@/components/AppRoot';
@@ -14,10 +14,16 @@ import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
-import { DeviceAccess, ProvisioningCard } from '@/components/ops/PostesTools';
+import { DeviceAccess, DeviceLifecycle, ProvisioningCard } from '@/components/ops/PostesTools';
 import { ClockCard, DeviceClock } from '@/components/ops/PostesClock';
 import { Help } from '@/components/Help';
-import { FilesView, GrpView, HorView, InspectorView, NumsView, PlanView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
+import { FilesView, GrpView, HorView, InspectorView, NumsView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
+import { Mode, type ModeK } from '@/components/Mode';
+import { PlanEditor } from '@/components/schema/PlanEditor';
+import { Lines } from '@/components/ops/Lines';
+import { Presence } from '@/components/ops/Presence';
+import { RiskAllow } from '@/components/ops/RiskAllow';
+import { UserForwards } from '@/components/ops/UserForwards';
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
 interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string }
@@ -25,31 +31,34 @@ interface Log { id: string; at: string; actorName: string; action: string; targe
 interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null }
 type Ic = React.ComponentType<{ size?: number }>;
 
-// Navigation en 11 entrées (maquette Version Phénix). `ready` : branché sur Wazo.
-const GR: [string, [string, string, Ic, string, [string, string, boolean][]][]][] = [
+// Navigation : 11 entrées (10 pour un partenaire), rangées par ce que l'on configure.
+// Chaque sous-partie dit si elle part dans le brouillon ('d', à publier) ou si
+// elle s'applique tout de suite dans Wazo ('i') ; '' : écran de lecture.
+type Sub = [string, string, ModeK | ''];
+const GR: [string, [string, string, Ic, Sub[]][]][] = [
   ['Le client', [
-    ['ov', 'Vue d’ensemble', Home, 'L’état du client en un coup d’œil, et les raccourcis du quotidien.', [['ov', 'Vue d’ensemble', true]]],
-    ['postes', 'Postes', Phone, 'Les téléphones : attribution, provisionnement et touches de fonction.', [['postes', 'Postes', true], ['prov', 'À attribuer', true], ['keys', 'Touches de fonction', true]]],
-    ['users', 'Utilisateurs', Users, 'Les personnes : leurs groupes, leur messagerie et leur renvoi.', [['users', 'Utilisateurs', true], ['pres', 'Présence et renvois', true], ['lines', 'Lignes SIP', true], ['filt', 'Filtrage d’appels', true]]]]],
+    ['ov', 'Vue d’ensemble', Home, [['ov', 'Vue d’ensemble', '']]],
+    ['users', 'Utilisateurs', Users, [['users', 'Utilisateurs', 'd'], ['pres', 'Présence et renvois', 'i'], ['filt', 'Filtrage d’appels', 'i']]],
+    ['postes', 'Postes', Phone, [['postes', 'Postes', 'i'], ['lines', 'Lignes SIP', ''], ['prov', 'À attribuer', 'i'], ['keys', 'Touches de fonction', 'i']]]]],
   ['Les appels', [
-    ['plan', 'Plan d’appel', GitFork, 'Le chemin d’un appel, du numéro composé jusqu’au poste qui sonne.', [['plan', 'Chemin des appels', true], ['nums', 'Numéros entrants', true], ['hor', 'Horaires', true]]],
-    ['feat', 'Features', Users, 'Qui décroche quand ça sonne : groupes, files, SVI, standard et interception.', [['grp', 'Groupes', true], ['files', 'Files d’attente', true], ['svi', 'SVI', true], ['sb', 'Standard', true], ['pick', 'Interception', true]]],
-    ['sons', 'Sons et messageries', Voicemail, 'Les boîtes vocales et tout ce que l’appelant entend : musiques et annonces.', [['vm', 'Boîtes vocales', true], ['vmopt', 'Options des messageries', true], ['snd', 'Musiques et annonces', true]]],
-    ['serv', 'Services', Star, 'Les petites fonctions du site, chacune avec son code.', [['conf', 'Conférences', true], ['park', 'Parking', true], ['page', 'Interphone', true], ['dir', 'Annuaire', true], ['fax', 'Fax', true], ['codes', 'Codes de service', true]]]]],
+    ['plan', 'Plan d’appel', GitFork, [['plan', 'Chemin des appels', 'd'], ['nums', 'Numéros entrants', 'd'], ['hor', 'Horaires', 'd']]],
+    ['feat', 'Features', Workflow, [['grp', 'Groupes', 'd'], ['files', 'Files d’attente', 'd'], ['svi', 'SVI', 'd'], ['sb', 'Standard', 'i'], ['pick', 'Interception', 'i']]],
+    ['sons', 'Sons et messageries', Voicemail, [['vm', 'Boîtes vocales', 'd'], ['vmopt', 'Options des messageries', 'd'], ['snd', 'Musiques et annonces', 'i']]],
+    ['serv', 'Services', Star, [['conf', 'Conférences', 'i'], ['park', 'Parking', 'i'], ['page', 'Interphone', 'i'], ['dir', 'Annuaire', 'i'], ['fax', 'Fax', ''], ['codes', 'Codes de service', '']]],
+    ['sec', 'Sécurité', Shield, [['perm', 'Droits d’appel', 'i'], ['block', 'Liste noire', ''], ['alerts', 'Alertes', 'i']]],
+    ['racc', 'Trunk', Route, [['trunks', 'Trunks et sorties', 'i']]]]],
   ['Le suivi', [
-    ['act', 'Activité', BarChart3, 'Ce qui se passe maintenant, et ce qui s’est passé.', [['live', 'En direct', true], ['cdr', 'Journal d’appels', true], ['rec', 'Enregistrements', true], ['stats', 'Rapports', true]]],
-    ['sec', 'Sécurité', Shield, 'Droits d’appel, liste noire et alertes contre la fraude.', [['perm', 'Droits d’appel', true], ['block', 'Liste noire', true], ['alerts', 'Alertes', true]]],
-    ['hist', 'Historique', ScrollText, 'Qui a fait quoi, et revenir à une version publiée.', [['jr', 'Journal des actions', true], ['backup', 'Versions', true]]],
-    ['racc', 'Trunk', Route, '', [['trunks', 'Trunks et sorties', true]]]]],
+    ['act', 'Activité', BarChart3, [['live', 'En direct', ''], ['cdr', 'Journal d’appels', ''], ['rec', 'Enregistrements', 'i'], ['stats', 'Rapports', '']]],
+    ['hist', 'Historique', ScrollText, [['jr', 'Journal des actions', ''], ['backup', 'Versions', '']]]]],
 ];
-// Le raccordement (trunks) est réservé aux équipes GC.
+// Le trunk est réservé aux équipes GC.
 const grFor = (gc: boolean) => GR.map(([h, it]) => [h, it.filter((x) => gc || x[0] !== 'racc')] as typeof GR[number]);
 const ITEMS = GR.flatMap(([, it]) => it);
-const groupOf = (tab: string) => ITEMS.find((g) => g[4].some((x) => x[0] === tab)) ?? ITEMS[0];
+const groupOf = (tab: string) => ITEMS.find((g) => g[3].some((x) => x[0] === tab)) ?? ITEMS[0];
 
 function ClientView({ id }: { id: string }) {
   const me = useMe();
-  const { pview, setPview } = useTheme();
+  const { pview, setPview, night } = useTheme();
   const [c, setC] = useState<Client | null>(null);
   const [postes, setPostes] = useState<Poste[] | null>(null);
   const [logs, setLogs] = useState<Log[] | null>(null);
@@ -67,6 +76,11 @@ function ClientView({ id }: { id: string }) {
   const saveT = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); }, []);
+  // Téléphone : l'entrée active du menu horizontal reste visible.
+  useEffect(() => {
+    const r = document.querySelector<HTMLElement>('.rail'); const m = r?.querySelector<HTMLElement>('.mi.on');
+    if (r && m && r.scrollWidth > r.clientWidth) r.scrollTo({ left: r.scrollLeft + m.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - m.offsetWidth) / 2, behavior: 'smooth' });
+  }, [s.tab]);
   const loadPostes = useCallback(() => api<Poste[]>(`/clients/${id}/postes`).then((p) => { setPostes(p); setSel((x) => (x ? p.find((y) => y.lineId === x.lineId) ?? null : null)); }).catch((e) => setErr(e.message)), [id]);
   const loadC = useCallback(() => api<Client>(`/clients/${id}`).then(setC).catch((e) => setErr(e.status === 404 ? 'Client introuvable.' : e.message)), [id]);
   const loadLogs = useCallback(() => api<Log[]>(`/audit?clientId=${id}`).then(setLogs).catch(() => null), [id]);
@@ -152,11 +166,24 @@ function ClientView({ id }: { id: string }) {
   const tab = s.tab as string;
   const G = groupOf(tab);
   const GI = G[2];
-  const sub = G[4].find((x) => x[0] === tab)!;
-  const go = (t: string) => setState({ tab: t, ed: null, hsel: null });
-  const V = { sx: SX, simulate: () => setState((st: any) => ({ sim: (st.sim || 0) + 1 })) };
+  const sub = G[3].find((x) => x[0] === tab)!;
+  const go = (t: string) => setState({ tab: t, ed: null, hsel: null, psel: null, presFocus: null });
+  const isGc = me.kind === 'GC';
+  const toPres = (ext: string) => setState({ tab: 'pres', ed: null, psel: null, presFocus: ext });
+  // Fiche d'un utilisateur : ses renvois Wazo (immédiats) à côté de la suite du brouillon.
+  const uExt = SX?.ed.on && SX.ed.isUser ? String(SX.ed.ext) : '';
+  const V = {
+    sx: SX, s, set: setState, say, simulate: () => setState((st: any) => ({ sim: (st.sim || 0) + 1 })),
+    draft: <Mode k="d" />, fwd: uExt ? <UserForwards key={uExt} id={id} ext={uExt} go={() => toPres(uExt)} /> : null,
+  };
+  // Suite « si pas de réponse » du brouillon, montrée dans l'écran Présence et renvois.
+  const fallback = (ext: string) => {
+    const u = SX?.L.users.find((x: any) => String(x.ext) === ext);
+    return u ? { l: u.hasFwd ? u.fwd : u.hasVm ? 'Sa messagerie' : 'Rien (l’appel s’arrête)', go: () => { setState({ tab: 'users' }); u.open(); } } : null;
+  };
   const needsCfg = ['users', 'plan', 'nums', 'hor', 'grp', 'files', 'svi', 'vm', 'vmopt', 'snd', 'backup', 'ov'].includes(tab);
-  const dyn = SX ? `${SX.edOn ? 'insp' : ''} ${SX.pb.has ? 'haspb' : ''} ${SX.cl.on || SX.cl.panel ? 'hascl' : ''}` : '';
+  const side = SX?.edOn || (tab === 'plan' && (s.psel || s.pv === 'sim'));
+  const dyn = SX ? `${side ? 'insp' : ''} ${SX.pb.has ? 'haspb' : ''} ${SX.cl.on || SX.cl.panel ? 'hascl' : ''}` : '';
 
   return (
     <div className={`cl scr cp-${c?.partner.id ?? ''} ${dyn}`} style={pview && c ? ({ ['--acc' as any]: c.partner.color } as React.CSSProperties) : undefined}>
@@ -167,7 +194,7 @@ function ClientView({ id }: { id: string }) {
         {grFor(me.kind === 'GC').map(([head, items]) => (
           <div key={head} style={{ display: 'contents' }}>
             <p className="rg">{head}</p>
-            {items.map(([gid, l, I, tip, subs]) => <button key={gid} className={`mi ${G[0] === gid ? 'on' : ''} ${subs.some((x) => x[2]) ? '' : 'soon'}`} title={tip} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span></button>)}
+            {items.map(([gid, l, I, subs]) => <button key={gid} className={`mi ${G[0] === gid ? 'on' : ''}`} aria-current={G[0] === gid ? 'page' : undefined} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span></button>)}
           </div>))}
         <div className="rwz"><WazoPill /></div>
       </nav>
@@ -206,17 +233,18 @@ function ClientView({ id }: { id: string }) {
 
         <div className="cb2">
           {SX && <TopBarsView V={V} />}
-          <div className="gh"><span className="ni big"><GI size={19} /></span><div><h2>{G[1]}</h2></div></div>
-          {G[4].length > 1 && <nav className="sbn" aria-label="Sous-parties">{G[4].map(([t, l, ready]) => <button key={t} className={`${tab === t ? 'on' : ''} ${ready ? '' : 'soon'}`} aria-current={tab === t ? 'page' : 'false'} onClick={() => go(t)}>{l}</button>)}</nav>}
+          <div className="gh"><span className="ni big"><GI size={19} /></span><h2>{G[1]}</h2>{sub[2] && <Mode k={sub[2]} />}</div>
+          {G[3].length > 1 && <nav className="sbn" aria-label="Sous-parties">{G[3].map(([t, l, m]) => <button key={t} className={tab === t ? 'on' : ''} aria-current={tab === t ? 'page' : 'false'} onClick={() => go(t)}>{l}{m && <Mode k={m} short />}</button>)}</nav>}
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
           <div className="tab2" key={tab}>
-            {!sub[2] && (
-              <div className="node t-ext" style={{ maxWidth: 600 }}><span className="ni"><Clock size={17} /></span><span className="nt"><b>{sub[1]} : pas encore branché sur Wazo</b></span></div>)}
             {tab === 'dir' && c && <Phonebook id={id} say={say} />}
-            {tab === 'trunks' && c && me.kind === 'GC' && <Raccordement id={id} say={say} />}
-            {OPS_TABS.includes(tab) && tab !== 'dir' && c && (tab !== 'out' || me.kind === 'GC') && (
+            {tab === 'trunks' && c && isGc && <Raccordement id={id} say={say} goSec={() => go('perm')} />}
+            {tab === 'perm' && c && isGc && <RiskAllow id={id} say={say} />}
+            {tab === 'pres' && c && <Presence id={id} say={say} focusExt={s.presFocus} fallback={fallback} />}
+            {tab === 'lines' && c && <Lines id={id} night={night} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); if (p) setSel(p); }} />}
+            {OPS_TABS.includes(tab) && tab !== 'dir' && tab !== 'pres' && c && (tab !== 'out' || me.kind === 'GC') && (
               <OpsTab tab={tab} id={id} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />)}
-            {sub[2] && needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
+            {needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
 
             {tab === 'ov' && SX && (<>
               <div className="ovg stg">
@@ -261,7 +289,7 @@ function ClientView({ id }: { id: string }) {
             </>)}
 
             {SX && tab === 'users' && <UsersView V={V} />}
-            {SX && tab === 'plan' && <PlanView V={V} />}
+            {SX && tab === 'plan' && <PlanEditor V={V} night={night} client={id} />}
             {SX && tab === 'nums' && <NumsView V={V} />}
             {SX && tab === 'hor' && <HorView V={V} />}
             {SX && tab === 'grp' && <GrpView V={V} />}
@@ -330,6 +358,7 @@ function ClientView({ id }: { id: string }) {
               <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
             <DeviceClock id={id} deviceId={sel.deviceId} />
             {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
+            {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
           </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
         </aside></>)}
       <Toast text={toast} />

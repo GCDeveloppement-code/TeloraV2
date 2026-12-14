@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
+import { Mode } from '@/components/Mode';
 
 type Kind = 'unconditional' | 'busy' | 'noanswer';
 type Col = 'ok' | 'dnd' | 'fwd' | 'cond';
@@ -69,7 +70,8 @@ function useCheck(base: string, uuid: string, number: string) {
   return { res, loading };
 }
 
-export function Presence({ id, say }: { id: string; say: (t: string) => void }) {
+type Fallback = (ext: string) => { l: string; go: () => void } | null;
+export function Presence({ id, say, focusExt, fallback }: { id: string; say: (t: string) => void; focusExt?: string | null; fallback?: Fallback }) {
   const base = `/clients/${id}/ops/pres`;
   const [b, setB] = useState<Board | null>(null);
   const [err, setErr] = useState('');
@@ -87,6 +89,14 @@ export function Presence({ id, say }: { id: string; say: (t: string) => void }) 
 
   const load = useCallback(() => api<Board>(`${base}/board`).then((r) => { setB(r); setErr(''); }).catch((e) => setErr(e.message)), [base]);
   useEffect(() => { load(); }, [load]);
+  // Arrivée depuis la fiche d'un utilisateur : son panneau s'ouvre tout de suite.
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!b || !focusExt || focused.current) return;
+    focused.current = true;
+    const p = b.people.find((x) => String(x.ext) === String(focusExt));
+    if (p) setInsp({ uuid: p.uuid, focus: null, n: Date.now() });
+  }, [b, focusExt]);
   // Après un dépôt au clavier, la carte change de colonne : on lui rend le focus.
   useEffect(() => {
     if (!landed || (document.activeElement && document.activeElement !== document.body)) return;
@@ -200,7 +210,7 @@ export function Presence({ id, say }: { id: string; say: (t: string) => void }) 
               </div>);
           })}
         </div>
-        {sel && <Inspector key={`${sel.uuid}-${insp!.n}`} base={base} p={sel} b={b} focus={insp!.focus} say={say} onClose={() => setInsp(null)} onSaved={(r) => { setB(r); setLanded(sel.uuid); setInsp((i) => i && { ...i, focus: null, n: Date.now() }); }} />}
+        {sel && <Inspector key={`${sel.uuid}-${insp!.n}`} base={base} p={sel} b={b} focus={insp!.focus} say={say} fb={fallback?.(sel.ext) ?? null} onClose={() => setInsp(null)} onSaved={(r) => { setB(r); setLanded(sel.uuid); setInsp((i) => i && { ...i, focus: null, n: Date.now() }); }} />}
       </div>
       <p className="pz-sr" aria-live="assertive">{live}</p>
       {/* Hors des blocs animés (transform) : sinon position: fixed ne suit plus le pointeur. */}
@@ -217,7 +227,7 @@ function Bar({ onReload, rules }: { onReload: () => void; rules?: string[] }) {
 }
 
 // ===== Inspecteur : Ne pas déranger et les trois renvois =====
-function Inspector({ base, p, b, focus, say, onClose, onSaved }: { base: string; p: Person; b: Board; focus: Kind | 'cond' | null; say: (t: string) => void; onClose: () => void; onSaved: (b: Board) => void }) {
+function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { base: string; p: Person; b: Board; focus: Kind | 'cond' | null; say: (t: string) => void; fb: { l: string; go: () => void } | null; onClose: () => void; onSaved: (b: Board) => void }) {
   const init = (): Draft => {
     const d = draftOf(p);
     if (focus === 'unconditional') { d.dnd = false; d.f.unconditional.on = true; }
@@ -261,6 +271,11 @@ function Inspector({ base, p, b, focus, say, onClose, onSaved }: { base: string;
           onToggle={(v) => { set(k, { on: v }); if (v && !d.f[k].sel) setPick(k); }} onPick={() => setPick(pick === k ? null : k)}
           onChoose={(s, confirm) => { set(k, { sel: s, on: true, confirm }); setPick(null); }} onConfirm={(v) => set(k, { confirm: v })} onClosePick={() => setPick(null)}
           onCheck={(c) => setChecks((x) => (x[k] === c ? x : { ...x, [k]: c }))} />))}
+      {fb && (
+        <div className="pz-row pz-fb">
+          <span className="pz-rt"><b>Sinon, sans réponse en 20 s<Mode k="d" /></b>
+            <button className="pz-dest" onClick={fb.go} aria-label={`Suite du plan d’appel : ${fb.l}. Modifier dans la fiche`}><PhoneForwarded size={14} /><span>{fb.l}</span></button></span>
+        </div>)}
       {err && <p className="hint err" role="alert">{err}</p>}
       <footer className="pz-if">
         <button className="btn ghost sm2" onClick={onClose}>Fermer</button>

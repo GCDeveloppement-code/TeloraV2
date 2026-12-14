@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { ClientsService, type Poste } from '../clients/clients.service';
 import { DevicesService } from '../devices/devices.service';
 import type { AuthUser } from '../auth/auth.types';
+import { FILT_SOURCES, FILT_STRATEGIES, strategyKey } from './features.rules';
 
 // Écrans d'exploitation d'un client : postes à attribuer, touches, présence,
 // lignes, filtrage, standard, interception, services, activité, sécurité et
@@ -15,6 +16,7 @@ import type { AuthUser } from '../auth/auth.types';
 type Ctx = { c: { id: string; wazoTenantUuid: string; meta: any; mainNumber: string | null }; t: string; user: AuthUser; ip: string };
 const full = (u: any) => `${u?.firstname ?? ''} ${u?.lastname ?? ''}`.trim() || 'Sans nom';
 const TZ = 'Europe/Paris';
+const fmtFax = (s: string) => (/^\d{10}$/.test(s) ? s.replace(/(\d{2})(?=\d)/g, '$1 ') : s);
 const hm = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(d);
 const dm = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(d);
 const mmss = (s: number) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m)) + ':' + String(x).padStart(2, '0'); };
@@ -247,10 +249,7 @@ export class OpsService {
     const [list, postes] = await Promise.all([this.items('/confd/1.1/callfilters', x.t), this.postes(x)]);
     const P = this.byUuid(postes);
     const users = (v: any): any[] => (Array.isArray(v) ? v : Array.isArray(v?.users) ? v.users : []);
-    const STR: Record<string, string> = { all: 'Tout le monde sonne en même temps', all_recipients_then_linear_surrogates: 'La personne filtrée, puis les assistants un par un',
-      all_recipients_then_all_surrogates: 'La personne filtrée, puis tous les assistants', all_surrogates_then_all_recipients: 'Les assistants d’abord, puis la personne filtrée',
-      linear_surrogates_then_all_recipients: 'Les assistants un par un, puis la personne filtrée' };
-    return { filters: list.map((f) => ({ id: f.id, name: f.name, enabled: f.enabled !== false, strategy: STR[f.strategy] ?? f.strategy, timeout: f.surrogates_timeout ?? null,
+    return { filters: list.map((f) => ({ id: f.id, name: f.name, enabled: f.enabled !== false, strategy: FILT_STRATEGIES[strategyKey(f.strategy)] ?? f.strategy, source: FILT_SOURCES[f.source ?? 'all'] ?? '', timeout: f.surrogates_timeout ?? null,
       boss: users(f.recipients).map((u: any) => this.person(u, P)), secr: users(f.surrogates).map((u: any) => this.person(u, P)) })) };
   }
 
@@ -329,7 +328,7 @@ export class OpsService {
   private async fax(x: Ctx) {
     const incalls = await this.items('/confd/1.1/incalls', x.t);
     return { lines: incalls.filter((i) => i.destination?.type === 'application' && i.destination?.application === 'fax_to_mail')
-      .map((i) => ({ num: i.extensions?.[0]?.exten ?? '', to: i.destination.email ?? '' })) };
+      .map((i) => ({ id: i.id, num: fmtFax(i.extensions?.[0]?.exten ?? ''), to: i.destination.email ?? '' })) };
   }
 
   // ===== Codes de service =====

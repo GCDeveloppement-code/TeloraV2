@@ -1,0 +1,30 @@
+/* ===== Ergonomie : défilements, actions visibles, téléphone ===== */
+/* Actions des lignes de liste toujours visibles (pas seulement au survol). */
+.xr .ract{opacity:1}
+.sx-to{text-align:left}
+/* Palettes et listes : plus de défilement horizontal caché ni de petites boîtes à faire défiler. */
+.par{flex-wrap:wrap;overflow-x:visible;max-height:236px;overflow-y:auto}
+.pz-list{max-height:min(52vh,420px)}
+.pbl{max-height:min(60vh,560px)}
+/* Téléphone : colonnes de présence l'une sous l'autre, menu horizontal qui montre qu'il défile. */
+@media (max-width:640px){
+  .prc,.pz-main.open .prc{grid-template-columns:minmax(0,1fr)}
+  .rail{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent);scroll-snap-type:x proximity}
+  .rail .mi{scroll-snap-align:center}
+}
+/* Téléphone : en-tête du client compact, le contenu arrive plus haut. */
+@media (max-width:640px){
+  .chd{padding-top:16px;padding-bottom:14px;gap:12px}
+  .chd h1{font-size:25px}
+  .kpis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,.75fr);gap:8px;margin-top:12px}
+  .kpis>div{padding:7px 9px;min-width:0}
+  .kpis small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpis b{font-size:14px}
+  .ringk svg{display:none}
+  .cacts .btn,.cacts .pvt2{height:34px;padding:0 11px;font-size:13px}
+  .sbn button{height:40px}
+}
+/* Téléphone : les bulles d'aide des touches restent dans l'écran. */
+@media (max-width:640px){
+  .fktip>[role=tooltip]{left:auto!important;right:-6px;width:min(260px,calc(100vw - 48px));transform:translateY(4px)!important}
+}

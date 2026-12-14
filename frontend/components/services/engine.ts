@@ -4,6 +4,7 @@
 // déposer, différences avec la version publiée, vérifications.
 // Porté de la maquette Version Phénix (src/svc.js) avec le même modèle de données
 // que l'API (backend/src/config/config.types.ts). Non typé : à typer au prochain lot.
+import { userLineDiff, userLineErrors, userLineVM } from '@/lib/user-line';
 const pad = (n) => String(n).padStart(2, '0');
 const hm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 function fh(x){if(x===24)return '24 h';const H=Math.floor(x),M=Math.round((x-H)*60);return H+' h'+(M?' '+pad(M):'');}
@@ -142,7 +143,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     SV.hid.forEach(k=>{if(PUB.hid.indexOf(k)<0)dItem('-','user:'+k,'Retrait : utilisateur '+((U.find(u=>u.key===k)||{}).who||''),null,D=>{D.hid=D.hid.filter(x=>x!==k);});});
     PUB.xu.forEach(x=>{if(!SV.xu.find(y=>y.key===x.key))dItem('-','user:'+x.key,'Retrait : utilisateur « '+x.who+' »',null,D=>{D.xu.push(J(x));});});
     Object.keys(Object.assign({},PUB.uo,SV.uo)).forEach(k=>{const a=PUB.uo[k]||{},b=SV.uo[k]||{};if(JSON.stringify(a)===JSON.stringify(b)||CHG['user:'+k])return;const ch=[];
-      if((a.who||'')!==(b.who||''))ch.push('renommé en « '+(b.who||whoK(k))+' »');if((a.ext||'')!==(b.ext||''))ch.push('poste '+(b.ext||''));if(JSON.stringify(a.fwd||null)!==JSON.stringify(b.fwd||null))ch.push('renvoi : '+(b.fwd?dl(b.fwd):'aucun'));
+      if((a.who||'')!==(b.who||''))ch.push('renommé en « '+(b.who||whoK(k))+' »');if((a.ext||'')!==(b.ext||''))ch.push('poste '+(b.ext||''));if(JSON.stringify(a.fwd||null)!==JSON.stringify(b.fwd||null))ch.push('renvoi : '+(b.fwd?dl(b.fwd):'aucun'));ch.push(...userLineDiff(a,b));
       const oldW=(PUB.uo[k]||{}).who||(U.find(u=>u.key===k)||{}).who||whoK(k);if(ch.length)dItem('~','user:'+k,oldW+' : '+ch.join(', '),()=>openEd('user',k),D=>{if(PUB.uo[k])D.uo[k]=J(PUB.uo[k]);else delete D.uo[k];});});
     SV.vm.forEach(v=>{if(v.kind==='perso'&&v.owners[0]){const o=PUB.vm.find(y=>y.id===v.id);if(!o&&!SV.xu.find(u=>u.key===v.owners[0]))dItem('~','user:'+v.owners[0],whoK(v.owners[0])+' : messagerie personnelle activée',()=>openEd('user',v.owners[0]),D=>purge(D,'vm',v.id));}});
     PUB.vm.forEach(o=>{if(o.kind==='perso'&&!SV.vm.find(y=>y.id===o.id)&&o.owners[0]&&!SV.hid.includes(o.owners[0]))dItem('~','user:'+o.owners[0],whoK(o.owners[0])+' : messagerie personnelle retirée',()=>openEd('user',o.owners[0]),D=>{D.vm.push(J(o));});});
@@ -168,6 +169,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       if(p.who!==undefined||p.ext!==undefined){if(xu){if(p.who!==undefined)xu.who=p.who;if(p.ext!==undefined)xu.ext=p.ext;}else{D.uo[k]=Object.assign({},D.uo[k]||{});if(p.who!==undefined)D.uo[k].who=p.who;if(p.ext!==undefined)D.uo[k].ext=p.ext;}
         const hv=D.vm.find(v=>v.id==='vu'+k);if(hv){if(p.who!==undefined)hv.name=p.who;if(p.ext!==undefined)hv.ext=p.ext;}}
       if(p.fwd!==undefined)D.uo[k]=Object.assign({},D.uo[k]||{},{fwd:p.fwd});
+      ['cid','email','mob'].forEach(f=>{if(p[f]!==undefined)D.uo[k]=Object.assign({},D.uo[k]||{},{[f]:p[f]});});
       if(p.groups)D.grp.forEach(g=>{const a=p.groups.indexOf(g.id)>=0,h=g.members.indexOf(k)>=0;if(a&&!h)g.members.push(k);if(!a&&h)g.members=g.members.filter(x=>x!==k);});
       if(p.files)D.files.forEach(q=>{const a=p.files.indexOf(q.id)>=0,h=q.agents.indexOf(k)>=0;if(a&&!h)q.agents.push(k);if(!a&&h)q.agents=q.agents.filter(x=>x!==k);});
       if(p.vm!==undefined){const vid='vu'+k,hv=D.vm.find(v=>v.id===vid);const u=xu||{};const nm2=(D.uo[k]||{}).who||u.who||((uBy(k)||{}).who)||'';const ex2=(D.uo[k]||{}).ext||u.ext||((uBy(k)||{}).ext)||'';
@@ -203,7 +205,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     let edv={on:false};
     const EDD=ED?draftOf(ED.t,ED.id):null;
     if(ED&&EDD){const d=EDD,t=ED.t,nm=t==='user'?'who':'name';
-      const dRow=(f,l)=>{const v=getF(d,f);return {f:f,l:l,dl:dl(v),ty:dty(v),tc:dtc(v),is:isT(v),open:ED.dpf===f,cls:ED.dpf===f?'on':'',edit:()=>setX({dpf:ED.dpf===f?'':f}),clear:()=>setF(f,null),canClear:f==='fwd'&&!!v};};
+      const dRow=(f,l)=>{const v=getF(d,f);const dv=f==='fwd'&&!v&&d.vm?{t:'vm',id:'vu'+ED.id}:v;/* sans renvoi : sa messagerie, par défaut */return {f:f,l:l,dl:dv!==v?'Sa messagerie':dl(v),ty:dv!==v?'Par défaut':dty(v),tc:dtc(dv),is:isT(dv),open:ED.dpf===f,cls:ED.dpf===f?'on':'',edit:()=>setX({dpf:ED.dpf===f?'':f}),clear:()=>setF(f,null),canClear:f==='fwd'&&!!v};};
       const dests=t==='grp'?[dRow('over','Si personne ne répond')]:t==='files'?[dRow('over','Si personne ne prend l’appel')]:t==='svi'?d.keys.map(k=>Object.assign(dRow('k:'+k.k,'Touche '+k.k),{isKey:true,rmKey:()=>{setD({keys:d.keys.filter(x=>x.k!==k.k)});if(ED.dpf==='k:'+k.k)setX({dpf:''});}})).concat([dRow('timeout','Si rien n’est tapé en 5 s'),dRow('invalid','Après 3 erreurs de saisie')]):t==='user'?[dRow('fwd','Si pas de réponse en 20 s')]:[];
       dests.forEach(x=>{if(x.isKey===undefined)x.isKey=false;if(!x.rmKey)x.rmKey=()=>{};});
       const ctx=t==='svi'?'svi':t==='user'?'fwd':'over';
@@ -221,7 +223,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       const dpv=ED.dpf?PK(getF(d,ED.dpf),v=>setF(ED.dpf,v),ALLOW[ctx],(dests.find(x=>x.f===ED.dpf)||{}).l||''):null;
       const vmsG=SV.vm.filter(v=>v.kind==='grp');
       edv={on:true,t:t,isNew:!!ED.nw,af:!!ED.nw,selAll:e=>{if(ED.nw){try{e.target.select();}catch(x){}setX({nw:0});}},title:d[nm]||'Sans nom',chg:!!CHG[(t==='user'?'user':t)+':'+ED.id],
-        kind:NAMES[t],isGrp:t==='grp',isFiles:t==='files',isSvi:t==='svi',isVm:t==='vm',isSnd:t==='snd',isUser:t==='user',hasExt:t!=='snd'&&t!=='svi',email:d.email||'',setEmail:e=>setD({email:e.target.value}),noEmail:t==='vm'&&!!d.mail&&!/@/.test(d.email||''),hasMem:!!memK,
+        kind:NAMES[t],isGrp:t==='grp',isFiles:t==='files',isSvi:t==='svi',isVm:t==='vm',isSnd:t==='snd',isUser:t==='user',uline:t==='user'?userLineVM(ED.id,SV.uo[ED.id],SV.nums,cv.num,p=>setD(p)):null,hasExt:t!=='snd'&&t!=='svi',email:d.email||'',setEmail:e=>setD({email:e.target.value}),noEmail:t==='vm'&&!!d.mail&&!/@/.test(d.email||''),hasMem:!!memK,
         memL:t==='grp'?'Membres du groupe':t==='files'?'Agents qui prennent les appels':'Personnes qui consultent la boîte',memHint:t==='vm'?'Le voyant de message s’allume sur leur poste.':t==='files'?'Ils peuvent se mettre en pause depuis leur poste avec *50.':'Leurs postes sonnent selon la stratégie choisie.',
         nameL:t==='user'?'Nom et prénom':'Nom',name:d[nm]||'',setName:e=>{if(t!=='snd')setD({[nm]:e.target.value});},extL:t==='vm'?'Numéro de la boîte':'Numéro interne',ext:d.ext||'',setExt:e=>setD({ext:e.target.value}),
         err:errs.join(' '),hasErr:errs.length>0,
@@ -400,6 +402,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     SV.files.forEach(q=>{if(!q.agents.length)PRB.push({lvl:'warn',l:'File '+q.name+' : aucun agent',go:()=>openEd('files',q.id)});});
     SV.vm.forEach(v=>{if(v.kind==='grp'&&!v.owners.length)PRB.push({lvl:'warn',l:'Boîte '+v.name+' : personne ne la consulte',go:()=>openEd('vm',v.id)});});
     (SV.hor||[]).forEach(h=>{if(!h.days.some(d=>d.length))PRB.push({lvl:'warn',l:'Horaires '+h.name+' : jamais ouvert, tous les appels iront sur « Fermé »',go:()=>setState({tab:'hor',hid2:h.id})});});
+    Object.keys(SV.uo||{}).forEach(k=>{if(SV.hid.indexOf(k)>=0||!uBy(k))return;const e=userLineErrors(SV.uo[k]);[e.cid,e.email,e.mob].filter(Boolean).forEach(m=>PRB.push({lvl:'err',l:uBy(k).who+' : '+m.replace(/\.$/,''),go:()=>openEd('user',k)}));});
     const nErr=PRB.filter(p=>p.lvl==='err').length,nWarn=PRB.length-nErr;
     const STEPS=['Vérification de la configuration','Envoi des changements à Wazo','Rechargement du plan d’appel','Publié'];
     const VERS=env.versions||[];
@@ -450,5 +453,12 @@ export function buildServices(env: any, s: any, setState: any): any {
       maxm:seg(String(vmS2.maxm||100),[['50','50'],['100','100'],['200','200'],['0','Sans limite']],v=>setV({maxm:Number(v)})),
       lang:seg(vmS2.lang||'fr_FR',[['fr_FR','Français'],['en_US','Anglais'],['es_ES','Espagnol']],v=>setV({lang:v})),
       pick:SX.vmPick,edit:SX.vmEdit,chg:CHG['vm:'+vmS2.id]?'chg':''}:null;
+    /* schémas (components/schema) : brouillon, libellés et actions du moteur */
+    SX.g={SV,UX,CL,OPEN,HPLAN,PRB,CHG,STRAT,ALLOW,dl,dty,subOf,mohL,isOpenAt,byId,uBy,openEd,PK,
+      ed:ED?{t:ED.t,id:ED.id,f:ED.dpf||''}:null,
+      setDest:(own,v,label,fk)=>setDest(own,v,label,fk),
+      setFwd:(k,v)=>putU(((uBy(k)||{}).who||'Utilisateur')+', si pas de réponse : '+(v?dl(v):'aucun renvoi'),D=>{D.uo[k]=Object.assign({},D.uo[k]||{},{fwd:v});},'e:'+k),
+      quick:(t)=>quickNew(t),
+      rmNum:(id)=>{const r=NU.find(x=>x.id===id);if(r&&r.canRm)r.rm();}};
     return SX;
 }

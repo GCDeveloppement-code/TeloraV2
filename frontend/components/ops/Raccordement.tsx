@@ -1,11 +1,11 @@
 'use client';
 // Trunk d'un client (équipes GC) : trunks SIP, sorties et leurs motifs,
-// autorisations à risque, test de bout en bout. Données lues et écrites en
+// test de bout en bout ; les numéros à risque se règlent dans Sécurité (RiskAllow). Données lues et écrites en
 // direct dans Wazo par /clients/:id/raccordement. Fiche du trunk : TrunkEditor.
 import './raccordement.css';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, FlaskConical, GripVertical, Loader2, Lock, Network, Plus, RefreshCw, Route, Save, ShieldAlert,
+  AlertTriangle, CheckCircle2, ChevronRight, FlaskConical, GripVertical, Loader2, Lock, Network, Plus, RefreshCw, Route, Save, ShieldAlert,
   Trash2, Users, Wrench, X, XCircle,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -16,7 +16,7 @@ type Oc = any;
 const fmt = (s: string) => { const d = (s || '').replace(/\D/g, ''); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, '$1 ') : s; };
 const digits = (s: string) => (s || '').replace(/\D/g, '');
 
-export function Raccordement({ id, say }: { id: string; say: (t: string) => void }) {
+export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) => void; goSec?: () => void }) {
   const base = `/clients/${id}/raccordement`;
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState('');
@@ -24,7 +24,6 @@ export function Raccordement({ id, say }: { id: string; say: (t: string) => void
   const [ed, setEd] = useState<{ k: 'trunk' | 'out'; f: any } | null>(null);
   const [num, setNum] = useState('');
   const [res, setRes] = useState<any>(null);
-  const [why, setWhy] = useState<{ kind: string; text: string } | null>(null);
 
   const load = useCallback(() => api(base).then((r) => { setD(r); setErr(''); }).catch((e) => setErr(e.message)), [base]);
   useEffect(() => { load(); }, [load]);
@@ -92,24 +91,11 @@ export function Raccordement({ id, say }: { id: string; say: (t: string) => void
             <button className="node rk-add" onClick={newTrunk}><Plus size={16} />Trunk</button>
           </div>
 
-          <h3 className="sub3">Autorisations <Q t="Bloqués par défaut contre la fraude. Chaque activation est tracée avec sa raison." /></h3>
-          <div className="rk-allow">
-            {([['premium', 'Numéros surtaxés'], ['world', 'International hors Europe']] as const).map(([k, l]) => {
-              const a = d.allow[k];
-              return (<div key={k}>
-                <div className={`node t-sec permN ${a ? 'on' : ''}`}><span className="ni"><ShieldAlert size={15} /></span>
-                  <span className="nt"><b>{l}</b><small>{a ? `${a.by}, ${new Date(a.at).toLocaleDateString('fr-FR')}` : 'Bloqué'}</small></span>{a && <Q t={a.reason} />}
-                  <Sw on={!!a || why?.kind === k} label={l} disabled={!!busy} set={(v) => {
-                    if (v) setWhy({ kind: k, text: '' });
-                    else if (why?.kind === k) setWhy(null);
-                    else if (confirm(`Bloquer à nouveau : ${l} ? Les motifs concernés seront retirés des sorties.`)) run(k, 'Autorisation retirée', () => api(`${base}/autorisations/${k}`, { method: 'PUT', body: { enabled: false } }));
-                  }} /></div>
-                {why?.kind === k && !a && (
-                  <div className="rk-why"><input className="in" autoFocus value={why.text} onChange={(e) => setWhy({ kind: k, text: e.target.value })} placeholder="Raison" aria-label="Raison de l’autorisation" maxLength={300} />
-                    <button className="btn pri sm2" disabled={why.text.trim().length < 10 || !!busy} onClick={() => run(k, 'Autorisation activée', () => api(`${base}/autorisations/${k}`, { method: 'PUT', body: { enabled: true, reason: why.text.trim() } })).then(() => setWhy(null))}>Activer</button></div>)}
-              </div>);
-            })}
-          </div>
+          <h3 className="sub3">Numéros à risque</h3>
+          <button className="node t-sec rk-risk" onClick={goSec}>
+            <span className="ni"><ShieldAlert size={15} /></span>
+            <span className="nt"><b>Surtaxés et international</b>
+              <small>{([['premium', 'Surtaxés'], ['world', 'Hors Europe']] as const).map(([k, l]) => `${l} ${d.allow[k] ? 'autorisé' : 'bloqué'}`).join(' · ')} · dans Sécurité</small></span><ChevronRight size={16} /></button>
         </section>
       </div>
 

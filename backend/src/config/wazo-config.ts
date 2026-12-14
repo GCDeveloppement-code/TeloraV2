@@ -4,6 +4,7 @@ import type { Config, Dest, Grp, Hor, Ivr, Meta, Num, Queue, Snd, UserBase, Vm }
 import { isTemp } from './config.types';
 import { randomInt } from 'node:crypto';
 import { claimExten, ensureRange, moveExten } from './wazo-ranges';
+import { CID_DEFAULT, cidLabel, normCidValue, normEmail, normMobile, readCid } from './user-fields';
 
 // Ligne SIP complète : identifiants générés (sinon le poste ne peut pas
 // s'enregistrer) et modèle « global » du client, qui porte les réglages NAT
@@ -32,7 +33,7 @@ export async function sipEndpoint(w: WazoService, t: string, label: string) {
 // seules les différences sont envoyées, dans un ordre qui respecte les liens.
 
 const log = new Logger('WazoConfig');
-const DIGITS = (s: string) => (s || '').replace(/\D/g, '');
+export const DIGITS = (s: string) => (s || '').replace(/\D/g, '');
 export const fmtNum = (s: string) => { const d = DIGITS(s); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, '$1 ') : s; };
 const nameOf = (u: any) => `${u?.firstname ?? ''} ${u?.lastname ?? ''}`.trim();
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -47,6 +48,8 @@ const GRP_STRAT_R = inv(GRP_STRAT), Q_STRAT_R = inv(Q_STRAT);
 
 export interface Ctx {
   tenant: string; context: string; incallContext: string; outcallId: number | null;
+  // Sorties réglées sur « numéro interne » : elles ignorent le numéro présenté de l'utilisateur.
+  internalOutcalls?: number[];
   userIdByUuid: Map<string, number>; userUuidById: Map<number, string>;
   sndPath: Map<string, string>; sndByPath: Map<string, string>; mohName: Map<string, string>; mohByName: Map<string, string>;
   raw: { groups: Map<string, any>; queues: Map<string, any>; ivr: Map<string, any>; vms: Map<string, any>; users: Map<string, any>; incalls: Map<string, any>; schedules: Map<string, any> };
@@ -67,7 +70,7 @@ export function toDest(d: any, ctx: Ctx): Dest | null {
     case 'sound': { const id = ctx.sndByPath.get(d.filename); return id ? { t: 'snd', id } : { t: 'raw', label: `Son ${String(d.filename).split('/').pop()}`, raw: d }; }
     case 'outcall': return { t: 'ext', num: fmtNum(d.exten ?? '') };
     case 'extension': return { t: 'ext', num: fmtNum(d.exten ?? '') };
-    case 'application': if (d.application === 'directory') return { t: 'dir' }; break;
+    case 'application': if (d.application === 'directory') return { t: 'dir' }; if (d.application === 'fax_to_mail') return { t: 'raw', label: `Fax vers ${d.email ?? 'e-mail'}`, raw: d }; break;
   }
   return { t: 'raw', label: `Destination Wazo « ${d.type} »`, raw: d };
 }
@@ -108,6 +111,7 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
   ]);
   const ctx: Ctx = {
     tenant, context: client.wazoContext, incallContext: contexts[0]?.name ?? 'from-extern', outcallId: outcalls[0]?.id ?? null,
+    internalOutcalls: outcalls.filter((o) => o.internal_caller_id === true).map((o) => Number(o.id)),
     userIdByUuid: new Map(users.map((u) => [u.uuid, u.id])), userUuidById: new Map(users.map((u) => [u.id, u.uuid])),
     sndPath: new Map(), sndByPath: new Map(), mohName: new Map(), mohByName: new Map(),
     raw: { groups: new Map(), queues: new Map(), ivr: new Map(), vms: new Map(), users: new Map(), incalls: new Map(), schedules: new Map() },
@@ -125,13 +129,14 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
   }
   const byExt = new Map(postes.map((p) => [p.ext, p]));
   const ub: UserBase[] = users.map((u) => { const ext = u.lines?.[0]?.extensions?.[0]?.exten ?? ''; const p = byExt.get(ext); ctx.raw.users.set(u.uuid, u); return { key: u.uuid, who: nameOf(u) || 'Sans nom', ext, model: p?.model || 'Sans poste', st: p?.st || 'off', email: u.email ?? '' }; });
-  // Renvois des utilisateurs (fallback « pas de réponse »)
+  // Renvois des utilisateurs (fallback « pas de réponse »), puis numéro présenté, e-mail et mobile.
   const uo: Config['uo'] = {};
   await Promise.all(users.map(async (u) => {
     const fb = await w.get<any>(`/confd/1.1/users/${u.uuid}/fallbacks`, tenant).catch(() => null);
     const d = toDest(fb?.noanswer_destination, ctx);
     if (d && !(d.t === 'vm' && u.voicemail && d.id === `v${u.voicemail.id}`)) uo[u.uuid] = { fwd: d };
   }));
+  for (const u of users) uo[u.uuid] = { ...(uo[u.uuid] ?? {}), cid: readCid(u.outgoing_caller_id), email: u.email ?? '', mob: u.mobile_phone_number ?? '' };
   const grp: Grp[] = await Promise.all(groups.map(async (g) => {
     const full = g.user_queue_members && g.fallbacks ? g : await w.get<any>(`/confd/1.1/groups/${g.uuid}`, tenant);
     ctx.raw.groups.set(`g${g.id}`, full);
@@ -307,7 +312,24 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
       let d = o.fwd ? F(o.fwd) : { type: 'none' };
       if (!o.fwd) { const cur = await w.get<any>(`/confd/1.1/users/${uuid(k)}`, t); if (cur.voicemail?.id) d = { type: 'voicemail', voicemail_id: cur.voicemail.id }; }
       await w.put(`/confd/1.1/users/${uuid(k)}/fallbacks`, { noanswer_destination: d }, t); } });
+    // Numéro présenté, e-mail et mobile : un seul envoi, seulement ce qui a changé.
+    const was = { cid: a.cid ?? CID_DEFAULT, email: a.email ?? '', mob: a.mob ?? '' };
+    const chg: string[] = [], put: Record<string, string | null> = {}, bad: string[] = [];
+    const nc = o.cid !== undefined ? normCidValue(o.cid) : undefined, ne = o.email !== undefined ? normEmail(o.email) : undefined, nm = o.mob !== undefined ? normMobile(o.mob) : undefined;
+    if (nc !== undefined && nc !== normCidValue(was.cid)) { if (nc === null) bad.push('numéro présenté'); else { put.outgoing_caller_id = nc; chg.push(`numéro présenté ${cidLabel(nc)}`); } }
+    if (ne !== undefined && ne !== normEmail(was.email)) { if (ne === null) bad.push('e-mail'); else { put.email = ne || null; chg.push(ne ? 'e-mail' : 'e-mail retiré'); } }
+    if (nm !== undefined && nm !== normMobile(was.mob)) { if (nm === null) bad.push('mobile'); else { put.mobile_phone_number = nm || null; chg.push(nm ? 'mobile' : 'mobile retiré'); } }
+    const uname = o.who ?? base?.who ?? D.xu.find((x) => x.key === k)?.who ?? '';
+    if (bad.length) steps.push({ l: `Utilisateur ${uname} : ${bad.join(', ')}`, run: async () => { throw new Error(`${bad.join(', ')} invalide`); } });
+    else if (chg.length && (base || D.xu.some((x) => x.key === k))) steps.push({ l: `Utilisateur ${uname} : ${chg.join(', ')}`, run: async () => {
+      const cur = await w.get<any>(`/confd/1.1/users/${uuid(k)}`, t); await w.put(`/confd/1.1/users/${uuid(k)}`, { ...cur, ...put }, t); } });
   }
+  // Une sortie réglée sur « numéro interne » ignore le numéro présenté de l'utilisateur
+  // (wazo-agid) : dès qu'un utilisateur a son propre numéro, elle repasse en numéro normal.
+  const own = new Set<string>([...Object.keys(P.uo ?? {}), ...Object.keys(D.uo ?? {})]);
+  const anyOwn = [...own].some((k) => !D.hid.includes(k) && (D.uo[k]?.cid ?? P.uo[k]?.cid ?? CID_DEFAULT) !== CID_DEFAULT);
+  if (anyOwn) for (const oid of ctx.internalOutcalls ?? []) steps.push({ l: `Sortie ${oid} : numéro présenté propre à chaque utilisateur`, run: async () => {
+    const cur = await w.get<any>(`/confd/1.1/outcalls/${oid}`, t); if (cur.internal_caller_id) await w.put(`/confd/1.1/outcalls/${oid}`, { ...cur, internal_caller_id: false }, t); } });
   // 6 bis. Téléphones connus par leur MAC (import Synapse) : créés dans le tenant,
   // ou repris s'ils se sont déjà annoncés, puis attribués à la ligne de leur utilisateur.
   for (const [k, dv] of Object.entries(newMeta.devices ?? {})) {
