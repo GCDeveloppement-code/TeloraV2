@@ -3,6 +3,7 @@ import type { WazoService } from '../wazo/wazo.service';
 import type { Config, Dest, Grp, Hor, Ivr, Meta, Num, Queue, Snd, UserBase, Vm } from './config.types';
 import { isTemp } from './config.types';
 import { randomInt } from 'node:crypto';
+import { claimExten, ensureRange, moveExten } from './wazo-ranges';
 
 // Ligne SIP complète : identifiants générés (sinon le poste ne peut pas
 // s'enregistrer) et modèle « global » du client, qui porte les réglages NAT
@@ -217,13 +218,14 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const r = await w.post<any>('/confd/1.1/voicemails', { name: v.name, number: DIGITS(v.ext) || String(8000 + Math.floor(Math.random() * 999)), context: ctx.context, email: v.mail && v.email ? v.email : null, attach_audio: v.mail && !!v.email }, t); ids.set(v.id, `v${r.id}`); } });
   for (const g of D.grp) if (isTemp(g.id)) steps.push({ l: `Création du groupe ${g.name}`, run: async () => {
     const r = await w.post<any>('/confd/1.1/groups', { label: g.name, ring_strategy: GRP_STRAT[g.strat] ?? 'all', timeout: g.ring }, t); ids.set(g.id, `g${r.id}`);
-    if (g.ext) { const e = await w.post<any>('/confd/1.1/extensions', { exten: g.ext, context: ctx.context }, t); await w.put(`/confd/1.1/groups/${r.uuid}/extensions/${e.id}`, {}, t); } } });
+    if (g.ext) { const e = await claimExten(w, t, ctx.context, 'group', g.ext); await w.put(`/confd/1.1/groups/${r.uuid}/extensions/${e.id}`, {}, t); } } });
   for (const q of D.files) if (isTemp(q.id)) steps.push({ l: `Création de la file ${q.name}`, run: async () => {
     const r = await w.post<any>('/confd/1.1/queues', { name: `${slug(q.name)}-${Date.now() % 100000}`, label: q.name, timeout: q.max * 60 }, t); ids.set(q.id, `q${r.id}`);
-    if (q.ext) { const e = await w.post<any>('/confd/1.1/extensions', { exten: q.ext, context: ctx.context }, t); await w.put(`/confd/1.1/queues/${r.id}/extensions/${e.id}`, {}, t); } } });
+    if (q.ext) { const e = await claimExten(w, t, ctx.context, 'queue', q.ext); await w.put(`/confd/1.1/queues/${r.id}/extensions/${e.id}`, {}, t); } } });
   for (const i of D.svi) if (isTemp(i.id)) steps.push({ l: `Création du SVI ${i.name}`, run: async () => {
     const r = await w.post<any>('/confd/1.1/ivr', { name: i.name, menu_sound: ctx.sndPath.get(i.greet) ?? 'silence/1', timeout: 5, max_tries: 3, choices: [] }, t); ids.set(i.id, `i${r.id}`); } });
   for (const x of D.xu) steps.push({ l: `Création de l’utilisateur ${x.who}`, run: async () => {
+    if (x.ext) await ensureRange(w, t, ctx.context, 'user', x.ext);
     const r = await w.post<any>('/confd/1.1/users', { ...splitName(x.who), lines: [{ context: ctx.context, extensions: [{ exten: x.ext, context: ctx.context }], endpoint_sip: await sipEndpoint(w, t, x.who) }] }, t);
     ids.set(x.key, r.uuid); ctx.userIdByUuid.set(r.uuid, r.id); ctx.userUuidById.set(r.id, r.uuid); } });
   for (const h of D.hor) if (isTemp(h.id)) steps.push({ l: `Création des horaires ${h.name}`, run: async () => {
@@ -258,8 +260,8 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
       await w.put(`/confd/1.1/groups/${cur.uuid}`, { ...cur, label: g.name, ring_strategy: GRP_STRAT[g.strat] ?? 'all', timeout: g.ring, music_on_hold: g.moh ? ctx.mohName.get(g.moh) ?? null : null }, t); } });
     if (o && o.ext !== g.ext) steps.push({ l: `Groupe ${g.name} : numéro ${g.ext}`, run: async () => {
       const cur = await w.get<any>(`/confd/1.1/groups/${gid()}`, t); const e = cur.extensions?.[0];
-      if (e) await w.put(`/confd/1.1/extensions/${e.id}`, { exten: g.ext, context: e.context }, t);
-      else { const n = await w.post<any>('/confd/1.1/extensions', { exten: g.ext, context: ctx.context }, t); await w.put(`/confd/1.1/groups/${cur.uuid}/extensions/${n.id}`, {}, t); } } });
+      if (e) await moveExten(w, t, { id: e.id, context: e.context ?? ctx.context }, 'group', g.ext);
+      else { const n = await claimExten(w, t, ctx.context, 'group', g.ext); await w.put(`/confd/1.1/groups/${cur.uuid}/extensions/${n.id}`, {}, t); } } });
     if (!o || !same(o.members, g.members)) steps.push({ l: `Groupe ${g.name} : membres`, run: async () => {
       const cur = await w.get<any>(`/confd/1.1/groups/${gid()}`, t);
       await w.put(`/confd/1.1/groups/${cur.uuid}/members/users`, { users: g.members.filter((k) => !D.hid.includes(k)).map((k, i) => ({ uuid: uuid(k), priority: i })) }, t); } });
@@ -278,8 +280,8 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
       await w.put(`/confd/1.1/queues/${qid()}`, { ...cur, label: q.name, timeout: q.max * 60, music_on_hold: q.moh ? ctx.mohName.get(q.moh) ?? null : null, options: [...opts.entries()] }, t); } });
     if (o && o.ext !== q.ext) steps.push({ l: `File ${q.name} : numéro ${q.ext}`, run: async () => {
       const cur = await w.get<any>(`/confd/1.1/queues/${qid()}`, t); const e = cur.extensions?.[0];
-      if (e) await w.put(`/confd/1.1/extensions/${e.id}`, { exten: q.ext, context: e.context }, t);
-      else { const n = await w.post<any>('/confd/1.1/extensions', { exten: q.ext, context: ctx.context }, t); await w.put(`/confd/1.1/queues/${qid()}/extensions/${n.id}`, {}, t); } } });
+      if (e) await moveExten(w, t, { id: e.id, context: e.context ?? ctx.context }, 'queue', q.ext);
+      else { const n = await claimExten(w, t, ctx.context, 'queue', q.ext); await w.put(`/confd/1.1/queues/${qid()}/extensions/${n.id}`, {}, t); } } });
     const before = o?.agents ?? [];
     q.agents.filter((k) => !before.includes(k)).forEach((k, i) => steps.push({ l: `File ${q.name} : ajout d’un agent`, run: () => w.put(`/confd/1.1/queues/${qid()}/members/users/${uuid(k)}`, { priority: i }, t) }));
     before.filter((k) => !q.agents.includes(k)).forEach((k) => steps.push({ l: `File ${q.name} : retrait d’un agent`, run: () => w.call('DELETE', `/confd/1.1/queues/${qid()}/members/users/${uuid(k)}`, { tenant: t }) }));
@@ -300,7 +302,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     if (o.who !== undefined && o.who !== (a.who ?? base?.who) && base) steps.push({ l: `Utilisateur ${o.who} : nom`, run: async () => {
       const cur = await w.get<any>(`/confd/1.1/users/${k}`, t); await w.put(`/confd/1.1/users/${k}`, { ...cur, ...splitName(o.who!) }, t); } });
     if (o.ext !== undefined && o.ext !== (a.ext ?? base?.ext) && base) steps.push({ l: `Utilisateur ${o.who ?? base.who} : poste ${o.ext}`, run: async () => {
-      const cur = await w.get<any>(`/confd/1.1/users/${k}`, t); const e = cur.lines?.[0]?.extensions?.[0]; if (e) await w.put(`/confd/1.1/extensions/${e.id}`, { exten: o.ext, context: e.context ?? ctx.context }, t); } });
+      const cur = await w.get<any>(`/confd/1.1/users/${k}`, t); const e = cur.lines?.[0]?.extensions?.[0]; if (e) await moveExten(w, t, { id: e.id, context: e.context ?? ctx.context }, 'user', o.ext!); } });
     if (!same(o.fwd ?? null, a.fwd ?? null)) steps.push({ l: `Utilisateur ${o.who ?? base?.who ?? ''} : renvoi`, run: async () => {
       let d = o.fwd ? F(o.fwd) : { type: 'none' };
       if (!o.fwd) { const cur = await w.get<any>(`/confd/1.1/users/${uuid(k)}`, t); if (cur.voicemail?.id) d = { type: 'voicemail', voicemail_id: cur.voicemail.id }; }

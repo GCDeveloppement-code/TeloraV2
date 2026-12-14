@@ -5,6 +5,12 @@ import { Agent, fetch } from 'undici';
 // Seul point de contact avec Wazo. Wazo n'est joignable que sur le reseau
 // interne du serveur (conteneur Incus), jamais depuis internet. On ne fait
 // confiance qu'a SON certificat (epinglage) : pas d'acceptation aveugle.
+// Raison donnée par Wazo (confd renvoie ["Input Error - ..."]), pour ne plus deviner.
+const why = (txt: string) => {
+  try { const j = JSON.parse(txt); const m = Array.isArray(j) ? j.join(' ; ') : j?.message ?? (Array.isArray(j?.reason) ? j.reason.join(' ; ') : ''); return m ? ` : ${String(m).slice(0, 160)}` : ''; }
+  catch { return ''; }
+};
+
 @Injectable()
 export class WazoService {
   private log = new Logger('Wazo');
@@ -71,7 +77,7 @@ export class WazoService {
       const txt = await r.text();
       this.log.warn(`${method} ${path} -> ${r.status} ${txt.slice(0, 300)}`);
       // Jamais de 500 muet : l'interface dit clairement que c'est Wazo qui refuse.
-      throw new BadGatewayException(`Wazo a refusé la demande (${r.status} sur ${method} ${path.split('?')[0]})`);
+      throw new BadGatewayException(`Wazo a refusé la demande (${r.status} sur ${method} ${path.split('?')[0]})${why(txt)}`);
     }
     return (r.status === 204 ? undefined : await r.json()) as T;
   }
