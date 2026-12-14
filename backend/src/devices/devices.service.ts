@@ -105,18 +105,25 @@ export class DevicesService {
   async secure(user: AuthUser, id: string, deviceId: string, ip: string, silent = false, internal = false) {
     if (!internal) this.gc(user);
     const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
+    const prev = await this.writeOwn(x, d, deviceId, { admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() });
+    if (!silent) await this.log(x, prev?.raw_config?.admin_password ? 'Mot de passe du poste changé' : 'Mot de passe propre au poste créé', `${d.model ?? 'Poste'} ${d.mac ?? deviceId}`);
+    return { secured: true, username: 'admin' };
+  }
+
+  // Configuration provd propre au poste (identifiants + heure du client), posée comme
+  // modèle du poste, puis resynchronisation. Renvoie la configuration d'avant, s'il y en avait une.
+  private async writeOwn(x: Ctx, d: any, deviceId: string, creds: Record<string, string>) {
     // Sans clé pour ce client, Wazo refuse de configurer le poste quand la clé est exigée.
     await provisioningKey(this.wazo, x.t).catch(() => undefined);
     // Le poste reçoit aussi l'heure du client (fuseau, heure d'été, NTP) : voir clock.ts.
     const prev = (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${cfgId(deviceId)}`).catch(() => null))?.config;
-    const raw = { ...withClock(prev?.raw_config, clockRaw(zoneOf(x.meta), d)), admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() };
+    const raw = { ...withClock(prev?.raw_config, clockRaw(zoneOf(x.meta), d)), ...creds };
     const parent = d.template_id && d.template_id !== cfgId(deviceId) ? d.template_id : 'defaultconfigdevice';
     const config = { id: cfgId(deviceId), label: `Telora ${d.mac ?? deviceId}`, X_type: 'device', parent_ids: prev?.parent_ids?.length ? prev.parent_ids : [parent], raw_config: raw, deletable: true };
     await this.wazo.provd(prev ? 'PUT' : 'POST', prev ? `/cfg_mgr/configs/${cfgId(deviceId)}` : '/cfg_mgr/configs', { config });
     if (d.template_id !== cfgId(deviceId)) await this.wazo.put(`/confd/1.1/devices/${deviceId}`, { ...editableDevice(d), template_id: cfgId(deviceId) }, x.t);
     await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
-    if (!silent) await this.log(x, prev?.raw_config?.admin_password ? 'Mot de passe du poste changé' : 'Mot de passe propre au poste créé', `${d.model ?? 'Poste'} ${d.mac ?? deviceId}`);
-    return { secured: true, username: 'admin' };
+    return prev ?? null;
   }
 
   // Lecture du mot de passe : GC, code frais, trace. Jamais stocké ni journalisé en clair.
@@ -153,5 +160,135 @@ export class DevicesService {
     }
     await this.log(x, 'Poste préparé depuis le stock', `${mac}${b.sn ? ` (n° ${b.sn})` : ''}${who}`);
     return { id: dev.id, mac, assigned: !!b.lineId };
+  }
+
+  // ===== Cycle de vie d'un poste : dissocier, remplacer, supprimer (comptes GC) =====
+  // Lignes du poste, avec de quoi les nommer dans l'historique.
+  private async linesOf(x: Ctx, deviceId: string) {
+    const r = await this.wazo.get<any>(`/confd/1.1/devices/${deviceId}/lines`, x.t).catch(() => ({ items: [] }));
+    const ids = [...new Set<number>((r?.items ?? []).map((a: any) => Number(a.line_id)).filter((n: number) => n > 0))];
+    return Promise.all(ids.map(async (lineId) => {
+      const l = await this.wazo.get<any>(`/confd/1.1/lines/${lineId}`, x.t).catch(() => null);
+      const u = l?.users?.[0];
+      return { lineId, label: `ligne ${l?.extensions?.[0]?.exten ?? lineId}${u ? `, ${`${u.firstname ?? ''} ${u.lastname ?? ''}`.trim()}` : ''}` };
+    }));
+  }
+  private name = (d: any) => `${`${d.vendor ?? ''} ${d.model ?? ''}`.trim() || d.description || 'Poste'} ${d.mac ?? d.id}`;
+  // La configuration propre au poste ne sert plus à rien quand il quitte sa ligne.
+  private dropOwn = (deviceId: string) => this.wazo.provd('DELETE', `/cfg_mgr/configs/${cfgId(deviceId)}`).catch(() => undefined);
+
+  // Postes qui peuvent prendre la place d'un autre : sans ligne chez ce client, ou détectés sur le réseau sans client.
+  async candidates(user: AuthUser, id: string, deviceId: string) {
+    this.gc(user);
+    const x = await this.ctx(user, id); await this.device(x, deviceId);
+    const [devs, lines, un] = await Promise.all([
+      this.wazo.get<any>('/confd/1.1/devices', x.t).then((r) => r?.items ?? []),
+      this.wazo.get<any>('/confd/1.1/lines?recurse=false', x.t).then((r) => r?.items ?? []),
+      this.wazo.get<any>('/confd/1.1/devices/unallocated', x.t).then((r) => r?.items ?? []).catch(() => []),
+    ]);
+    const used = new Set(lines.map((l: any) => l.device_id).filter(Boolean));
+    const row = (d: any, src: 'client' | 'reseau') => ({ id: d.id, mac: d.mac ?? '', model: `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || d.description || 'Modèle inconnu', ip: d.ip ?? '', src });
+    return [...devs.filter((d: any) => d.id !== deviceId && !used.has(d.id)).map((d: any) => row(d, 'client')), ...un.filter((d: any) => d.id !== deviceId).map((d: any) => row(d, 'reseau'))];
+  }
+
+  // Dissocier : la ligne et l'utilisateur restent, le poste repart en attente (autoprovision).
+  async dissociate(user: AuthUser, id: string, deviceId: string, ip: string) {
+    this.gc(user);
+    const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
+    const lines = await this.linesOf(x, deviceId);
+    if (!lines.length) throw new BadRequestException('Ce poste n’est attribué à aucune ligne');
+    try {
+      for (const l of lines) await this.wazo.del(`/confd/1.1/lines/${l.lineId}/devices/${deviceId}`, x.t);
+    } catch (e) {
+      await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Poste dissocié de sa ligne', target: this.name(d), clientId: x.id, ip, ok: false, after: { erreur: (e as Error).message } });
+      throw e;
+    }
+    await this.dropOwn(deviceId);
+    // Le poste relit sa configuration : il repasse sur le compte d'attente.
+    await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
+    await this.log(x, 'Poste dissocié de sa ligne', `${this.name(d)} (${lines.map((l) => l.label).join(' ; ')})`);
+    return { ok: true, lines: lines.length };
+  }
+
+  // Remplacer un poste en panne : le nouveau reprend les lignes (donc les touches de fonction,
+  // portées par l'utilisateur) et le mot de passe d'accès propre à l'ancien, sinon il en reçoit un neuf.
+  async replace(user: AuthUser, id: string, deviceId: string, b: { deviceId?: string; mac?: string; removeOld?: boolean }, ip: string) {
+    this.gc(user);
+    const x = await this.ctx(user, id, ip); const old = await this.device(x, deviceId);
+    const lines = await this.linesOf(x, deviceId);
+    if (!lines.length) throw new BadRequestException('Ce poste n’est attribué à aucune ligne : attribue directement le nouveau');
+    // Le nouveau poste : choisi parmi les postes en attente, ou donné par son adresse MAC.
+    let neo: any = null, fromNet = false;
+    if (b.deviceId) {
+      if (!/^[0-9a-f]{32}$/.test(b.deviceId)) throw new BadRequestException('Poste de remplacement introuvable');
+      neo = await this.wazo.get<any>(`/confd/1.1/devices/${b.deviceId}`, x.t).catch(() => null);
+      if (!neo) { neo = (await this.wazo.get<any>('/confd/1.1/devices/unallocated', x.t).catch(() => null))?.items?.find((d: any) => d.id === b.deviceId) ?? null; fromNet = !!neo; }
+      if (!neo) throw new NotFoundException('Poste de remplacement introuvable');
+    } else if (b.mac) {
+      const mac = normMac(b.mac);
+      neo = (await this.wazo.get<any>(`/confd/1.1/devices?search=${encodeURIComponent(mac)}`, x.t).catch(() => null))?.items?.find((d: any) => d.mac === mac) ?? null;
+      if (!neo) { neo = (await this.wazo.get<any>('/confd/1.1/devices/unallocated', x.t).catch(() => null))?.items?.find((d: any) => d.mac === mac) ?? null; fromNet = !!neo; }
+      if (!neo) {
+        // Peut-être déjà déclaré chez un autre client : on ne le prend pas.
+        const other = (await this.wazo.get<any>(`/confd/1.1/devices?search=${encodeURIComponent(mac)}&recurse=true`, x.t).catch(() => null))?.items?.find((d: any) => d.mac === mac);
+        if (other) throw new ConflictException('Ce poste est déjà déclaré chez un autre client');
+        neo = await this.wazo.post<any>('/confd/1.1/devices', { mac, description: `Remplace ${old.mac ?? deviceId}`.slice(0, 80) }, x.t);
+      }
+    } else throw new BadRequestException('Choisis le poste de remplacement ou saisis son adresse MAC');
+    if (neo.id === deviceId) throw new BadRequestException('Le poste de remplacement est le même que l’ancien');
+    if (!fromNet && (await this.linesOf(x, neo.id)).length) throw new BadRequestException('Le poste de remplacement est déjà attribué à une ligne');
+
+    // Mot de passe d'accès de l'ancien poste (configuration provd propre), lu avant qu'il ne quitte sa ligne.
+    const own = (await this.ownConfig(old, deviceId))?.raw_config;
+    const creds = own?.admin_password
+      ? { admin_username: own.admin_username || 'admin', admin_password: own.admin_password, user_username: own.user_username || 'user', user_password: own.user_password || genPassword() }
+      : null;
+    const waiting = await this.autoprovState(neo.id).catch(() => null);
+    const label = `${this.name(old)} par ${neo.mac ?? neo.id} (${lines.map((l) => l.label).join(' ; ')})`;
+    const done: number[] = [];
+    try {
+      for (const l of lines) await this.wazo.del(`/confd/1.1/lines/${l.lineId}/devices/${deviceId}`, x.t);
+      if (fromNet) await this.wazo.put(`/confd/1.1/devices/unallocated/${neo.id}`, undefined, x.t);
+      for (const l of lines) { await this.wazo.put(`/confd/1.1/lines/${l.lineId}/devices/${neo.id}`, undefined, x.t); done.push(l.lineId); }
+    } catch (e) {
+      // Retour en arrière : les lignes reviennent sur l'ancien poste, rien n'est perdu.
+      for (const l of done) await this.wazo.del(`/confd/1.1/lines/${l}/devices/${neo.id}`, x.t).catch(() => undefined);
+      for (const l of lines) await this.wazo.put(`/confd/1.1/lines/${l.lineId}/devices/${deviceId}`, undefined, x.t).catch(() => undefined);
+      if (creds) await this.writeOwn(x, await this.wazo.get<any>(`/confd/1.1/devices/${deviceId}`, x.t), deviceId, creds).catch(() => undefined);
+      await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Poste remplacé', target: label, clientId: x.id, ip, ok: false, after: { erreur: (e as Error).message } });
+      throw e;
+    }
+    // Le mot de passe suit le poste ; à défaut, le nouveau reçoit le sien.
+    const fresh = await this.wazo.get<any>(`/confd/1.1/devices/${neo.id}`, x.t);
+    let pw: 'conservé' | 'nouveau' | 'non posé' = creds ? 'conservé' : 'nouveau';
+    try { await this.writeOwn(x, fresh, neo.id, creds ?? { admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() }); }
+    catch (e) { pw = 'non posé'; await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Mot de passe du poste non posé', target: this.name(fresh), clientId: x.id, ip, ok: false, after: { erreur: (e as Error).message } }).catch(() => undefined); }
+    await this.dropOwn(deviceId);
+    let removed = false;
+    if (b.removeOld) { removed = await this.wazo.del(`/confd/1.1/devices/${deviceId}`, x.t).then(() => true, () => false); }
+    else await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
+    if (waiting) await this.wakeAutoprov(waiting).catch(() => 0);
+    await this.log(x, 'Poste remplacé', label, { motDePasse: pw, ancienPoste: removed ? 'supprimé' : 'en attente' });
+    return { ok: true, id: neo.id, mac: neo.mac ?? '', password: pw, oldRemoved: removed };
+  }
+
+  // Supprimer un poste du client : confirmation explicite (son adresse MAC), lignes conservées.
+  async remove(user: AuthUser, id: string, deviceId: string, confirm: string, ip: string) {
+    this.gc(user);
+    const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
+    const want = String(d.mac ?? deviceId).toLowerCase();
+    if (String(confirm ?? '').toLowerCase().replace(/-/g, ':') !== want) throw new BadRequestException('Confirmation manquante : adresse MAC du poste attendue');
+    const lines = await this.linesOf(x, deviceId);
+    try {
+      // Wazo refuse de supprimer un poste encore relié à une ligne.
+      for (const l of lines) await this.wazo.del(`/confd/1.1/lines/${l.lineId}/devices/${deviceId}`, x.t);
+      await this.wazo.del(`/confd/1.1/devices/${deviceId}`, x.t);
+    } catch (e) {
+      await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Poste supprimé', target: this.name(d), clientId: x.id, ip, ok: false, after: { erreur: (e as Error).message } });
+      throw e;
+    }
+    await this.dropOwn(deviceId);
+    await this.log(x, 'Poste supprimé', `${this.name(d)}${lines.length ? ` (${lines.map((l) => l.label).join(' ; ')})` : ''}`);
+    return { ok: true };
   }
 }

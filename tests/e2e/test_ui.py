@@ -57,6 +57,37 @@ with sync_playwright() as p:
     sub('Historique', 'Versions')
     check(pg.locator('.tab2').first.inner_text().strip() != '', 'les versions s’affichent')
 
+    # ===== Fiche utilisateur : numéro présenté, e-mail, mobile (brouillon puis changements) =====
+    def jour(name):
+        # par le script : le bouton peut être sous un panneau ouvert
+        tg = pg.get_by_role('button', name='Basculer entre jour et nuit').first
+        tg.evaluate('b => b.click()'); pg.wait_for_timeout(700); shot(name)
+        tg.evaluate('b => b.click()'); pg.wait_for_timeout(500)
+    sub('Utilisateurs')
+    pg.locator('.node.uN', has_text='Dr Lefèvre').first.click(); pg.wait_for_selector('.ul-s'); pg.wait_for_timeout(500)
+    ul = pg.locator('.edp')
+    check(ul.get_by_role('radio', name=re.compile('Numéro principal')).get_attribute('aria-checked') == 'true', 'numéro présenté : principal par défaut')
+    check(ul.locator('.ul-o', has_text='Sa ligne directe').count() == 1, 'sa ligne directe proposée en premier')
+    ul.locator('.ul-o', has_text='Sa ligne directe').click(); pg.wait_for_timeout(300)
+    check(ul.locator('.ul-o.on', has_text='02 41 87 30 13').count() == 1, 'choisir sa ligne directe')
+    ul.get_by_label('Mobile').fill('06 12'); pg.wait_for_timeout(300)
+    check(ul.locator('.ul-s .hint.err').count() == 1, 'mobile mal formé signalé')
+    ul.get_by_label('Mobile').fill('06 12 34 56 78'); ul.get_by_label('E-mail').fill('lefevre@arcades.fr'); pg.wait_for_timeout(400)
+    check(ul.locator('.ul-s .hint.err').count() == 0, 'mobile et e-mail acceptés')
+    ul.locator('.ul-o', has_text='Autre numéro').click(); pg.wait_for_timeout(300)
+    ul.get_by_label('Numéro à présenter').fill('02 41 87 30 99'); pg.wait_for_timeout(300)
+    check(ul.locator('.ul-s .hint.err').count() == 0, 'numéro libre accepté')
+    ul.locator('.ul-s').first.scroll_into_view_if_needed(); pg.wait_for_timeout(300)
+    shot('utilisateur_fiche'); jour('utilisateur_fiche_jour')
+    ul.locator('.ul-o', has_text='Sa ligne directe').click(); pg.wait_for_timeout(200)
+    pg.locator('.edf .btn', has_text='Fermer').click(); pg.wait_for_timeout(1200)
+    if pg.get_by_role('button', name='Voir les changements').count(): pg.get_by_role('button', name='Voir les changements').click(); pg.wait_for_timeout(500)
+    diff = ' '.join(pg.locator('.pzr').all_inner_texts())
+    check('numéro présenté : 02 41 87 30 13' in diff and 'mobile 06 12 34 56 78' in diff and 'e-mail lefevre@arcades.fr' in diff, f'changements : numéro présenté, mobile et e-mail ({diff[:160]!r})')
+    shot('utilisateur_diff')
+    pg.get_by_role('button', name='Publier').click(); pg.wait_for_timeout(3500)
+    check('publié' in ' '.join(pg.locator('.pbar').all_inner_texts()).lower() or pg.locator('.pbar').count() == 0, 'fiche utilisateur publiée')
+
     # ===== Exploitation : chaque écran lit les données =====
     tabs = [('Postes', 'À attribuer', 'prov'), ('Postes', 'Touches de fonction', 'keys'), ('Utilisateurs', 'Présence et renvois', 'pres'), ('Utilisateurs', 'Lignes SIP', 'lines'),
             ('Utilisateurs', 'Filtrage d’appels', 'filt'), ('Features', 'Standard', 'sb'), ('Features', 'Interception', 'pick'), ('Services', 'Conférences', 'conf'), ('Services', 'Parking', 'park'),
@@ -184,6 +215,22 @@ with sync_playwright() as p:
     import re as _re
     check(_re.search(r'[A-Za-z2-9]{16}', pg.locator('.dpw').inner_text()) is not None and 'masqué dans' in pg.locator('.dpw').inner_text(), 'mot de passe affiché après le code, avec compte à rebours')
     shot('poste_acces')
+    # Cycle du poste : supprimer (confirmation), remplacer par un poste détecté glissé-déposé.
+    cy = pg.locator('.pcy')
+    cy.get_by_role('button', name='Supprimer').click(); pg.wait_for_timeout(400)
+    check(cy.get_by_role('button', name='Supprimer définitivement').count() == 1, 'suppression : confirmation explicite')
+    cy.scroll_into_view_if_needed(); shot('poste_supprimer')
+    cy.get_by_role('button', name='Annuler').click(); pg.wait_for_timeout(300)
+    cy.get_by_role('button', name='Dissocier').click(); pg.wait_for_timeout(300)
+    check('repart en attente' in cy.inner_text(), 'dissociation : confirmation')
+    cy.get_by_role('button', name='Annuler').click(); pg.wait_for_timeout(300)
+    cy.get_by_role('button', name='Remplacer').click(); pg.wait_for_selector('.pcy-ci'); pg.wait_for_timeout(400)
+    cy.locator('.pcy-ci', has_text='24:9a:d8:00:00:02').drag_to(cy.locator('.pcy-dv.new')); pg.wait_for_timeout(500)
+    check('24:9a:d8:00:00:02' in cy.locator('.pcy-dv.new').inner_text(), 'remplaçant glissé sur le poste')
+    cy.get_by_label('Supprimer l’ancien poste du client').uncheck()
+    cy.scroll_into_view_if_needed(); shot('poste_remplacer'); jour('poste_remplacer_jour')
+    cy.locator('.pcy-p').get_by_role('button', name='Remplacer').click(); pg.wait_for_timeout(1200)
+    check('remplacé par 24:9a:d8:00:00:02' in ' '.join(pg.locator('.toast').all_inner_texts()), 'poste remplacé, mot de passe suivi')
     pg.keyboard.press('Escape'); pg.locator('.scrim').click() if pg.locator('.scrim').count() else None; pg.wait_for_timeout(400)
 
     # ===== Annuaire téléphonique : annuaire, contacts, import CSV =====

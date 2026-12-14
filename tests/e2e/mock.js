@@ -51,7 +51,9 @@ let published = {
   nums: [{ id: 'n1', num: '02 41 87 30 12', type: 'Principal', d: { t: 'plan' } }, { id: 'n2', num: '02 41 87 30 13', type: 'Ligne directe', d: { t: 'user', id: 'u2' } }, { id: 'n3', num: '02 41 87 30 21', type: 'Ligne directe', d: { t: 'svi', id: 'i1' } }],
   plan: { open: { t: 'grp', id: 'g1' }, closed: { t: 'vm', id: 'v8' }, hor: 'h1' },
   hor: [{ id: 'h1', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? [[9, 12.5], [14, 17.5]] : [])), hol: ['01/01', '25/12'], exc: [] }],
-  users: U, uo: {}, xu: [], hid: [],
+  users: U, xu: [], hid: [],
+  // Numéro présenté, e-mail et mobile : tels que readConfig les lit dans Wazo.
+  uo: Object.fromEntries(U.map((x) => [x.key, { cid: 'default', email: x.key === 'u1' ? 'accueil@arcades.fr' : '', mob: '' }])),
 };
 let draft = null, versions = [], closure = null, audit = [];
 const ME = { id: 'u-gc', name: 'Quentin', kind: process.env.KIND || 'GC', partnerId: process.env.KIND === 'PARTNER' ? 'p1' : null };
@@ -128,10 +130,14 @@ http.createServer((req, res) => {
       if (apply) return wrap(res, clock.applyClient(ME, 'x', '127.0.0.1'));
       return wrap(res, req.method === 'PUT' ? clock.setZone(ME, 'x', b.zone, '127.0.0.1') : clock.summary(ME, 'x'));
     }
-    if ((dv = u.match(/^\/clients\/[\w-]+\/devices(?:\/(provisioning|[0-9a-f]{32})(?:\/(access|secure|reveal))?)?$/))) {
+    if ((dv = u.match(/^\/clients\/[\w-]+\/devices(?:\/(provisioning|[0-9a-f]{32})(?:\/(access|secure|reveal|candidates|dissociate|replace))?)?$/))) {
       const [, a, act] = dv;
       if (a === 'provisioning') return wrap(res, devs.provisioning(ME, 'x'));
       if (!a) return wrap(res, devs.prepare(ME, 'x', b, '127.0.0.1'));
+      if (!act && req.method === 'DELETE') return wrap(res, devs.remove(ME, 'x', a, b.confirm, '127.0.0.1'));
+      if (act === 'candidates') return wrap(res, devs.candidates(ME, 'x', a));
+      if (act === 'dissociate') return wrap(res, devs.dissociate(ME, 'x', a, '127.0.0.1'));
+      if (act === 'replace') return wrap(res, devs.replace(ME, 'x', a, b, '127.0.0.1'));
       if (act === 'access') return wrap(res, devs.access(ME, 'x', a));
       if (act === 'secure') return wrap(res, devs.secure(ME, 'x', a, '127.0.0.1'));
       if (act === 'reveal') return wrap(res, devs.reveal(ME, 'x', a, b.code, '127.0.0.1'));
