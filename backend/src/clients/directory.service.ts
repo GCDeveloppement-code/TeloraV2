@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
+import { prepareTenant } from '../devices/tenant-net';
 
 // Annuaire : partenaires et clients. Seul endroit qui les crée ou les modifie,
 // que la demande vienne de l'interface ou, plus tard, de Synapse. Avec un
@@ -136,6 +137,8 @@ export class DirectoryService {
       const slug = 't' + randomBytes(8).toString('hex').slice(0, 9);
       try {
         const t = await this.wazo.post<{ uuid: string }>('/auth/0.1/tenants', { name: i ? `${name} (${slug})` : name, slug });
+        // Clé de provisioning et réglages NAT du client ; repris au premier usage si Wazo tarde.
+        await prepareTenant(this.wazo, t.uuid).catch((e) => this.log.warn(`Réglages réseau du client à reprendre : ${(e as Error).message}`));
         return t.uuid;
       } catch (e) {
         if (!(e instanceof BadGatewayException && /\(409 /.test(e.message))) throw e;

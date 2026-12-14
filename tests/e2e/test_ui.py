@@ -1,7 +1,7 @@
 # Parcours de l'interface dans un vrai navigateur (CI). Prérequis : Next sur 3000,
 # tests/e2e/mock.js lancé (API 3001, mandataire 3002). Code de sortie 1 si un contrôle échoue.
 # Usage : python3 tests/e2e/test_ui.py [dossier_captures]
-import os, sys
+import os, re, sys
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get('TELORA_URL', 'http://localhost:3002')
@@ -97,7 +97,9 @@ with sync_playwright() as p:
     pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600)
     sub('Postes', 'Arborescence') if pg.locator('.sbn button', has_text='Arborescence').count() else sub('Postes')
     pg.wait_for_selector('.pvl'); pg.wait_for_timeout(500)
-    check('http://51.210.247.63:8667' in pg.locator('.pvl').inner_text(), 'lien de provisioning affiché')
+    pvt = pg.locator('.pvl').inner_text()
+    check(re.search(r'http://51\.210\.247\.63:8667/[A-Za-z0-9_-]{32}/', pvt) is not None, 'lien de provisioning avec la clé du client')
+    check('clé de ce client' in pvt, 'avertissement sur la clé affiché')
     pg.get_by_role('button', name='Préparer un poste').click()
     pg.get_by_label('Adresse MAC').fill('80-5E-C0-AA-BB-CC'); pg.get_by_label('Numéro de série (facultatif)').fill('SN1234')
     pg.locator('.pvf').get_by_role('button', name='Préparer').click(); pg.wait_for_timeout(900)

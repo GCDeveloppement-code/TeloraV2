@@ -91,9 +91,10 @@ export class WazoService {
   }
 
   // wazo-provd (configurations des postes) : il exige son propre type de contenu.
-  async provd<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+  // tenant : seulement pour la clé de provisioning, propre à chaque client.
+  async provd<T = any>(method: string, path: string, body?: unknown, tenant?: string): Promise<T> {
     const type = 'application/vnd.proformatique.provd+json';
-    const r = await fetch(`${this.base}/api/provd/0.2${path}`, { method, dispatcher: this.dispatcher, headers: { 'X-Auth-Token': await this.getToken(), Accept: type, ...(body !== undefined ? { 'Content-Type': type } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    const r = await fetch(`${this.base}/api/provd/0.2${path}`, { method, dispatcher: this.dispatcher, headers: { 'X-Auth-Token': await this.getToken(), Accept: type, ...(tenant ? { 'Wazo-Tenant': tenant } : {}), ...(body !== undefined ? { 'Content-Type': type } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
     if (r.status === 404) throw new NotFoundException();
     if (!r.ok) { const txt = await r.text(); this.log.warn(`provd ${method} ${path} -> ${r.status} ${txt.slice(0, 200)}`); throw new BadGatewayException(`Wazo a refusé la demande (${r.status} sur provd ${path.split('?')[0]})`); }
     return (r.status === 204 || r.headers.get('content-length') === '0' ? undefined : await r.json().catch(() => undefined)) as T;

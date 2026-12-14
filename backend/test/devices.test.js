@@ -21,9 +21,43 @@ test('mots de passe et adresses MAC', () => {
   assert.throws(() => normMac('80:5e:c0'), /MAC invalide/);
 });
 
-test('lien de provisioning', async () => {
-  const { s } = setup();
-  assert.deepEqual(await s.provisioning(GC, 'c1'), { url: 'http://51.210.247.63:8667', ready: true });
+test('lien de provisioning : une clé par client, créée une seule fois', async () => {
+  const { s, f } = setup();
+  const r = await s.provisioning(GC, 'c1');
+  assert.match(f.keys.T1, /^[A-Za-z0-9_-]{32}$/);
+  assert.deepEqual(r, { url: `http://51.210.247.63:8667/${f.keys.T1}/`, ready: true, keyed: true, strict: true });
+  assert.equal((await s.provisioning(GC, 'c1')).url, r.url, 'la clé ne change pas à chaque lecture');
+  const r2 = await s.provisioning(GC, 'c2');
+  assert.notEqual(f.keys.T2, f.keys.T1, 'chaque client a sa propre clé');
+  assert.ok(r2.url.endsWith(`/${f.keys.T2}/`));
+});
+
+test('un poste préparé a toujours une clé pour son client', async () => {
+  const { s, f } = setup();
+  await s.prepare(GC, 'c1', { mac: '80:5e:c0:aa:bb:01' }, '');
+  assert.ok(f.keys.T1);
+});
+
+test('poste en attente : seuls les postes autoprov de son site sont prévenus', async () => {
+  const { s, f } = setup();
+  const st = await s.autoprovState('a'.repeat(32));
+  assert.deepEqual(st, { peer: 'ap2Bq74Mk6', ip: '23.90.242.164' });
+  assert.equal(await s.wakeAutoprov(st), 2);
+  assert.deepEqual(f.notifies.map((n) => n.URI), ['sip:ap2Bq74Mk6@23.90.242.164:5060', 'sip:ap2Bq74Mk6@23.90.242.164:61022']);
+  assert.ok(f.notifies.every((n) => n.Variable === 'Event=check-sync'));
+  f.provdDevices['a'.repeat(32)].remote_state_sip_username = 'mtnuqzxq';
+  assert.equal(await s.autoprovState('a'.repeat(32)), null, 'un poste déjà en service passe par sa propre ligne');
+  assert.equal(await s.wakeAutoprov(null), 0);
+});
+
+test('réglages NAT du client : ajoutés sans perdre les autres, rien si déjà posés', async () => {
+  const { natTemplate } = require('../dist/devices/tenant-net.js');
+  const { f } = setup();
+  assert.equal(await natTemplate(f.wazo, 'T2'), true); assert.equal(f.templatePuts.length, 0);
+  assert.equal(await natTemplate(f.wazo, 'T1'), true);
+  const o = Object.fromEntries(f.templates.T1.endpoint_section_options);
+  assert.deepEqual(o, { language: 'fr_FR', rewrite_contact: 'yes', force_rport: 'yes', rtp_symmetric: 'yes', direct_media: 'no' });
+  assert.equal(await natTemplate(f.wazo, 'T9'), false);
 });
 
 test('donner un mot de passe propre au poste puis le consulter avec un code', async () => {
