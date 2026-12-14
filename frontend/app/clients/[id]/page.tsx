@@ -14,7 +14,7 @@ import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
-import { DeviceAccess, ProvisioningCard } from '@/components/ops/PostesTools';
+import { DeviceAccess, DeviceLifecycle, ProvisioningCard } from '@/components/ops/PostesTools';
 import { ClockCard, DeviceClock } from '@/components/ops/PostesClock';
 import { Help } from '@/components/Help';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, PlanView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
@@ -330,6 +330,7 @@ function ClientView({ id }: { id: string }) {
               <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
             <DeviceClock id={id} deviceId={sel.deviceId} />
             {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
+            {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
           </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
         </aside></>)}
       <Toast text={toast} />

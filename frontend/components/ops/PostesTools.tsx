@@ -3,8 +3,9 @@
 // d'un poste depuis le stock (adresse MAC, numéro de série) et accès sécurisé au
 // mot de passe d'administration de chaque poste.
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Eye, EyeOff, KeyRound, Link2, Loader2, PackagePlus, RefreshCw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { ArrowRightLeft, Check, Copy, Eye, EyeOff, KeyRound, Link2, Loader2, PackagePlus, Radar, RefreshCw, ShieldAlert, ShieldCheck, Trash2, Unlink, Wrench, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import './postes-cycle.css';
 
 function useCopy() {
   const [k, setK] = useState('');
@@ -106,6 +107,91 @@ export function DeviceAccess({ id, deviceId, say }: { id: string; deviceId: stri
         <div className="dacb">
           {!pw && <button className="btn sm2" onClick={() => setAsk(true)}><Eye size={14} />Afficher le mot de passe</button>}
           <button className="btn ghost sm2" disabled={busy === 'sec'} onClick={secure}>{busy === 'sec' ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}{st.secured ? 'Changer le mot de passe' : 'Donner un mot de passe propre'}</button>
+        </div>)}
+    </section>
+  );
+}
+
+// Cycle de vie du poste (comptes GC) : remplacer un poste en panne, le dissocier de sa
+// ligne ou le supprimer. Chaque action demande une confirmation et part dans l'historique.
+type Cand = { id: string; mac: string; model: string; ip: string; src: 'client' | 'reseau' };
+export function DeviceLifecycle({ id, deviceId, mac, ext, say, onDone }: { id: string; deviceId: string; mac: string; ext: string; say: (t: string) => void; onDone: () => void }) {
+  const [mode, setMode] = useState<'' | 'rep' | 'dis' | 'del'>('');
+  const [cands, setCands] = useState<Cand[] | null>(null);
+  const [pick, setPick] = useState('');
+  const [nmac, setNmac] = useState('');
+  const [drop, setDrop] = useState(false);
+  const [over, setOver] = useState(false);
+  const [rmOld, setRmOld] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const base = `/clients/${id}/devices/${deviceId}`;
+  useEffect(() => { setMode(''); setPick(''); setNmac(''); setCands(null); }, [deviceId]);
+  useEffect(() => { if (mode === 'rep' && !cands) api<Cand[]>(`${base}/candidates`).then(setCands).catch(() => setCands([])); }, [mode, cands, base]);
+  const macOk = /^[0-9a-fA-F]{12}$/.test(nmac.replace(/[^0-9a-fA-F]/g, ''));
+  const chosen = cands?.find((c) => c.id === pick) ?? null;
+  const canRep = !!chosen || macOk;
+
+  async function run(fn: () => Promise<string>) {
+    if (busy) return; setBusy(true);
+    try { say(await fn()); setMode(''); onDone(); } catch (e: any) { say(`Échec : ${e.message}`); onDone(); }
+    setBusy(false);
+  }
+  const replace = () => run(async () => {
+    const r = await api<{ mac: string; password: string; oldRemoved: boolean }>(`${base}/replace`, { method: 'POST', body: { ...(chosen ? { deviceId: chosen.id } : { mac: nmac }), removeOld: rmOld } });
+    return `Poste ${ext} remplacé par ${r.mac}${r.password === 'conservé' ? ', mot de passe conservé' : r.password === 'nouveau' ? ', nouveau mot de passe' : ', mot de passe à reposer'}`;
+  });
+  const dissociate = () => run(async () => { await api(`${base}/dissociate`, { method: 'POST', body: {} }); return `Poste ${mac} dissocié, la ligne ${ext} reste en place`; });
+  const remove = () => run(async () => { await api(base, { method: 'DELETE', body: { confirm: mac } }); return `Poste ${mac} supprimé`; });
+  const tab = (m: 'rep' | 'dis' | 'del') => setMode(mode === m ? '' : m);
+
+  return (
+    <section className="dacc pcy">
+      <h4><Wrench size={15} />Cycle du poste</h4>
+      <div className="dacb pcy-t" role="group" aria-label="Actions sur le poste">
+        <button className={`btn sm2 ${mode === 'rep' ? 'on' : ''}`} aria-expanded={mode === 'rep'} onClick={() => tab('rep')}><ArrowRightLeft size={14} />Remplacer</button>
+        <button className={`btn sm2 ${mode === 'dis' ? 'on' : ''}`} aria-expanded={mode === 'dis'} onClick={() => tab('dis')}><Unlink size={14} />Dissocier</button>
+        <button className={`btn sm2 pcy-d ${mode === 'del' ? 'on' : ''}`} aria-expanded={mode === 'del'} onClick={() => tab('del')}><Trash2 size={14} />Supprimer</button>
+      </div>
+
+      {mode === 'rep' && (
+        <div className="pcy-p" key="rep">
+          <div className="pcy-sw">
+            <span className="pcy-dv old"><small>Ancien</small><b className="mono">{mac}</b></span>
+            <ArrowRightLeft size={16} className="pcy-ar" aria-hidden="true" />
+            <span className={`pcy-dv new ${chosen || macOk ? 'set' : ''} ${over ? 'over' : ''}`}
+              onDragOver={(e) => { if (drop) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
+              onDrop={(e) => { e.preventDefault(); setOver(false); const v = e.dataTransfer.getData('text/plain'); if (v) { setPick(v); setNmac(''); } }}>
+              <small>Nouveau</small><b className="mono">{chosen?.mac || (macOk ? nmac : 'Glisse ou choisis')}</b></span>
+          </div>
+          <div className="pcy-l"><span className="pk"><Radar size={12} />Postes en attente</span>
+            {!cands ? <span className="mute"><Loader2 size={13} className="spin" /></span>
+              : cands.length === 0 ? <span className="mute">Aucun poste détecté en attente.</span>
+              : <div className="pcy-c">{cands.map((c) => (
+                <button key={c.id} type="button" draggable className={`pcy-ci ${pick === c.id ? 'on' : ''}`} aria-pressed={pick === c.id}
+                  onDragStart={(e) => { e.dataTransfer.setData('text/plain', c.id); setDrop(true); }} onDragEnd={() => setDrop(false)}
+                  onClick={() => { setPick(pick === c.id ? '' : c.id); setNmac(''); }}>
+                  <b className="mono">{c.mac || 'MAC inconnue'}</b><small>{c.model}{c.src === 'reseau' ? ' · sans client' : ''}</small></button>))}</div>}
+          </div>
+          <label className="fl"><span>Ou adresse MAC du nouveau poste</span>
+            <input className="in mono" value={nmac} maxLength={32} placeholder="80:5E:C0:55:08:0D" onChange={(e) => { setNmac(e.target.value); setPick(''); }} /></label>
+          {nmac && !macOk && <p className="hint err">Adresse MAC : 12 caractères hexadécimaux (0 à 9, A à F).</p>}
+          <label className="pcy-ck"><input type="checkbox" checked={rmOld} onChange={(e) => setRmOld(e.target.checked)} />Supprimer l’ancien poste du client</label>
+          <div className="acfa"><button className="btn ghost sm2" onClick={() => setMode('')}>Annuler</button>
+            <button className="btn pri sm2" disabled={!canRep || busy} onClick={replace}>{busy ? <Loader2 size={14} className="spin" /> : <ArrowRightLeft size={14} />}Remplacer</button></div>
+        </div>)}
+
+      {mode === 'dis' && (
+        <div className="pcy-p pcy-cf" key="dis" role="alertdialog" aria-label="Confirmer la dissociation">
+          <p>La ligne <b className="mono">{ext}</b> et son utilisateur restent. Le poste <b className="mono">{mac}</b> repart en attente.</p>
+          <div className="acfa"><button className="btn ghost sm2" onClick={() => setMode('')}>Annuler</button>
+            <button className="btn pri sm2" disabled={busy} onClick={dissociate} autoFocus>{busy ? <Loader2 size={14} className="spin" /> : <Unlink size={14} />}Dissocier</button></div>
+        </div>)}
+
+      {mode === 'del' && (
+        <div className="pcy-p pcy-cf bad" key="del" role="alertdialog" aria-label="Confirmer la suppression">
+          <p>Le poste <b className="mono">{mac}</b> sera retiré du client. La ligne <b className="mono">{ext}</b> reste, sans poste.</p>
+          <div className="acfa"><button className="btn ghost sm2" onClick={() => setMode('')}>Annuler</button>
+            <button className="btn dang sm2" disabled={busy} onClick={remove}>{busy ? <Loader2 size={14} className="spin" /> : <Trash2 size={14} />}Supprimer définitivement</button></div>
         </div>)}
     </section>
   );
