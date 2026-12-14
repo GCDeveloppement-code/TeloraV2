@@ -64,8 +64,10 @@ async function findExten(w: WazoService, t: string, context: string, exten: stri
 
 // Numéro libre (ou laissé orphelin par une publication interrompue) prêt à être
 // rattaché : la plage est ouverte si besoin, un doublon donne un message clair.
-export async function claimExten(w: WazoService, t: string, context: string, kind: RangeKind, exten: string): Promise<{ id: number }> {
-  await ensureRange(w, t, context, kind, exten);
+// kind null : type sans plage dans Wazo (parking), seul le doublon est vérifié.
+export async function claimExten(w: WazoService, t: string, context: string, kind: RangeKind | null, exten: string): Promise<{ id: number }> {
+  if (kind) await ensureRange(w, t, context, kind, exten);
+  else if (!/^\d+$/.test(exten) || isEmergency(exten)) throw new BadRequestException(`Numéro interne invalide : ${exten || '(vide)'}`);
   const ex = await findExten(w, t, context, exten);
   if (ex) {
     const who = owner(ex);
@@ -76,8 +78,9 @@ export async function claimExten(w: WazoService, t: string, context: string, kin
 }
 
 // Changement de numéro d'une extension existante (même contexte).
-export async function moveExten(w: WazoService, t: string, e: { id: number; context: string }, kind: RangeKind, exten: string) {
-  await ensureRange(w, t, e.context, kind, exten);
+export async function moveExten(w: WazoService, t: string, e: { id: number; context: string }, kind: RangeKind | null, exten: string) {
+  if (kind) await ensureRange(w, t, e.context, kind, exten);
+  else if (!/^\d+$/.test(exten) || isEmergency(exten)) throw new BadRequestException(`Numéro interne invalide : ${exten || '(vide)'}`);
   const ex = await findExten(w, t, e.context, exten);
   if (ex && ex.id !== e.id) {
     const who = owner(ex);
