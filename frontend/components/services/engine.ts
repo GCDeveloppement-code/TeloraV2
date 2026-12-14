@@ -450,5 +450,12 @@ export function buildServices(env: any, s: any, setState: any): any {
       maxm:seg(String(vmS2.maxm||100),[['50','50'],['100','100'],['200','200'],['0','Sans limite']],v=>setV({maxm:Number(v)})),
       lang:seg(vmS2.lang||'fr_FR',[['fr_FR','Français'],['en_US','Anglais'],['es_ES','Espagnol']],v=>setV({lang:v})),
       pick:SX.vmPick,edit:SX.vmEdit,chg:CHG['vm:'+vmS2.id]?'chg':''}:null;
+    /* schémas (components/schema) : brouillon, libellés et actions du moteur */
+    SX.g={SV,UX,CL,OPEN,HPLAN,PRB,CHG,STRAT,ALLOW,dl,dty,subOf,mohL,isOpenAt,byId,uBy,openEd,PK,
+      ed:ED?{t:ED.t,id:ED.id,f:ED.dpf||''}:null,
+      setDest:(own,v,label,fk)=>setDest(own,v,label,fk),
+      setFwd:(k,v)=>putU(((uBy(k)||{}).who||'Utilisateur')+', si pas de réponse : '+(v?dl(v):'aucun renvoi'),D=>{D.uo[k]=Object.assign({},D.uo[k]||{},{fwd:v});},'e:'+k),
+      quick:(t)=>quickNew(t),
+      rmNum:(id)=>{const r=NU.find(x=>x.id===id);if(r&&r.canRm)r.rm();}};
     return SX;
 }
