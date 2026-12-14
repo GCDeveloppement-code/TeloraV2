@@ -50,7 +50,7 @@ class TrunkDto {
   @IsBoolean() register: boolean;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(8) @IsIn(CODECS, { each: true }) codecs: string[];
   @IsIn(['+E164', 'E164', 'national']) cidFormat: '+E164' | 'E164' | 'national';
-  @IsOptional() @IsString() @Matches(/^[A-Za-z0-9_-]{1,40}$/) context?: string;
+  @IsOptional() @IsString() @Matches(/^[A-Za-z0-9_-]{1,79}$/) context?: string; // nom généré par Wazo (ctx-…-incall-<uuid>), 79 au plus pour Asterisk
   @IsOptional() @IsArray() @ArrayMaxSize(4) @IsString({ each: true }) @Matches(/^[A-Za-z0-9-]{1,40}$/, { each: true }) templates?: string[];
   @IsOptional() @ValidateNested() @Type(() => OptsDto) opts?: OptsDto;
 }
