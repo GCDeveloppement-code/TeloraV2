@@ -111,12 +111,15 @@ def dns(n):
     return lambda: egal(IP, socket.gethostbyname(n), n)
 
 
-def nft_set(nom):
-    def f():
-        r = sh('nft', 'list', 'set', 'ip', 'wazonat', nom)
-        if r.returncode: return 'table wazonat absente : lancer « bash deploy/wazo-nat.sh --install »'
-        return True if 'elements' in r.stdout else f'set {nom} vide'
-    return f
+def nft_sip():
+    r = sh('nft', 'list', 'table', 'ip', 'wazonat')
+    if r.returncode: return 'table wazonat absente : lancer « bash deploy/wazo-nat.sh --install »'
+    return True if '5060' in r.stdout and 'dnat to' in r.stdout else 'SIP (5060) non redirigé vers le Wazo'
+
+
+def fail2ban():
+    r = sh('incus', 'exec', 'wazo', '--', 'fail2ban-client', 'status')
+    return True if 'asterisk-wazo' in r.stdout else 'jail asterisk-wazo absente : Wazo exposé sans protection'
 
 
 def service(nom):
@@ -137,8 +140,8 @@ def http_ok(url):
 
 print('Hôte')
 for n in NOMS: check(f'DNS {n} pointe sur ce serveur', dns(n))
-check('Pare-feu Wazo : bureaux', nft_set('bureaux'))
-check('Pare-feu Wazo : opérateurs (appels entrants)', nft_set('operateurs'))
+check('Pare-feu : SIP et voix redirigés vers le Wazo', nft_sip)
+check('fail2ban actif dans le Wazo', fail2ban)
 check('Pare-feu Wazo réappliqué au démarrage', service('wazo-nat.service'))
 check('Script de déploiement à jour', deploy_a_jour)
 check('Secrets présents (.env, compte Wazo, CA)', lambda: [p for p in (f'{APP}/.env', f'{SEC}/wazo-backend.env', f'{SEC}/wazo-ca.crt') if not os.path.exists(p)] or True)

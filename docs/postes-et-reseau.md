@@ -41,7 +41,7 @@ client se configure seul sur un Wazo hébergé sur internet.
 | Heure des postes | provd, configuration `telora-<poste>` | posée par Telora, voir « Heure des postes » ci-dessous (`TELORA_NTP_SERVER` pour changer le serveur de temps) |
 | Réglages des postes | provd, `telora-cli-<tenant>` (client) puis `telora-<poste>` | voir [reglages-postes.md](reglages-postes.md) ; modèle Yealink Telora posé par `deploy/wazo-provisioning.sh`, entretenu ensuite par l'unité `telora-yealink-templates.path` |
 | Droits de Telora | politique wazo-auth `telora-backend` | `confd.#`, `provd.#`, `dird.#`, `calld.#`, `call-logd.#`, `amid.action.PJSIPShowEndpoints.create`, `amid.action.PJSIPShowContacts.create`, `amid.action.PJSIPNotify.create` |
-| Ports ouverts | hôte, `deploy/wazo-nat.sh` (rejoué à chaque déploiement) | seulement depuis les adresses des bureaux, et SIP/RTP depuis les opérateurs (set `operateurs`, sans lui les appels entrants sont jetés) |
+| Ports ouverts | hôte, `deploy/wazo-nat.sh` (rejoué à chaque déploiement) | ouverts à toutes les IP, protégés par fail2ban dans le conteneur (voir [migration.md](migration.md)) |
 
 Les deux fichiers serveur se posent avec `deploy/wazo-provisioning.sh` (à lancer
 dans le conteneur Wazo, en root). Ordre à respecter sur un serveur qui a déjà des
@@ -121,7 +121,7 @@ identifiant, un poste ne peut pas s'enregistrer.
 - **Le nom `prov.appgcd.fr` ne doit plus changer** : il est gravé dans les
   postes. À la migration du serveur, on change seulement l'adresse IP dans la
   zone DNS (durée de vie courte).
-- **L'ancien accès HTTP (port 8667) reste ouvert** depuis les bureaux, pour les
+- **L'ancien accès HTTP (port 8667) reste ouvert**, à toutes les IP depuis le 14/12/2026, pour les
   postes qui n'ont pas encore reçu l'adresse HTTPS. À fermer ensuite : par lui,
   un poste peut annoncer une fausse adresse IP (en-tête X-Forwarded-For).
 - **Vérification du certificat par les postes** : les Yealink vérifient la

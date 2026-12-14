@@ -11,8 +11,7 @@ sortant) et un poste ne sont pas testés.
 | Élément | Comment |
 | --- | --- |
 | Code Telora | chaque push sur `develop` (CI puis `telora-deploy`) |
-| Pare-feu du Wazo (bureaux, opérateurs) | `deploy/wazo-nat.sh`, rejoué à chaque déploiement et au démarrage |
-| IP des opérateurs | noms DNS dans `wazo-nat.sh`, résolus à chaque application |
+| Pare-feu du Wazo (SIP, voix, provisioning, annuaire) | `deploy/wazo-nat.sh`, rejoué à chaque déploiement et au démarrage |
 | Script de déploiement | `telora-deploy` se recopie depuis le dépôt après chaque déploiement réussi |
 | Modèle Yealink Telora | unité `telora-yealink-templates.path` dans le conteneur Wazo |
 
@@ -71,12 +70,14 @@ Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
 12. Resynchroniser les postes, puis tester : appel sortant, appel entrant sur chaque
     numéro, un poste qui redémarre, la page Telora depuis l'extérieur.
 
-## Adresses autorisées
+## Ouverture du Wazo
 
-Deux endroits portent l'adresse des bureaux : `BUREAUX` dans `deploy/wazo-nat.sh`
-et `allow` dans `deploy/nginx-prov.conf`. Un nouvel opérateur : ajouter ses noms DNS
-dans `OPERATEURS` (`deploy/wazo-nat.sh`) ; il est ouvert au déploiement suivant.
+Le Wazo est ouvert à toutes les IP (décision du 14/12/2026, comme le Wazo de prod
+actuel) : les postes des clients et les opérateurs viennent de partout. La protection
+est fail2ban dans le conteneur, contrôlé par `verifier-serveur.py`. Pour revenir à un
+filtrage par IP : `FILTRE=1` et `BUREAUX` dans `deploy/wazo-nat.sh`, en y mettant
+aussi les IP de chaque opérateur, sinon les appels entrants sont jetés. Ne jamais
+modifier la table ou `/etc` à la main : le déploiement suivant remet le dépôt.
 
-En production, les postes des clients doivent s'enregistrer sans liste d'adresses :
-cette liste « bureaux » est propre à la démonstration et sera à revoir avant la mise
-en service.
+Le provisioning HTTPS (`deploy/nginx-prov.conf`) reste limité à l'adresse des
+bureaux (`allow`) : à ouvrir avant la mise en service chez les clients.
