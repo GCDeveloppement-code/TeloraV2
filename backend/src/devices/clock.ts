@@ -55,7 +55,8 @@ export function ntpServer() {
 export const LOCALE = 'fr_FR';
 
 // Clés de la configuration du poste que Telora gère pour l'heure.
-export const CLOCK_KEYS = ['timezone', 'XX_timezone', 'ntp_enabled', 'ntp_ip', 'locale'] as const;
+// La langue n'en fait plus partie : elle se règle dans « Réglages des postes » (client ou poste).
+export const CLOCK_KEYS = ['timezone', 'XX_timezone', 'ntp_enabled', 'ntp_ip'] as const;
 
 export type Brand = 'yealink' | 'fanvil' | 'grandstream' | 'autre';
 export function brandOf(d: { vendor?: string | null; plugin?: string | null; model?: string | null }): Brand {
@@ -91,7 +92,7 @@ export function fanvilTz(z: Zone) {
 
 // Réglages d'heure à mettre dans la configuration d'un poste, selon sa marque.
 export function clockRaw(z: Zone, d: { vendor?: string | null; plugin?: string | null }): Record<string, unknown> {
-  const raw: Record<string, unknown> = { ntp_enabled: true, ntp_ip: ntpServer(), locale: LOCALE };
+  const raw: Record<string, unknown> = { ntp_enabled: true, ntp_ip: ntpServer() };
   switch (brandOf(d)) {
     // Pas de « timezone » : le greffon remplacerait la valeur par sa règle de l'année en cours.
     case 'yealink': raw.XX_timezone = yealinkTz(z); break;

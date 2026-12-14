@@ -1,0 +1,48 @@
+// Chaîne des configurations wazo-provd d'un poste :
+//   telora-<poste>  (propre au poste : mot de passe, heure, réglages du poste)
+//     -> telora-cli-<tenant>  (réglages communs aux postes du client)
+//       -> defaultconfigdevice  (Wazo : mot de passe commun, annuaire...)
+// wazo-provd applique les parents puis l'enfant : le poste l'emporte sur le client,
+// qui l'emporte sur Wazo.
+import type { WazoService } from '../wazo/wazo.service';
+import { DEFAULT_LOCALE, META } from './phone-settings';
+
+export const ROOT = 'defaultconfigdevice';
+export const clientCfgId = (tenant: string) => `telora-cli-${tenant}`;
+
+type Provd = Pick<WazoService, 'provd'>;
+// Configuration du client, créée au premier besoin avec la langue française
+// (que l'ancienne version de l'heure des postes posait sur chaque poste).
+export async function ensureClientCfg(w: Provd, tenant: string): Promise<string> {
+  const id = clientCfgId(tenant);
+  const cur = await w.provd<any>('GET', `/cfg_mgr/configs/${id}`).catch(() => null);
+  if (!cur?.config) {
+    await w.provd('POST', '/cfg_mgr/configs', { config: { id, label: `Telora client ${tenant}`, X_type: 'internal', parent_ids: [ROOT],
+      raw_config: { locale: DEFAULT_LOCALE, [META.set]: { locale: DEFAULT_LOCALE } }, deletable: true } });
+  }
+  return id;
+}
+
+// Parents d'une configuration de poste : la configuration du client remplace
+// « defaultconfigdevice » ; un autre modèle posé dans Wazo reste, derrière le client.
+export function withClientParent(parents: string[] | null | undefined, cli: string): string[] {
+  const p = (parents ?? []).filter((x) => x && x !== cli && x !== ROOT);
+  return [cli, ...p];
+}
+
+// Identifiants d'administration effectifs : premier niveau de la chaîne qui en a.
+export async function effectiveCreds(w: Provd, startId: string, maxDepth = 6): Promise<Record<string, unknown>> {
+  let ids = [startId]; const seen = new Set<string>();
+  for (let d = 0; d < maxDepth && ids.length; d++) {
+    const next: string[] = [];
+    for (const id of ids) {
+      if (seen.has(id)) continue; seen.add(id);
+      const c = (await w.provd<any>('GET', `/cfg_mgr/configs/${id}`).catch(() => null))?.config;
+      if (!c) continue;
+      if (c.raw_config?.admin_password) return c.raw_config;
+      next.push(...(c.parent_ids ?? []));
+    }
+    ids = next;
+  }
+  return {};
+}

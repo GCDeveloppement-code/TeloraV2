@@ -5,7 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { assertInScope, scopeWhere } from '../common/scope';
 
-export interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; }
+export interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; }
 
 @Injectable()
 export class ClientsService {
@@ -54,7 +54,7 @@ export class ClientsService {
       }
       return {
         lineId: l.id, deviceId: d?.id ?? null, ext: l.extensions?.[0]?.exten ?? '', who: u ? `${u.firstname ?? ''} ${u.lastname ?? ''}`.trim() : 'Ligne libre',
-        userUuid: u?.uuid ?? null, model: d ? `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || 'Modèle inconnu' : '', mac: d?.mac ?? '', ip: d?.ip ?? null, st, detail,
+        userUuid: u?.uuid ?? null, model: d ? `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || 'Modèle inconnu' : '', mac: d?.mac ?? '', ip: d?.ip ?? null, version: d?.version ?? null, st, detail,
       };
     }).sort((a, b) => a.ext.localeCompare(b.ext, 'fr', { numeric: true }));
   }

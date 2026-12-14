@@ -16,6 +16,7 @@ import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
 import { DeviceAccess, DeviceLifecycle, ProvisioningCard } from '@/components/ops/PostesTools';
 import { ClockCard, DeviceClock } from '@/components/ops/PostesClock';
+import { DeviceSettings, PhoneSettingsCard } from '@/components/ops/PostesSettings';
 import { Help } from '@/components/Help';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
@@ -26,7 +27,7 @@ import { RiskAllow } from '@/components/ops/RiskAllow';
 import { UserForwards } from '@/components/ops/UserForwards';
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
-interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string }
+interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
 interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null }
 type Ic = React.ComponentType<{ size?: number }>;
@@ -241,7 +242,7 @@ function ClientView({ id }: { id: string }) {
             {tab === 'trunks' && c && isGc && <Raccordement id={id} say={say} goSec={() => go('perm')} />}
             {tab === 'perm' && c && isGc && <RiskAllow id={id} say={say} />}
             {tab === 'pres' && c && <Presence id={id} say={say} focusExt={s.presFocus} fallback={fallback} />}
-            {tab === 'lines' && c && <Lines id={id} night={night} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); if (p) setSel(p); }} />}
+            {tab === 'lines' && c && <Lines id={id} night={night} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); if (p) setSel(p); }} />}
             {OPS_TABS.includes(tab) && tab !== 'dir' && tab !== 'pres' && c && (tab !== 'out' || me.kind === 'GC') && (
               <OpsTab tab={tab} id={id} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />)}
             {needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
@@ -272,6 +273,7 @@ function ClientView({ id }: { id: string }) {
               {err && <p className="err">{err}</p>}
               {postes && <ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />}
               {postes && <ClockCard id={id} say={say} />}
+              {postes && me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && postes.length > 0 && (
                 <div className="tree3">
@@ -353,10 +355,11 @@ function ClientView({ id }: { id: string }) {
           {sel.deviceId ? (<>
             <button className="bigbtn" disabled={!!busy} onClick={() => act(sel, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={17} /></span> : <RefreshCw size={17} />}Resynchroniser le poste</button>
             <button className="btn" disabled={!!busy} onClick={() => act(sel, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
-            <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
+            <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{sel.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
             {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision</p>
               <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
             <DeviceClock id={id} deviceId={sel.deviceId} />
+            {me.kind === 'GC' && <DeviceSettings id={id} deviceId={sel.deviceId} say={say} onDone={loadLogs} />}
             {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
             {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
           </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}

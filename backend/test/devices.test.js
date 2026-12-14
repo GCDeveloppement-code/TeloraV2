@@ -66,7 +66,7 @@ test('donner un mot de passe propre au poste puis le consulter avec un code', as
   const shared = await s.reveal(GC, 'c1', A, '123456', '');
   assert.equal(shared.shared, true); assert.equal(shared.password, 'CommunCommun1234');
   await s.secure(GC, 'c1', A, '');
-  assert.equal(f.devices[0].template_id, cfgId(A)); assert.deepEqual(f.configs[cfgId(A)].parent_ids, ['defaultconfigdevice']);
+  assert.equal(f.devices[0].template_id, cfgId(A)); assert.deepEqual(f.configs[cfgId(A)].parent_ids, ['telora-cli-T1']);
   assert.ok(f.syncs.includes(A), 'le poste est resynchronisé');
   const own = await s.reveal(GC, 'c1', A, '123456', '');
   assert.equal(own.shared, false); assert.equal(own.password, f.configs[cfgId(A)].raw_config.admin_password); assert.notEqual(own.password, 'CommunCommun1234');

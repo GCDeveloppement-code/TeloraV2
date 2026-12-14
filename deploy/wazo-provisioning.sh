@@ -35,3 +35,33 @@ if [ "${1:-}" = "--strict" ]; then
     https://localhost/api/provd/0.2/configure/http_auth_strategy -d '{"param":{"value":"url_key"}}'
   echo "Clé de provisioning : exigée"
 fi
+
+# 3. Modèles Yealink : les réglages des postes posés par Telora arrivent dans le
+#    fichier Yealink. Le script est installé avec une unité systemd qui le relance
+#    toute seule à chaque installation ou mise à jour d'un greffon : rien à refaire
+#    à la main ensuite. Les changements faits dans Telora, eux, s'appliquent sans
+#    script (wazo-provd régénère le fichier du poste).
+D=$(cd "$(dirname "$0")" && pwd)
+install -m 755 "$D/wazo-yealink-templates.sh" /usr/local/sbin/telora-yealink-templates
+cat > /etc/systemd/system/telora-yealink-templates.service <<'U'
+[Unit]
+Description=Telora : modèle Yealink (réglages des postes)
+After=wazo-provd.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/telora-yealink-templates
+[Install]
+WantedBy=multi-user.target
+U
+cat > /etc/systemd/system/telora-yealink-templates.path <<'U'
+[Unit]
+Description=Telora : surveille les greffons wazo-provd (installation, mise à jour)
+[Path]
+PathChanged=/var/lib/wazo-provd/plugins
+[Install]
+WantedBy=multi-user.target
+U
+systemctl daemon-reload
+systemctl enable --now telora-yealink-templates.path > /dev/null
+systemctl enable telora-yealink-templates.service > /dev/null
+/usr/local/sbin/telora-yealink-templates
