@@ -1,0 +1,26 @@
+/* Réglages des postes et avancé des lignes SIP (mêmes pièces que la fiche Trunk). */
+.pst-sum{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pst-sum .chip{animation:pstin .35s cubic-bezier(.2,.8,.2,1) both}
+.pst-sum .chip:nth-child(2){animation-delay:.04s}.pst-sum .chip:nth-child(3){animation-delay:.08s}.pst-sum .chip:nth-child(4){animation-delay:.12s}.pst-sum .chip:nth-child(5){animation-delay:.16s}
+.chip.pst-night{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,var(--line));background:color-mix(in srgb,var(--acc) 8%,var(--sf))}
+.chip.pst-night svg{animation:pstmoon 2.6s ease-in-out infinite}
+.chip.pst-brand{font-size:10.5px;padding:2px 8px;margin-left:2px}
+.pst-dev dd .chip{margin-left:8px}
+.pst-apply button{display:inline-flex;align-items:center;gap:5px}
+.pst-apply button[aria-checked="true"] svg{animation:pstpop .35s cubic-bezier(.2,.8,.2,1)}
+.pst-err{max-width:44%;line-height:1.3}
+.pst-raw .rk-kv{position:relative}
+.pst-raw .rk-kv.bad{padding-bottom:16px}
+.pst-why{position:absolute;left:2px;bottom:0;font-size:11px}
+.pst-legend{display:flex;align-items:center;gap:6px;margin:12px 0 0;font-size:12px;color:var(--mute)}
+.ls-hdr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.ls-cod{display:flex;flex-wrap:wrap;gap:6px}
+.ls-cod .chip.pick.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.sx-lines .sx-edit{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
+.sx-lines .sx-edit:hover b,.sx-lines .sx-edit:focus-visible b{color:var(--acc)}
+.sx-lines .sx-edit svg{opacity:0;transform:translateX(-4px);transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1)}
+.sx-lines .xr:hover .sx-edit svg,.sx-lines .sx-edit:focus-visible svg{opacity:1;transform:none}
+@keyframes pstin{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes pstpop{0%{transform:scale(.6) rotate(-20deg)}100%{transform:none}}
+@keyframes pstmoon{0%,100%{transform:rotate(0)}50%{transform:rotate(-18deg)}}
+@media (prefers-reduced-motion:reduce){.pst-sum .chip,.chip.pst-night svg,.pst-apply svg,.sx-lines .sx-edit svg{animation:none!important;transition:none}}

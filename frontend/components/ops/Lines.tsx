@@ -1,19 +1,22 @@
 'use client';
 // Lignes SIP : qui (utilisateur) utilise quelle ligne (compte SIP) sur quel
-// poste. Même schéma en blocs que le plan d'appel, en lecture, plus la liste.
+// poste. Même schéma en blocs que le plan d'appel, plus la liste. Un compte GC
+// ouvre l'avancé d'une ligne (LineSip) en cliquant sur la ligne.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { ChevronRight, List, Loader2, Network, Phone, RefreshCw, Workflow } from 'lucide-react';
+import { ChevronRight, List, Loader2, Network, Phone, RefreshCw, SlidersHorizontal, Workflow } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Canvas } from '@/components/schema/Canvas';
 import { BLOC, hBloc } from '@/components/schema/geo';
 import type { SNode } from '@/components/schema/types';
+import { LineSipEd } from './LineSip';
 
 type Line = { lineId: number; who: string; sip: string; ext: string; ctx: string; codec: string; st: 'ok' | 'off' | 'fail' | 'none'; model: string };
 const ST: Record<Line['st'], [string, string]> = { ok: ['Enregistré', 'ok'], off: ['Hors ligne', 'bad'], fail: ['En échec', 'bad'], none: ['Sans poste', 'idle'] };
 
-export function Lines({ id, night, onPoste }: { id: string; night: boolean; onPoste: (ext: string) => void }) {
+export function Lines({ id, night, onPoste, isGc = false, say = () => undefined }: { id: string; night: boolean; onPoste: (ext: string) => void; isGc?: boolean; say?: (t: string) => void }) {
+  const [edit, setEdit] = useState<number | null>(null);
   const [d, setD] = useState<{ lines: Line[] } | null>(null);
   const [err, setErr] = useState('');
   const [view, setView] = useState<'sch' | 'list'>(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 'list' : 'sch'));
@@ -35,7 +38,11 @@ export function Lines({ id, night, onPoste }: { id: string; night: boolean; onPo
     return [n.id, { x: c * (BLOC.w + 72), y: i * (hBloc(1) + 26) + (c === 2 ? 8 : 0) }];
   }));
   const h = Math.min(760, Math.max(380, d.lines.length * (hBloc(1) + 30) + 60));
-  const pick = (n: string | null) => { setSel(n); if (n?.startsWith('p:')) { const l = d.lines.find((x) => `p:${x.lineId}` === n); if (l) onPoste(l.ext); } };
+  const pick = (n: string | null) => {
+    setSel(n);
+    if (n?.startsWith('p:')) { const l = d.lines.find((x) => `p:${x.lineId}` === n); if (l) onPoste(l.ext); }
+    if (isGc && n?.startsWith('l:')) setEdit(Number(n.slice(2)));
+  };
 
   return (
     <div className="sx">
@@ -60,13 +67,14 @@ export function Lines({ id, night, onPoste }: { id: string; night: boolean; onPo
           <div className="stg">{d.lines.map((l) => (
             <div className="xr" role="row" key={l.lineId}>
               <span role="cell" data-l="Utilisateur" className="sx-lu"><span className={`av ${hueOf(l.who)}`}>{iniOf(l.who)}</span><b>{l.who}</b></span>
-              <span role="cell" data-l="Ligne" className="mono">{l.ext}</span>
+              <span role="cell" data-l="Ligne" className="mono">{isGc ? <button className="sx-edit" onClick={() => setEdit(l.lineId)} aria-label={`Réglages avancés de la ligne ${l.ext}`}><b>{l.ext}</b><SlidersHorizontal size={13} /></button> : l.ext}</span>
               <span role="cell" data-l="Compte SIP" className="mono">{l.sip}</span>
               <span role="cell" data-l="Contexte et codecs"><small className="mute">{l.ctx} · {l.codec}</small></span>
               <span role="cell" data-l="Poste">{l.st === 'none' ? <span className="mute">Sans poste</span>
                 : <button className="sx-to" onClick={() => onPoste(l.ext)}><span className={`dot ${l.st}`} />{l.model || 'Poste'}<ChevronRight size={13} /></button>}</span>
             </div>))}</div>
         </div>)}
+      {edit !== null && <LineSipEd id={id} lineId={edit} say={say} close={() => setEdit(null)} onSaved={load} />}
     </div>
   );
 }
