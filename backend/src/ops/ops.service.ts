@@ -28,8 +28,8 @@ const day0 = () => { const n = new Date(); const p = parts(n); const off = Date.
 const FEAT: Record<string, string> = {
   pickup: 'Intercepter un appel', enablednd: 'Ne pas déranger', fwdunc: 'Renvoi immédiat', fwdbusy: 'Renvoi si occupé', fwdrna: 'Renvoi sans réponse',
   fwdundoall: 'Annuler tous les renvois', vmusermsg: 'Consulter sa messagerie', vmuserpurge: 'Vider sa messagerie', vmdelete: 'Supprimer les messages',
-  enablevm: 'Activer la messagerie', incallfilter: 'Filtrage des appels', callrecord: 'Enregistrer l’appel', paging: 'Interphone', directoryaccess: 'Annuaire',
-  calluser: 'Appeler un collègue', callgroup: 'Appeler un groupe', callqueue: 'Appeler une file', callmeetme: 'Rejoindre une conférence', bsfilter: 'Patron et secrétaire',
+  enablevm: 'Activer la messagerie', incallfilter: 'Filtrage des appels entrants', callrecord: 'Enregistrer l’appel', paging: 'Interphone', directoryaccess: 'Annuaire',
+  calluser: 'Appeler un collègue', callgroup: 'Appeler un groupe', callqueue: 'Appeler une file', callmeetme: 'Rejoindre une conférence', bsfilter: 'Filtrage d’appels',
   groupaddmember: 'Entrer dans un groupe', groupremovemember: 'Sortir d’un groupe', grouptogglemember: 'Entrer ou sortir d’un groupe', parkat: 'Garer un appel',
   queuepause: 'Pause dans une file', queueunpause: 'Reprendre dans une file', queuetogglepause: 'Pause ou reprise', agentstaticlogin: 'Connexion agent',
   agentstaticlogoff: 'Déconnexion agent', agentstaticlogtoggle: 'Connexion ou déconnexion agent', recsnd: 'Enregistrer un son', vmuserpurge_: 'Vider la messagerie',
@@ -37,7 +37,7 @@ const FEAT: Record<string, string> = {
 };
 const KEYT: Record<string, string> = {
   user: 'Supervision', group: 'Groupe', queue: 'File d’attente', conference: 'Conférence', paging: 'Interphone', service: 'Service', forward: 'Renvoi',
-  transfer: 'Transfert', park_position: 'Place de parking', parking: 'Parking', bsfilter: 'Patron et secrétaire', custom: 'Numéro', groupmember: 'Entrée dans un groupe',
+  transfer: 'Transfert', park_position: 'Place de parking', parking: 'Parking', bsfilter: 'Filtrage d’appels', custom: 'Numéro', groupmember: 'Entrée dans un groupe',
   agent: 'Agent', onlinerec: 'Enregistrement',
 };
 const PRES = [
@@ -238,15 +238,18 @@ export class OpsService {
     })).then((r) => r.sort((a, b) => a.ext.localeCompare(b.ext, 'fr', { numeric: true }))) };
   }
 
-  // ===== Patron et secrétaire =====
+  // ===== Filtrage d'appels =====
+  // wazo-confd renvoie recipients et surrogates sous la forme { users: [...] } ;
+  // une simple liste est aussi acceptée (anciennes versions, données de test).
   private async filt(x: Ctx) {
     const [list, postes] = await Promise.all([this.items('/confd/1.1/callfilters', x.t), this.postes(x)]);
     const P = this.byUuid(postes);
-    const STR: Record<string, string> = { all: 'Tout le monde sonne en même temps', all_recipients_then_linear_surrogates: 'Le patron, puis les secrétaires une par une',
-      all_recipients_then_all_surrogates: 'Le patron, puis toutes les secrétaires', all_surrogates_then_all_recipients: 'Les secrétaires d’abord, puis le patron',
-      linear_surrogates_then_all_recipients: 'Les secrétaires une par une, puis le patron' };
+    const users = (v: any): any[] => (Array.isArray(v) ? v : Array.isArray(v?.users) ? v.users : []);
+    const STR: Record<string, string> = { all: 'Tout le monde sonne en même temps', all_recipients_then_linear_surrogates: 'La personne filtrée, puis les assistants un par un',
+      all_recipients_then_all_surrogates: 'La personne filtrée, puis tous les assistants', all_surrogates_then_all_recipients: 'Les assistants d’abord, puis la personne filtrée',
+      linear_surrogates_then_all_recipients: 'Les assistants un par un, puis la personne filtrée' };
     return { filters: list.map((f) => ({ id: f.id, name: f.name, enabled: f.enabled !== false, strategy: STR[f.strategy] ?? f.strategy, timeout: f.surrogates_timeout ?? null,
-      boss: (f.recipients ?? []).map((u: any) => this.person(u, P)), secr: (f.surrogates ?? []).map((u: any) => this.person(u, P)) })) };
+      boss: users(f.recipients).map((u: any) => this.person(u, P)), secr: users(f.surrogates).map((u: any) => this.person(u, P)) })) };
   }
 
   // ===== Standard =====

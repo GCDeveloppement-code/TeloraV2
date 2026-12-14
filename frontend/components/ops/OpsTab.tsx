@@ -137,16 +137,18 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
           </div>))}</div>}
       </>);
 
-    // ===== Patron et secrétaire =====
+    // ===== Filtrage d'appels =====
     case 'filt':
       return (<>{head}
-        {d.filters.length === 0 ? <Empty>Aucun filtrage patron et secrétaire chez ce client.</Empty> : <div className="gcols stg">{d.filters.map((f: any) => (
+        <h3 className="sub3 hlph" style={{ marginTop: 0 }}>Filtrage d’appels<Help align="start" label="Qu’est-ce que le filtrage d’appels"
+          text="Les appels destinés à une personne sonnent d’abord chez ses assistants, qui décident de les lui passer. La personne peut activer ou couper le filtrage depuis une touche de son poste." /></h3>
+        {d.filters.length === 0 ? <Empty>Aucun filtrage d’appels chez ce client.</Empty> : <div className="gcols stg">{d.filters.map((f: any) => (
           <div className="flow" key={f.id}>
-            <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Un appel pour</span><b>{f.boss.map((b: P) => b.who).join(', ') || 'Personne'}</b>{f.boss[0]?.ext && <small>Poste {f.boss[0].ext}</small>}</span></div><span className="vw" />
+            <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Un appel pour</span><b>{f.boss.map((b: P) => b.who).join(', ') || 'Aucune personne'}</b>{f.boss[0]?.ext && <small>Poste {f.boss[0].ext}</small>}</span></div><span className="vw" />
             <div className={`node t-sec ${f.enabled ? '' : 'off2'}`}><span className="ni"><Filter size={17} /></span><span className="nt"><span className="pk">Filtrage{f.enabled ? '' : ' désactivé'}</span><b>{f.name}</b><small>{f.strategy}</small></span></div>
             <div className="fork">
-              <div className="branch"><span className="bl">Secrétaire{f.timeout ? `, ${f.timeout} s` : ''}</span><span className="vw" />{f.secr.length ? f.secr.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Aucune</span>}</div>
-              <div className="branch"><span className="bl">Le patron</span><span className="vw" />{f.boss.map((p: P, i: number) => <Person key={i} p={p} />)}</div>
+              <div className="branch"><span className="bl">{f.secr.length > 1 ? 'Assistants' : 'Assistant'}{f.timeout ? `, ${f.timeout} s` : ''}</span><span className="vw" />{f.secr.length ? f.secr.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Aucun</span>}</div>
+              <div className="branch"><span className="bl">Personne filtrée</span><span className="vw" />{f.boss.map((p: P, i: number) => <Person key={i} p={p} />)}</div>
             </div>
           </div>))}</div>}
       </>);

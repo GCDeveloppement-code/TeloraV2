@@ -28,7 +28,7 @@ const GR: [string, [string, string, Ic, string, [string, string, boolean][]][]][
   ['Le client', [
     ['ov', 'Vue d’ensemble', Home, 'L’état du client en un coup d’œil, et les raccourcis du quotidien.', [['ov', 'Vue d’ensemble', true]]],
     ['postes', 'Postes', Phone, 'Les téléphones : attribution, provisionnement et touches de fonction.', [['postes', 'Postes', true], ['prov', 'À attribuer', true], ['keys', 'Touches de fonction', true]]],
-    ['users', 'Utilisateurs', Users, 'Les personnes : leurs groupes, leur messagerie et leur renvoi.', [['users', 'Utilisateurs', true], ['pres', 'Présence et renvois', true], ['lines', 'Lignes SIP', true], ['filt', 'Patron et secrétaire', true]]]]],
+    ['users', 'Utilisateurs', Users, 'Les personnes : leurs groupes, leur messagerie et leur renvoi.', [['users', 'Utilisateurs', true], ['pres', 'Présence et renvois', true], ['lines', 'Lignes SIP', true], ['filt', 'Filtrage d’appels', true]]]]],
   ['Les appels', [
     ['plan', 'Plan d’appel', GitFork, 'Le chemin d’un appel, du numéro composé jusqu’au poste qui sonne.', [['plan', 'Chemin des appels', true], ['nums', 'Numéros entrants', true], ['hor', 'Horaires', true]]],
     ['feat', 'Features', Users, 'Qui décroche quand ça sonne : groupes, files, SVI, standard et interception.', [['grp', 'Groupes', true], ['files', 'Files d’attente', true], ['svi', 'SVI', true], ['sb', 'Standard', true], ['pick', 'Interception', true]]],

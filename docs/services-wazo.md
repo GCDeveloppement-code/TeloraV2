@@ -70,7 +70,7 @@ chacune est tracée dans le journal des actions.
 | Touches de fonction | `users/{uuid}/funckeys` | « Ajouter les collègues » : une touche de supervision par collègue, et retrait de toute touche vers le poste lui-même |
 | Présence et renvois | `users/{uuid}/services`, `users/{uuid}/forwards` | Mettre ou retirer « Ne pas déranger » |
 | Lignes SIP | `lines`, `endpoints/sip/{uuid}` (codecs seulement, jamais les mots de passe) | Aller au poste |
-| Patron et secrétaire | `callfilters` | Lecture |
+| Filtrage d’appels | `callfilters` | Lecture |
 | Standard | `switchboards`, calld `switchboards/{uuid}/calls/queued` et `held` | Lecture, en direct |
 | Interception | `callpickups`, `extensions/features` (code *8) | Lecture |
 | Conférences | `conferences`, calld `conferences/{id}/participants` | Lecture, en direct ; les codes d'accès ne sont jamais affichés |
