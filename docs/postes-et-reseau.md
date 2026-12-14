@@ -41,7 +41,7 @@ client se configure seul sur un Wazo hébergé sur internet.
 | Heure des postes | provd, configuration `telora-<poste>` | posée par Telora, voir « Heure des postes » ci-dessous (`TELORA_NTP_SERVER` pour changer le serveur de temps) |
 | Réglages des postes | provd, `telora-cli-<tenant>` (client) puis `telora-<poste>` | voir [reglages-postes.md](reglages-postes.md) ; modèle Yealink Telora posé par `deploy/wazo-provisioning.sh`, entretenu ensuite par l'unité `telora-yealink-templates.path` |
 | Droits de Telora | politique wazo-auth `telora-backend` | `confd.#`, `provd.#`, `dird.#`, `calld.#`, `call-logd.#`, `amid.action.PJSIPShowEndpoints.create`, `amid.action.PJSIPShowContacts.create`, `amid.action.PJSIPNotify.create` |
-| Ports ouverts | hôte, `deploy/wazo-nat.nft` | seulement depuis les adresses des bureaux |
+| Ports ouverts | hôte, `deploy/wazo-nat.sh` (rejoué à chaque déploiement) | seulement depuis les adresses des bureaux, et SIP/RTP depuis les opérateurs (set `operateurs`, sans lui les appels entrants sont jetés) |
 
 Les deux fichiers serveur se posent avec `deploy/wazo-provisioning.sh` (à lancer
 dans le conteneur Wazo, en root). Ordre à respecter sur un serveur qui a déjà des

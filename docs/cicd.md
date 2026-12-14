@@ -37,7 +37,10 @@ passe et sa clé ne peut lancer qu'une commande : `/usr/local/sbin/telora-deploy
 2. refuse de toucher au serveur si quelqu'un y a modifié le code à la main ;
 3. récupère la branche, reconstruit et redémarre avec `docker compose` ;
 4. attend que `/api/health` et la page de connexion répondent (2 min 40 au plus) ;
-5. sinon revient à la version précédente et échoue (la CI passe au rouge).
+5. sinon revient à la version précédente et échoue (la CI passe au rouge) ;
+6. une fois en ligne, réapplique le pare-feu du Wazo (`deploy/wazo-nat.sh`) et se
+   recopie lui-même depuis le dépôt : une modification de ces deux fichiers arrive
+   sur le serveur sans rien recopier à la main.
 
 Un seul déploiement à la fois (verrou côté serveur et côté GitHub). Journal :
 `/var/log/telora-deploy.log`.
