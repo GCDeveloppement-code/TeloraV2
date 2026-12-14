@@ -83,3 +83,15 @@ a.sp{color:inherit;text-decoration:none}
 .syni .chv2{margin-left:auto;transition:transform .3s cubic-bezier(.2,.8,.2,1)}.syni[open] .chv2{transform:rotate(90deg)}
 .syni ul{margin:0;padding:2px 18px 14px 38px;display:grid;gap:6px;font-size:13px;color:var(--mute)}
 .syni li{animation:up .35s cubic-bezier(.2,.9,.25,1) both}.syni li:nth-child(n+2){animation-delay:.04s}
+
+/* Logo en tête du menu client, comme dans l'espace partenaires */
+a.sbl{display:block;color:inherit;text-decoration:none;margin-bottom:6px;border-radius:10px;transition:background .2s}
+a.sbl:hover{background:var(--hov)}
+.rail .phl .phw{color:#fff}
+@media (max-width:860px){.rail a.sbl{flex:none;margin:0 6px 0 0}}
+
+/* Fil d'Ariane cliquable */
+.path a{color:inherit;text-decoration:none;padding:2px 5px;margin:-2px -5px;border-radius:6px;transition:color .15s,background .15s}
+.path a:hover{color:var(--ink);background:var(--hov)}
+.path a:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.path a:last-of-type{color:var(--ink);font-weight:600}

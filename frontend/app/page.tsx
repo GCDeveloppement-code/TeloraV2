@@ -25,6 +25,15 @@ function Espace() {
   const router = useRouter();
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
   const loadPartners = () => api<Partner[]>('/partners').then(setPartners).catch(() => null);
+  // Le partenaire choisi vit dans l'adresse (?p=), pour que le fil d'Ariane d'une fiche client y ramène.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    setScope(u.get('p')); setQ(u.get('q') ?? ''); setReady(true);
+  }, []);
+  useEffect(() => {
+    if (ready) window.history.replaceState(null, '', scope ? `/?p=${encodeURIComponent(scope)}` : '/');
+  }, [scope, ready]);
 
   useEffect(() => {
     if (!me) return;
