@@ -14,6 +14,7 @@ import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { DeviceAccess, ProvisioningCard } from '@/components/ops/PostesTools';
+import { ClockCard, DeviceClock } from '@/components/ops/PostesClock';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, PlanView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
@@ -239,6 +240,7 @@ function ClientView({ id }: { id: string }) {
               {!postes && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de Wazo…</p>}
               {err && <p className="err">{err}</p>}
               {postes && <ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />}
+              {postes && <ClockCard id={id} say={say} />}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && postes.length > 0 && (
                 <div className="tree3">
@@ -324,6 +326,7 @@ function ClientView({ id }: { id: string }) {
             <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
             {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision (jamais vers le poste lui-même)</p>
               <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
+            <DeviceClock id={id} deviceId={sel.deviceId} />
             {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
           </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
           <p className="mute" style={{ fontSize: 12.5 }}>Chaque action est inscrite au journal avec ton nom et l’heure.</p>

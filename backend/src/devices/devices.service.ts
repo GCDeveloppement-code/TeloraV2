@@ -6,6 +6,7 @@ import { AuthService } from '../auth/auth.service';
 import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import { provisioningKey } from './tenant-net';
+import { clockRaw, withClock, zoneOf } from './clock';
 
 // Maintenance des postes physiques.
 // - Mot de passe d'administration propre à chaque poste : une configuration
@@ -27,7 +28,13 @@ export function normMac(m: string) {
   if (h.length !== 12) throw new BadRequestException('Adresse MAC invalide : 12 caractères hexadécimaux attendus (ex. 80:5E:C0:55:08:0D)');
   return h.match(/../g)!.join(':');
 }
-type Ctx = { id: string; t: string; user: AuthUser; ip: string };
+// Champs d'un poste que confd accepte en écriture (PUT /devices/<id>).
+export function editableDevice(d: any) {
+  const o: any = {};
+  for (const k of ['ip', 'mac', 'sn', 'plugin', 'vendor', 'model', 'version', 'description', 'options']) if (d[k] !== undefined && d[k] !== null) o[k] = d[k];
+  return o;
+}
+type Ctx = { id: string; t: string; user: AuthUser; ip: string; meta?: unknown };
 
 @Injectable()
 export class DevicesService {
@@ -36,7 +43,7 @@ export class DevicesService {
   private gc(u: AuthUser) { if (u.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC'); }
   private async ctx(user: AuthUser, id: string, ip = ''): Promise<Ctx> {
     const c = (await this.clients.get(user, id)) as any;
-    return { id: c.id, t: c.wazoTenantUuid, user, ip };
+    return { id: c.id, t: c.wazoTenantUuid, user, ip, meta: c.meta };
   }
   // Le poste doit appartenir au tenant du client : sinon 404, comme pour tout hors périmètre.
   private async device(x: Ctx, deviceId: string) {
@@ -82,7 +89,13 @@ export class DevicesService {
   async access(user: AuthUser, id: string, deviceId: string) {
     this.gc(user);
     const x = await this.ctx(user, id); const d = await this.device(x, deviceId);
-    return { secured: d.template_id === cfgId(deviceId), username: 'admin' };
+    return { secured: !!(await this.ownConfig(d, deviceId))?.raw_config?.admin_password, username: 'admin' };
+  }
+  // Configuration propre au poste, si le poste l'utilise. Elle peut ne porter que
+  // l'heure (posée par ClockService) : le mot de passe reste alors celui du parent.
+  private async ownConfig(d: any, deviceId: string) {
+    if (d.template_id !== cfgId(deviceId)) return null;
+    return (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${cfgId(deviceId)}`).catch(() => null))?.config ?? null;
   }
 
   // Donne au poste des identifiants qui n'appartiennent qu'à lui, puis le resynchronise.
@@ -92,19 +105,16 @@ export class DevicesService {
     const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
     // Sans clé pour ce client, Wazo refuse de configurer le poste quand la clé est exigée.
     await provisioningKey(this.wazo, x.t).catch(() => undefined);
-    const raw = { admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() };
-    const config = { id: cfgId(deviceId), label: `Telora ${d.mac ?? deviceId}`, X_type: 'device', parent_ids: ['defaultconfigdevice'], raw_config: raw, deletable: true };
-    const exists = await this.wazo.provd('GET', `/cfg_mgr/configs/${cfgId(deviceId)}`).then(() => true, () => false);
-    await this.wazo.provd(exists ? 'PUT' : 'POST', exists ? `/cfg_mgr/configs/${cfgId(deviceId)}` : '/cfg_mgr/configs', { config });
-    if (d.template_id !== cfgId(deviceId)) await this.wazo.put(`/confd/1.1/devices/${deviceId}`, { ...this.editable(d), template_id: cfgId(deviceId) }, x.t);
+    // Le poste reçoit aussi l'heure du client (fuseau, heure d'été, NTP) : voir clock.ts.
+    const prev = (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${cfgId(deviceId)}`).catch(() => null))?.config;
+    const raw = { ...withClock(prev?.raw_config, clockRaw(zoneOf(x.meta), d)), admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() };
+    const parent = d.template_id && d.template_id !== cfgId(deviceId) ? d.template_id : 'defaultconfigdevice';
+    const config = { id: cfgId(deviceId), label: `Telora ${d.mac ?? deviceId}`, X_type: 'device', parent_ids: prev?.parent_ids?.length ? prev.parent_ids : [parent], raw_config: raw, deletable: true };
+    await this.wazo.provd(prev ? 'PUT' : 'POST', prev ? `/cfg_mgr/configs/${cfgId(deviceId)}` : '/cfg_mgr/configs', { config });
+    if (d.template_id !== cfgId(deviceId)) await this.wazo.put(`/confd/1.1/devices/${deviceId}`, { ...editableDevice(d), template_id: cfgId(deviceId) }, x.t);
     await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
-    if (!silent) await this.log(x, exists ? 'Mot de passe du poste changé' : 'Mot de passe propre au poste créé', `${d.model ?? 'Poste'} ${d.mac ?? deviceId}`);
+    if (!silent) await this.log(x, prev?.raw_config?.admin_password ? 'Mot de passe du poste changé' : 'Mot de passe propre au poste créé', `${d.model ?? 'Poste'} ${d.mac ?? deviceId}`);
     return { secured: true, username: 'admin' };
-  }
-  private editable(d: any) {
-    const o: any = {};
-    for (const k of ['ip', 'mac', 'sn', 'plugin', 'vendor', 'model', 'version', 'description', 'options']) if (d[k] !== undefined && d[k] !== null) o[k] = d[k];
-    return o;
   }
 
   // Lecture du mot de passe : GC, code frais, trace. Jamais stocké ni journalisé en clair.
@@ -112,9 +122,11 @@ export class DevicesService {
     this.gc(user);
     const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
     await this.auth.confirmCode(user, code, ip, `mot de passe du poste ${d.mac ?? deviceId}`);
-    const own = d.template_id === cfgId(deviceId);
-    const cfg = await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${own ? cfgId(deviceId) : d.template_id || 'defaultconfigdevice'}`);
-    const raw = cfg?.config?.raw_config ?? {};
+    const mine = await this.ownConfig(d, deviceId);
+    const own = !!mine?.raw_config?.admin_password;
+    // Sans mot de passe propre, c'est celui du modèle dont hérite le poste.
+    const from = mine ? mine.parent_ids?.[0] : d.template_id;
+    const raw = own ? mine.raw_config : (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${from || 'defaultconfigdevice'}`))?.config?.raw_config ?? {};
     await this.log(x, 'Mot de passe du poste consulté', `${d.model ?? 'Poste'} ${d.mac ?? deviceId}`);
     return { username: raw.admin_username || 'admin', password: raw.admin_password || 'admin', shared: !own };
   }

@@ -1,0 +1,136 @@
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { WazoService } from '../wazo/wazo.service';
+import { AuditService } from '../audit/audit.service';
+import { ClientsService } from '../clients/clients.service';
+import type { AuthUser } from '../auth/auth.types';
+import { cfgId, editableDevice } from './devices.service';
+import { clockRaw, describe, LOCALE, ntpServer, parisNow, sameClock, withClock, type Zone, zoneById, zoneOf, ZONES } from './clock';
+
+// Heure des postes d'un client : fuseau réglable par client (Europe/Paris par défaut),
+// appliqué à chaque poste dans sa configuration wazo-provd « telora-<poste> ».
+// - À la préparation et à l'attribution d'un poste : posé avec son mot de passe (DevicesService.secure).
+// - Bouton « Mettre les postes à l'heure » : tous les postes du client, puis resynchronisation.
+// - Chaque nuit vers 3 h : les postes dont le réglage n'est pas le bon (marque connue
+//   depuis, ancien poste, fuseau changé) sont corrigés et resynchronisés. Jamais en
+//   journée : une resynchronisation peut couper un appel.
+
+type Dev = { id: string; mac?: string; vendor?: string; plugin?: string; model?: string; status?: string; template_id?: string };
+type Result = 'same' | 'written' | 'skipped';
+const SYSTEM = 'Telora (automatique)';
+
+@Injectable()
+export class ClockService implements OnModuleInit, OnModuleDestroy {
+  private log = new Logger('Heure des postes');
+  private timer?: ReturnType<typeof setInterval>;
+  private lastNight = '';
+  private running = false;
+  constructor(private prisma: PrismaService, private wazo: WazoService, private audit: AuditService, private clients: ClientsService) {}
+
+  onModuleInit() {
+    if (process.env.TELORA_CLOCK_NIGHTLY === '0') return;
+    this.timer = setInterval(() => this.nightly().catch((e) => this.log.warn(`Tâche de nuit : ${(e as Error).message}`)), 10 * 60_000);
+    this.timer.unref?.();
+  }
+  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
+
+  private devices = async (t: string) => ((await this.wazo.get<{ items: Dev[] }>('/confd/1.1/devices', t))?.items ?? []);
+  private sync = (t: string, id: string) => this.wazo.get(`/confd/1.1/devices/${id}/synchronize`, t);
+
+  // Pose le réglage d'heure d'un poste. Ne réécrit rien s'il est déjà bon.
+  async applyDevice(t: string, zone: Zone, d: Dev): Promise<Result> {
+    if (!/^[0-9a-f]{32}$/.test(d?.id ?? '') || d.status === 'autoprov') return 'skipped';
+    const want = clockRaw(zone, d);
+    const id = cfgId(d.id); const own = d.template_id === id;
+    const cur = (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${id}`).catch(() => null))?.config;
+    if (own && cur && sameClock(cur.raw_config, want)) return 'same';
+    if (cur) await this.wazo.provd('PUT', `/cfg_mgr/configs/${id}`, { config: { ...cur, raw_config: withClock(cur.raw_config, want) } });
+    else {
+      // Pas encore de configuration propre : on la crée avec seulement l'heure. Le mot de passe
+      // reste celui du modèle actuel du poste, qui devient son parent.
+      const parent = d.template_id && d.template_id !== id ? d.template_id : 'defaultconfigdevice';
+      await this.wazo.provd('POST', '/cfg_mgr/configs', { config: { id, label: `Telora ${d.mac ?? d.id}`, X_type: 'device', parent_ids: [parent], raw_config: want, deletable: true } });
+    }
+    if (!own) await this.wazo.put(`/confd/1.1/devices/${d.id}`, { ...editableDevice(d), template_id: id }, t);
+    return 'written';
+  }
+
+  // Tous les postes d'un client. sync : 'all' (bouton, on remet tout le monde à l'heure)
+  // ou 'changed' (tâche de nuit, seulement ceux qui ont changé).
+  private async applyTenant(t: string, zone: Zone, sync: 'all' | 'changed') {
+    const r = { postes: 0, corriges: 0, dejaBons: 0, echecs: 0 };
+    for (const d of await this.devices(t)) {
+      let res: Result;
+      try { res = await this.applyDevice(t, zone, d); }
+      catch (e) { r.echecs++; this.log.warn(`Poste ${d.mac ?? d.id} : ${(e as Error).message}`); continue; }
+      if (res === 'skipped') continue;
+      r.postes++; if (res === 'written') r.corriges++; else r.dejaBons++;
+      if (sync === 'all' || res === 'written') await this.sync(t, d.id).catch(() => undefined);
+    }
+    return r;
+  }
+
+  private async ctx(user: AuthUser, id: string) {
+    const c = (await this.clients.get(user, id)) as any;
+    return { id: c.id as string, t: c.wazoTenantUuid as string, zone: zoneOf(c.meta), meta: (c.meta ?? {}) as Record<string, unknown> };
+  }
+  private async trace(user: AuthUser, clientId: string, ip: string, action: string, target: string, fn: () => Promise<any>, before?: unknown) {
+    try { const out = await fn(); await this.audit.log({ actorId: user.id, actorName: user.name, action, target, clientId, ip, before, after: out }); return out; }
+    catch (e) { await this.audit.log({ actorId: user.id, actorName: user.name, action, target, clientId, ip, ok: false, after: { erreur: (e as Error).message } }); throw e; }
+  }
+
+  async summary(user: AuthUser, id: string) {
+    const x = await this.ctx(user, id);
+    const { utc, dst } = describe(x.zone, {});
+    return { zone: x.zone.id, label: x.zone.l, utc, dst, ntp: ntpServer(), locale: LOCALE, zones: ZONES.map((z) => ({ id: z.id, l: z.l })) };
+  }
+
+  // Bouton « Mettre les postes à l'heure » : rattrapage des postes déjà installés.
+  async applyClient(user: AuthUser, id: string, ip: string) {
+    const x = await this.ctx(user, id);
+    const r = await this.trace(user, x.id, ip, 'Heure des postes appliquée', `${x.zone.l} (${x.zone.id}), serveur de temps ${ntpServer()}`, () => this.applyTenant(x.t, x.zone, 'all'));
+    return { zone: x.zone.id, ...r };
+  }
+
+  async setZone(user: AuthUser, id: string, zoneId: string, ip: string) {
+    const zone = zoneById(zoneId); if (!zone) throw new BadRequestException('Fuseau horaire inconnu');
+    const x = await this.ctx(user, id);
+    if (zone.id !== x.zone.id) {
+      const meta = { ...x.meta, timezone: zone.id };
+      await this.trace(user, x.id, ip, 'Fuseau horaire des postes changé', zone.l, () => this.prisma.client.update({ where: { id: x.id }, data: { meta } as any }).then(() => ({ fuseau: zone.id })), { fuseau: x.zone.id });
+    }
+    return this.applyClient(user, id, ip);
+  }
+
+  // Fiche d'un poste : le fuseau voulu et s'il est bien posé dans sa configuration.
+  async device(user: AuthUser, id: string, deviceId: string) {
+    if (!/^[0-9a-f]{32}$/.test(deviceId)) throw new NotFoundException();
+    const x = await this.ctx(user, id);
+    const d = await this.wazo.get<Dev>(`/confd/1.1/devices/${deviceId}`, x.t).catch(() => { throw new NotFoundException('Poste introuvable'); });
+    const own = d.template_id === cfgId(deviceId);
+    const cur = own ? (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${cfgId(deviceId)}`).catch(() => null))?.config : null;
+    return { zone: x.zone.id, label: x.zone.l, ntp: ntpServer(), applied: !!cur && sameClock(cur.raw_config, clockRaw(x.zone, d)), ...describe(x.zone, d) };
+  }
+
+  // Tâche de nuit : vers 3 h à Paris, une fois par nuit.
+  async nightly(now = new Date()) {
+    const p = parisNow(now);
+    if (p.hour !== 3 || this.lastNight === p.day || this.running) return null;
+    this.lastNight = p.day; this.running = true;
+    try { return await this.reconcileAll(); } finally { this.running = false; }
+  }
+  async reconcileAll() {
+    const clients = await this.prisma.client.findMany({ select: { id: true, wazoTenantUuid: true, meta: true } });
+    let total = 0;
+    for (const c of clients) {
+      const zone = zoneOf(c.meta);
+      const r = await this.applyTenant(c.wazoTenantUuid, zone, 'changed').catch((e) => { this.log.warn(`Client ${c.id} : ${(e as Error).message}`); return null; });
+      if (r && (r.corriges || r.echecs)) {
+        total += r.corriges;
+        await this.audit.log({ actorId: null, actorName: SYSTEM, action: 'Heure des postes corrigée (nuit)', target: `${zone.l} (${zone.id})`, clientId: c.id, ok: r.echecs === 0, after: r });
+      }
+    }
+    if (total) this.log.log(`${total} poste(s) remis à l'heure`);
+    return total;
+  }
+}
