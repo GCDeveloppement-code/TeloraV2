@@ -6,20 +6,26 @@ import { AuditService } from '../audit/audit.service';
 import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import {
-  EMERGENCY, OUT_PREFIXES, PRESETS, RISK_LABEL, bestMatch, buildSip, checkPattern, checkTrunk, classify, currentPassword, detectPresets, dialable, normCid,
-  presetPatterns, readSip, riskOf, type Pattern, type Risk, type TrunkInput,
+  EMERGENCY, OUT_PREFIXES, PRESETS, RISK_LABEL, bestMatch, checkPattern, classify, detectPresets, dialable, normCid,
+  presetPatterns, riskOf, type Pattern, type Risk,
 } from './raccordement.rules';
+import {
+  BASE_CODECS, CODECS, KNOWN, MANAGED, MODELS, SECS, build, checkTrunk, currentPassword, generate, normParams, optsOf, readOpts, readParams, safeParams,
+  type Opts, type Sec, type TrunkInput, type TrunkMeta, type TrunkParams,
+} from './trunk.rules';
 import { addPattern, contextsOf, ensureOutContext, patternsOf, removePattern } from './raccordement.wazo';
 
-// Raccordement opérateur d'un client (réservé aux équipes GC) : trunks SIP,
-// sorties (outcalls) et leurs motifs, autorisations à risque, test de bout en
-// bout. Tout est écrit dans Wazo tout de suite (pas de brouillon : un trunk à
-// moitié publié ne sert à rien) et chaque action est tracée dans le journal.
+// Trunk d'un client (réservé aux équipes GC) : trunks SIP, sorties (outcalls)
+// et leurs motifs, autorisations à risque, test de bout en bout. Tout est
+// écrit dans Wazo tout de suite (pas de brouillon : un trunk à moitié publié
+// ne sert à rien) et chaque action est tracée dans le journal.
 // Le mot de passe SIP ne quitte jamais Wazo : l'écran reçoit « défini ».
 
 type Ctx = { c: { id: string; wazoTenantUuid: string; wazoContext: string; meta: any; mainNumber: string | null }; t: string; user: AuthUser; ip: string };
 type Allow = { by: string; at: string; reason: string };
-type RaccMeta = { trunks?: Record<string, { model?: string; cid?: string }>; allow?: Partial<Record<Risk, Allow>> };
+type RaccMeta = { trunks?: Record<string, TrunkMeta>; allow?: Partial<Record<Risk, Allow>> };
+const rows = (o: Opts) => o.map(([k, v]) => ({ k, v }));
+const tuples = (o: Record<Sec, { k: string; v: string }[]>) => Object.fromEntries(SECS.map((s) => [s, o[s].map((r) => [r.k, r.v])])) as Record<Sec, Opts>;
 export interface OutcallInput { name: string; enabled: boolean; presets: string[]; outPrefix: string; custom: Pattern[]; callerId?: string; trunkIds: number[] }
 type Step = { s: 'ok' | 'warn' | 'bad'; l: string; d?: string };
 
@@ -27,8 +33,6 @@ const rnd = (n: number) => Array.from({ length: n }, () => 'abcdefghijkmnpqrstuv
 const tname = (t: any) => t?.endpoint_sip?.label || t?.endpoint_sip?.name || t?.endpoint_custom?.interface || `Trunk ${t?.id}`;
 const full = (u: any) => `${u?.firstname ?? ''} ${u?.lastname ?? ''}`.trim() || 'Sans nom';
 const fmt = (n: string) => (/^0\d{9}$/.test(n) ? n.replace(/(\d{2})(?=\d)/g, '$1 ') : n);
-// Pour le journal : jamais de mot de passe.
-const safe = (t: TrunkInput) => ({ nom: t.label, modele: t.model, serveur: `${t.host}:${t.port}/${t.transport}`, identifiant: t.username || null, enregistrement: t.register, codecs: t.codecs, numero: t.callerId || null });
 
 @Injectable()
 export class RaccordementService {
@@ -62,7 +66,7 @@ export class RaccordementService {
   // ===== Lecture =====
   async read(user: AuthUser, id: string) { return this.view(await this.ctx(user, id)); }
   private async view(x: Ctx) {
-    const [ctxs, trunks, outcalls, [st, statusErr]] = await Promise.all([contextsOf(this.wazo, x.t), this.items('/confd/1.1/trunks', x.t), this.items('/confd/1.1/outcalls', x.t), this.status(x.t)]);
+    const [ctxs, trunks, outcalls, [st, statusErr], L] = await Promise.all([contextsOf(this.wazo, x.t), this.items('/confd/1.1/trunks', x.t), this.items('/confd/1.1/outcalls', x.t), this.status(x.t), this.sipLists(x)]);
     const internal = ctxs.find((c) => c.name === x.c.wazoContext);
     const out = ctxs.find((c) => c.type === 'outcall');
     const inc = internal ? (await this.wazo.get<any>(`/confd/1.1/contexts/${internal.id}`, x.t).catch(() => null))?.contexts ?? [] : [];
@@ -70,9 +74,14 @@ export class RaccordementService {
     const tv = await Promise.all(trunks.map(async (t) => {
       const ep = t.endpoint_sip?.uuid ? await this.wazo.get<any>(`/confd/1.1/endpoints/sip/${t.endpoint_sip.uuid}`, x.t).catch(() => null) : null;
       const s = st.get(Number(t.id));
-      return { id: t.id, label: tname(t), sip: !!t.endpoint_sip, ...(ep ? readSip(ep) : { host: '', port: 5060, transport: 'udp', username: '', authUser: '', register: false, hasPassword: false, codecs: [], fromUser: false, fromDomain: '', expert: {} }),
-        model: m.trunks?.[t.id]?.model ?? 'generic', callerId: m.trunks?.[t.id]?.cid ?? '', cidFormat: t.outgoing_caller_id_format ?? '+E164', context: t.context ?? '',
-        status: s ? { registered: s.registered, calls: s.calls } : null, outcalls: (t.outcalls ?? []).map((o: any) => o.name ?? o.label ?? `Sortie ${o.id}`) };
+      const base = { id: t.id, label: tname(t), sip: !!ep, context: t.context ?? '', status: s ? { registered: s.registered, calls: s.calls } : null,
+        outcalls: (t.outcalls ?? []).map((o: any) => o.name ?? o.label ?? `Sortie ${o.id}`) };
+      if (!ep) return { ...base, model: m.trunks?.[t.id]?.model ?? 'generic', register: false, host: '', number: '', callerId: m.trunks?.[t.id]?.cid ?? '', codecs: [] };
+      const { hasPassword, ...params } = readParams(ep, t, m.trunks?.[t.id]);
+      const { opts, foreign } = readOpts(ep, params);
+      return { ...base, model: params.model, register: params.register, host: params.host, number: params.number, callerId: params.callerId, codecs: params.codecs,
+        params, hasPassword, opts, foreign: Object.fromEntries(SECS.map((k) => [k, rows(foreign[k])])),
+        templates: (ep.templates ?? []).map((g: any) => String(g.uuid)), transport: params.transport };
     }));
     const ov = outcalls.map((o) => {
       const pats = patternsOf(o); const d = detectPresets(pats);
@@ -87,65 +96,99 @@ export class RaccordementService {
       trunks: tv, outcalls: ov, statusErr, mainNumber: x.c.mainNumber ?? '',
       presets: PRESETS.map((p) => ({ k: p.k, l: p.l, d: p.d, risk: p.risk ?? null, forced: !!p.forced, def: p.def, n: p.patterns.length })),
       allow: { premium: m.allow?.premium ?? null, world: m.allow?.world ?? null }, outPrefixes: OUT_PREFIXES,
+      sip: { models: MODELS, codecs: CODECS, base: BASE_CODECS, keys: Object.fromEntries(SECS.map((k) => [k, KNOWN[k].filter((y) => !MANAGED[k].includes(y))])),
+        transports: L.transports, templates: L.templates, incalls: L.incalls, defTemplates: { global: L.global, reg: L.reg } },
     };
   }
 
   // ===== Trunks =====
-  private async sipPrereq(x: Ctx, t: TrunkInput) {
-    const ten = await this.wazo.get<any>(`/confd/1.1/tenants/${x.t}`, x.t).catch(() => null);
-    let tpl: string | null = t.register ? ten?.registration_trunk_sip_template_uuid : ten?.global_sip_template_uuid;
-    if (!tpl) {
-      const want = t.register ? 'registration_trunk' : 'global';
-      tpl = (await this.items(`/confd/1.1/endpoints/sip/templates?search=${want}&recurse=false`, x.t).catch(() => [])).find((g) => g.label === want)?.uuid ?? null;
-    }
-    const tr = (await this.items('/confd/1.1/sip/transports', x.t).catch(() => [])).find((r) => r.name === `transport-${t.transport}`);
-    if (!tr) throw new BadRequestException(`Le transport ${t.transport.toUpperCase()} n’existe pas dans Wazo (transport-${t.transport}) : choisis UDP ou crée-le d’abord dans Wazo`);
-    const incall = (await contextsOf(this.wazo, x.t)).find((c) => c.type === 'incall');
-    return { tpl, transport: tr.uuid as string, incall: incall?.name as string | undefined };
+  // Ce que Wazo propose à ce client : transports, modèles SIP parents, contextes entrants.
+  private async sipLists(x: Ctx) {
+    const [ten, tpls, trs, ctxs] = await Promise.all([
+      this.wazo.get<any>(`/confd/1.1/tenants/${x.t}`, x.t).catch(() => null),
+      this.items('/confd/1.1/endpoints/sip/templates?recurse=false', x.t).catch(() => []),
+      this.items('/confd/1.1/sip/transports', x.t).catch(() => []),
+      contextsOf(this.wazo, x.t).catch(() => []),
+    ]);
+    const byLabel = (l: string) => tpls.find((g) => g.label === l)?.uuid ?? null;
+    return {
+      templates: tpls.map((g) => ({ uuid: String(g.uuid), label: String(g.label || g.name || g.uuid) })),
+      transports: trs.map((r) => String(r.name).replace(/^transport-/, '')).filter((n) => ['udp', 'tcp', 'tls'].includes(n)),
+      trUuid: Object.fromEntries(trs.map((r) => [String(r.name), String(r.uuid)])) as Record<string, string>,
+      incalls: ctxs.filter((c) => c.type === 'incall').map((c) => String(c.name)),
+      global: (ten?.global_sip_template_uuid ?? byLabel('global')) as string | null, reg: (ten?.registration_trunk_sip_template_uuid ?? byLabel('registration_trunk')) as string | null,
+    };
   }
-  private check(t: TrunkInput, creating: boolean) { const e = checkTrunk(t, creating); if (e) throw new BadRequestException(e); }
-  private normTrunk(t: TrunkInput): TrunkInput {
-    const cid = normCid(t.callerId);
-    return { ...t, host: t.host.trim().toLowerCase(), username: t.username?.trim() || undefined, authUser: t.authUser?.trim() || undefined, password: t.password || undefined, fromDomain: t.fromDomain?.trim().toLowerCase() || undefined, callerId: cid && cid !== 'invalide' ? cid : t.callerId?.trim() || undefined };
+  // Transport, modèles parents et contexte entrant : seulement ce que Wazo connaît pour ce client.
+  // Le contexte d'un trunk est toujours un contexte d'appels entrants (jamais l'interne ni le sortant).
+  private async sipPrereq(x: Ctx, p: TrunkParams, t: TrunkInput) {
+    const L = await this.sipLists(x);
+    const transport = L.trUuid[`transport-${p.transport}`];
+    if (!transport) throw new BadRequestException(`Le transport ${p.transport.toUpperCase()} n’existe pas dans Wazo (transport-${p.transport}) : choisis UDP ou crée-le d’abord dans Wazo`);
+    if (t.templates) {
+      if (t.templates.length > 4) throw new BadRequestException('Quatre modèles parents au plus');
+      for (const u of t.templates) if (!L.templates.some((g) => g.uuid === u)) throw new BadRequestException('Modèle parent inconnu dans Wazo');
+    }
+    const def = [L.global, p.register ? L.reg : null].filter((u): u is string => !!u);
+    if (t.context && !L.incalls.includes(t.context)) throw new BadRequestException('Contexte entrant : choisis un contexte d’appels entrants de ce client');
+    return { transport, templates: t.templates ? [...new Set(t.templates)] : null, def, context: t.context || null, incall: L.incalls[0] ?? null };
+  }
+  private input(t: TrunkInput, creating: boolean) {
+    const p = normParams(t); const o = optsOf(t);
+    const e = checkTrunk(t, p, o, creating); if (e) throw new BadRequestException(e);
+    return { p, o };
+  }
+  private async saveTrunkMeta(x: Ctx, trunkId: number, p: TrunkParams) {
+    const m = this.meta(x); await this.saveMeta(x, { ...m, trunks: { ...(m.trunks ?? {}), [String(trunkId)]: { model: p.model, cid: p.callerId, number: p.number } } });
+  }
+
+  // Aperçu des options du modèle pour l'écran Avancé (rien n'est écrit, aucun mot de passe).
+  async preview(user: AuthUser, id: string, input: TrunkInput) {
+    await this.ctx(user, id);
+    const p = normParams(input); const o = optsOf(input);
+    const g = generate(p, null);
+    return { err: checkTrunk(input, p, o, false), label: p.label, gen: Object.fromEntries(SECS.map((s) => [s, rows(g[s])])) };
   }
 
   async createTrunk(user: AuthUser, id: string, input: TrunkInput, ip: string) {
-    const x = await this.ctx(user, id, ip); const t = this.normTrunk(input);
-    this.check(t, true);
-    const pre = await this.sipPrereq(x, t);
+    const x = await this.ctx(user, id, ip); const { p, o } = this.input(input, true);
+    const pre = await this.sipPrereq(x, p, input);
     let trunkId: number | null = null;
-    await this.trace(x, 'Trunk créé', t.label, async () => {
+    await this.trace(x, 'Trunk créé', p.label, async () => {
       try {
-        const tr = await this.wazo.post<any>('/confd/1.1/trunks', { context: pre.incall ?? null, outgoing_caller_id_format: t.cidFormat }, x.t);
+        const tr = await this.wazo.post<any>('/confd/1.1/trunks', { context: pre.context ?? pre.incall, outgoing_caller_id_format: p.cidFormat }, x.t);
         trunkId = tr.id;
-        const ep = await this.wazo.post<any>('/confd/1.1/endpoints/sip', { name: `trk-${rnd(10)}`, label: t.label, ...(pre.tpl ? { templates: [{ uuid: pre.tpl }] } : {}), transport: { uuid: pre.transport }, ...buildSip(t, t.password ?? null) }, x.t);
+        const ep = await this.wazo.post<any>('/confd/1.1/endpoints/sip', { name: `trk-${rnd(10)}`, label: p.label, templates: (pre.templates ?? pre.def).map((uuid) => ({ uuid })),
+          transport: { uuid: pre.transport }, ...build(p, o, input.password ?? null) }, x.t);
         await this.wazo.put(`/confd/1.1/trunks/${tr.id}/endpoints/sip/${ep.uuid}`, undefined, x.t);
       } catch (e) {
         // Jamais de trunk à moitié créé : on défait ce qui a été fait.
         if (trunkId) await this.wazo.del(`/confd/1.1/trunks/${trunkId}`, x.t).catch(() => undefined);
         throw e;
       }
-      const m = this.meta(x); await this.saveMeta(x, { ...m, trunks: { ...(m.trunks ?? {}), [String(trunkId)]: { model: t.model, cid: t.callerId ?? '' } } });
-    }, undefined, safe(t));
+      await this.saveTrunkMeta(x, trunkId!, p);
+    }, undefined, safeParams(p, o));
     return { ...(await this.view(x)), created: trunkId };
   }
 
   async updateTrunk(user: AuthUser, id: string, trunkId: number, input: TrunkInput, ip: string) {
-    const x = await this.ctx(user, id, ip); const t = this.normTrunk(input);
-    this.check(t, false);
+    const x = await this.ctx(user, id, ip); const { p, o } = this.input(input, false);
     const cur = await this.wazo.get<any>(`/confd/1.1/trunks/${trunkId}`, x.t); // 404 si le trunk n'est pas à ce client
     if (!cur.endpoint_sip?.uuid) throw new BadRequestException('Ce trunk n’est pas un trunk SIP : il se règle dans Wazo');
     const ep = await this.wazo.get<any>(`/confd/1.1/endpoints/sip/${cur.endpoint_sip.uuid}`, x.t);
-    const pw = t.password ?? currentPassword(ep);
-    if (t.username && !pw) throw new BadRequestException('Aucun mot de passe enregistré : saisis-le');
-    const pre = await this.sipPrereq(x, t);
-    const before = readSip(ep);
-    await this.trace(x, 'Trunk modifié', t.label, async () => {
-      await this.wazo.put(`/confd/1.1/endpoints/sip/${ep.uuid}`, { name: ep.name, label: t.label, ...(pre.tpl ? { templates: [{ uuid: pre.tpl }] } : {}), transport: { uuid: pre.transport }, ...buildSip(t, pw) }, x.t);
-      await this.wazo.put(`/confd/1.1/trunks/${trunkId}`, { context: cur.context ?? pre.incall ?? null, outgoing_caller_id_format: t.cidFormat }, x.t);
-      const m = this.meta(x); await this.saveMeta(x, { ...m, trunks: { ...(m.trunks ?? {}), [String(trunkId)]: { model: t.model, cid: t.callerId ?? '' } } });
-    }, { serveur: `${before.host}:${before.port}/${before.transport}`, identifiant: before.username, enregistrement: before.register, codecs: before.codecs },
-    { ...safe(t), motDePasseChange: !!t.password });
+    const pw = input.password || currentPassword(ep);
+    if (p.username && !pw) throw new BadRequestException('Aucun mot de passe enregistré : saisis-le');
+    const pre = await this.sipPrereq(x, p, input);
+    const { hasPassword: _h, ...before } = readParams(ep, cur, this.meta(x).trunks?.[trunkId]);
+    const old = readOpts(ep, before);
+    const templates = pre.templates ?? (ep.templates?.length ? ep.templates.map((g: any) => String(g.uuid)) : pre.def);
+    await this.trace(x, 'Trunk modifié', p.label, async () => {
+      // Les options posées dans Wazo hors de Telora sont gardées telles quelles.
+      await this.wazo.put(`/confd/1.1/endpoints/sip/${ep.uuid}`, { name: ep.name, label: p.label, templates: templates.map((uuid: string) => ({ uuid })), transport: { uuid: pre.transport },
+        ...build(p, o, pw, old.foreign) }, x.t);
+      await this.wazo.put(`/confd/1.1/trunks/${trunkId}`, { context: pre.context ?? cur.context ?? pre.incall, outgoing_caller_id_format: p.cidFormat }, x.t);
+      await this.saveTrunkMeta(x, trunkId, p);
+    }, safeParams(before, tuples(old.opts)), { ...safeParams(p, o), motDePasseChange: !!input.password });
     return this.view(x);
   }
 
@@ -333,7 +376,8 @@ export class RaccordementService {
       if (!tr.length) steps.push({ s: 'bad', l: 'Aucun trunk sur cette sortie : l’appel ne sort pas', d: 'Crée le trunk de l’opérateur puis ajoute-le à la sortie' });
       for (const [i, t] of tr.entries()) {
         const ep = t.endpoint_sip?.uuid ? await this.wazo.get<any>(`/confd/1.1/endpoints/sip/${t.endpoint_sip.uuid}`, x.t).catch(() => null) : null;
-        const r = ep ? readSip(ep) : null; const s = st.get(Number(t.id)); const who = `${i === 0 ? 'Trunk principal' : 'Trunk de secours'} « ${tname(t)} »`;
+        const r = ep ? readParams(ep, t, this.meta(x).trunks?.[t.id]) : null; const s = st.get(Number(t.id)); const who = `${i === 0 ? 'Trunk principal' : 'Trunk de secours'} « ${tname(t)} »`;
+        if (i === 0 && r?.callerId && hit.cid && normCid(hit.cid) !== normCid(r.callerId)) steps.push({ s: 'warn', l: `Numéro présenté de la sortie différent de celui du trunk (${fmt(r.callerId)})`, d: 'L’opérateur peut refuser un numéro qui n’est pas rattaché à ce trunk' });
         if (i === 0) path = { ...path, trunk: tname(t), registered: s?.registered ?? null };
         if (!r) steps.push({ s: 'warn', l: `${who} : trunk non SIP`, d: 'Telora ne sait pas le vérifier' });
         else if (!r.register) steps.push({ s: 'warn', l: `${who} : sans enregistrement`, d: 'L’opérateur doit reconnaître l’adresse IP publique du serveur Wazo' });

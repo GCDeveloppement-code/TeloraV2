@@ -23,6 +23,7 @@ function fakeRaccordement() {
       if (p === '/confd/1.1/sip/transports') return { items: [{ uuid: 'tr-udp', name: 'transport-udp' }, { uuid: 'tr-wss', name: 'transport-wss' }] };
       if (p === '/confd/1.1/trunks') return { items: s.trunks.map((t) => ({ ...t, outcalls: s.outcalls.filter((o) => o.trunks.includes(t.id)).map((o) => ({ id: o.id, name: o.name })) })) };
       if ((m = p.match(/^\/confd\/1\.1\/trunks\/(\d+)$/))) { const t = s.trunks.find((x) => x.id === Number(m[1])); if (!t) throw nf(); return t; }
+      if (p === '/confd/1.1/endpoints/sip/templates') return { items: [{ uuid: 'tpl-g', label: 'global' }, { uuid: 'tpl-reg', label: 'registration_trunk' }, { uuid: 'tpl-wb', label: 'webrtc' }] };
       if ((m = p.match(/^\/confd\/1\.1\/endpoints\/sip\/([\w-]+)$/))) return JSON.parse(JSON.stringify(s.eps[m[1]]));
       if (p === '/confd/1.1/outcalls') return { items: s.outcalls.map(outcallView) };
       if ((m = p.match(/^\/confd\/1\.1\/outcalls\/(\d+)$/))) return outcallView(s.outcalls.find((o) => o.id === Number(m[1])));

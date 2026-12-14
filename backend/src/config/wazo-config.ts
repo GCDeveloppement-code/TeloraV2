@@ -84,7 +84,7 @@ export function fromDest(d: Dest | null | undefined, ctx: Ctx, ids: Map<string, 
     case 'hang': return { type: 'hangup', cause: 'normal' };
     case 'snd': { const p = ctx.sndPath.get(d.id!); if (!p) throw new Error('Annonce introuvable dans Wazo'); return { type: 'sound', filename: p, skip: false, no_answer: false }; }
     // Numéro externe : composé dans le contexte interne, qui inclut le contexte
-    // sortant (Raccordement opérateur). Pas de destination « outcall » : Wazo
+    // sortant (écran Trunk). Pas de destination « outcall » : Wazo
     // passe outcall_id là où il attend l'identifiant d'un motif (WAZO_DSTID).
     case 'ext': return { type: 'extension', exten: DIGITS(d.num ?? ''), context: ctx.context };
     case 'dir': return { type: 'application', application: 'directory', context: ctx.context };
