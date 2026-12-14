@@ -35,6 +35,7 @@ const routes = {
   '/confd/1.1/lines': () => ({ items: lines }),
   '/confd/1.1/devices': () => ({ items: devices }),
   '/confd/1.1/devices/unallocated': () => ({ items: unalloc }),
+  '/confd/1.1/groups': () => ({ items: [{ id: 1, uuid: 'grp-1', label: 'Accueil', name: 'grp1', extensions: [{ exten: '600' }] }] }),
   '/confd/1.1/callfilters': () => ({ items: [{ id: 1, name: 'Dr Morin', strategy: 'all_surrogates_then_all_recipients', surrogates_timeout: 15, enabled: true, recipients: [{ uuid: U(3).uuid, firstname: 'Dr', lastname: 'Morin', timeout: 20 }], surrogates: [{ uuid: U(5).uuid, firstname: 'Secrétariat', lastname: '' }] }] }),
   '/confd/1.1/switchboards': () => ({ items: [{ uuid: 'sb-1', name: 'Standard Accueil', extensions: [{ exten: '700' }], members: { users: [{ uuid: U(1).uuid, firstname: 'Accueil', lastname: '' }] } }] }),
   '/calld/1.0/switchboards/sb-1/calls/queued': () => ({ items: [{}, {}] }),
@@ -78,6 +79,8 @@ class FakeWazo {
     }
     if (method === 'PUT') {
       if ((m = p.match(/^\/confd\/1\.1\/users\/([\w-]+)\/services\/dnd$/))) { dnd[m[1]] = opts.body.enabled; return; }
+      if ((m = p.match(/^\/confd\/1\.1\/users\/([\w-]+)\/forwards$/))) { fwd[m[1]] = JSON.parse(JSON.stringify(opts.body)); return; }
+      if ((m = p.match(/^\/confd\/1\.1\/users\/([\w-]+)\/forwards\/(unconditional|busy|noanswer)$/))) { (fwd[m[1]] ??= { unconditional: { enabled: false }, busy: { enabled: false }, noanswer: { enabled: false } })[m[2]] = { ...opts.body }; return; }
       if ((m = p.match(/^\/confd\/1\.1\/users\/([\w-]+)\/funckeys\/(\d+)$/))) { (keys[m[1]] ??= {})[m[2]] = { ...opts.body, destination: { ...opts.body.destination } }; return; }
       if ((m = p.match(/^\/confd\/1\.1\/callpermissions\/(\d+)$/))) { perms = perms.map((x) => (x.id === Number(m[1]) ? { ...x, ...opts.body } : x)); return; }
       if (p === '/confd/1.1/recordings/announcements') { announce = { ...announce, ...opts.body }; return; }
@@ -101,6 +104,6 @@ function postes() {
   return lines.map((l) => { const d = devices.find((x) => x.id === l.device_id); const u = l.users[0];
     return { lineId: l.id, deviceId: d?.id ?? null, ext: l.extensions[0].exten, who: u ? `${u.firstname} ${u.lastname}`.trim() : 'Ligne libre', userUuid: u?.uuid ?? null, model: d ? `${d.vendor} ${d.model}` : '', mac: d?.mac ?? '', ip: d?.ip ?? null, st: d ? st[l.endpoint_sip.name] ?? 'fail' : 'none', detail: '' }; });
 }
-  return { wazo: new FakeWazo(), postes, users, keys: () => keys, announce: () => announce };
+  return { wazo: new FakeWazo(), postes, users, keys: () => keys, announce: () => announce, fwd: () => fwd, dnd: () => dnd };
 }
 module.exports = { createWazo, T };
