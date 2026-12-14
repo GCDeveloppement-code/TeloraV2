@@ -8,6 +8,7 @@ const path = require('path');
 const B = path.join(__dirname, '../../backend');
 require(require.resolve('reflect-metadata', { paths: [B] }));
 const { OpsService } = require(path.join(B, 'dist/ops/ops.service.js'));
+const { ForwardsService } = require(path.join(B, 'dist/ops/forwards.service.js'));
 const W = require(path.join(B, 'test/fake-wazo.js')).createWazo();
 const FW = { T: require(path.join(B, 'test/fake-wazo.js')).T, postes: W.postes };
 const fw = W.wazo; let cmeta = {};
@@ -67,10 +68,22 @@ function raccRoute(req, res, m, b) {
   if (a === 'trunks') return wrap(res, M === 'POST' ? racc.createTrunk(ME, 'x', b, ip) : M === 'PUT' ? racc.updateTrunk(ME, 'x', Number(x), b, ip) : racc.deleteTrunk(ME, 'x', Number(x), ip));
   return wrap(res, y ? racc.reorder(ME, 'x', Number(x), b.trunkIds, ip) : M === 'POST' ? racc.saveOutcall(ME, 'x', null, b, ip) : M === 'PUT' ? racc.saveOutcall(ME, 'x', Number(x), b, ip) : racc.deleteOutcall(ME, 'x', Number(x), ip));
 }
+const fws = new ForwardsService({ client: { update: async ({ data }) => { cmeta = data.meta; } } }, fw, { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) },
+  { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta }), postes: async () => FW.postes() });
+// Présence et renvois : le vrai ForwardsService sur le même faux Wazo.
+async function presRoute(m, parts, b, ip) {
+  if (m === 'GET' && parts[1] === 'board') return fws.board(ME, 'x');
+  if (m === 'POST' && parts[1] === 'outcalls') return fws.linkOutcalls(ME, 'x', ip);
+  if (m === 'POST' && parts[2] === 'check') return fws.preview(ME, 'x', parts[1], b.destination);
+  if (m === 'PUT' && parts[2] === 'state') return fws.setState(ME, 'x', parts[1], b.state, ip);
+  if (m === 'PUT' && parts[2] === 'forwards') return parts[3] ? fws.setOne(ME, 'x', parts[1], parts[3], b, ip) : fws.setAll(ME, 'x', parts[1], b, ip);
+  return undefined;
+}
 async function opsRoute(req, res, u, b) {
   const q = new URL('http://x' + u); const parts = q.pathname.split('/').slice(4); const m = req.method; const ip = '127.0.0.1';
   try {
     let r;
+    if (parts[0] === 'pres' && parts.length > 1 && parts[2] !== 'dnd') { r = await presRoute(m, parts, b, ip); return r ? send(res, 200, r) : send(res, 404, { message: 'route ops inconnue' }); }
     if (m === 'GET' && parts.length === 1) r = parts[0] === 'keys' && q.searchParams.get('user') ? await ops.keysFor(ME, 'x', q.searchParams.get('user')) : await ops.read(ME, 'x', parts[0]);
     else if (m === 'POST' && parts[0] === 'prov') r = await ops.assign(ME, 'x', b.deviceId, b.lineId, ip);
     else if (m === 'POST' && parts[0] === 'keys') r = await ops.autoBlf(ME, 'x', parts[1], ip);
