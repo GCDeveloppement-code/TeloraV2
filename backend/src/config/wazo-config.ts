@@ -33,7 +33,7 @@ export async function sipEndpoint(w: WazoService, t: string, label: string) {
 // seules les différences sont envoyées, dans un ordre qui respecte les liens.
 
 const log = new Logger('WazoConfig');
-const DIGITS = (s: string) => (s || '').replace(/\D/g, '');
+export const DIGITS = (s: string) => (s || '').replace(/\D/g, '');
 export const fmtNum = (s: string) => { const d = DIGITS(s); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, '$1 ') : s; };
 const nameOf = (u: any) => `${u?.firstname ?? ''} ${u?.lastname ?? ''}`.trim();
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -70,7 +70,7 @@ export function toDest(d: any, ctx: Ctx): Dest | null {
     case 'sound': { const id = ctx.sndByPath.get(d.filename); return id ? { t: 'snd', id } : { t: 'raw', label: `Son ${String(d.filename).split('/').pop()}`, raw: d }; }
     case 'outcall': return { t: 'ext', num: fmtNum(d.exten ?? '') };
     case 'extension': return { t: 'ext', num: fmtNum(d.exten ?? '') };
-    case 'application': if (d.application === 'directory') return { t: 'dir' }; break;
+    case 'application': if (d.application === 'directory') return { t: 'dir' }; if (d.application === 'fax_to_mail') return { t: 'raw', label: `Fax vers ${d.email ?? 'e-mail'}`, raw: d }; break;
   }
   return { t: 'raw', label: `Destination Wazo « ${d.type} »`, raw: d };
 }

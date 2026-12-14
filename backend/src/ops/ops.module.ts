@@ -9,6 +9,8 @@ import { RaccordementController } from './raccordement.controller';
 import { RaccordementService } from './raccordement.service';
 import { ForwardsController } from './forwards.controller';
 import { ForwardsService } from './forwards.service';
+import { FeaturesController } from './features.controller';
+import { FeaturesService } from './features.service';
 
-@Module({ imports: [ClientsModule, DevicesModule], controllers: [OpsController, FunckeysController, RaccordementController, ForwardsController], providers: [OpsService, FunckeysService, RaccordementService, ForwardsService] })
+@Module({ imports: [ClientsModule, DevicesModule], controllers: [OpsController, FunckeysController, RaccordementController, ForwardsController, FeaturesController], providers: [OpsService, FunckeysService, RaccordementService, ForwardsService, FeaturesService] })
 export class OpsModule {}
