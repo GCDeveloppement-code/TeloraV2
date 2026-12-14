@@ -3,6 +3,8 @@ import { ClientsModule } from '../clients/clients.module';
 import { DevicesModule } from '../devices/devices.module';
 import { OpsController } from './ops.controller';
 import { OpsService } from './ops.service';
+import { FunckeysController } from './funckeys.controller';
+import { FunckeysService } from './funckeys.service';
 
-@Module({ imports: [ClientsModule, DevicesModule], controllers: [OpsController], providers: [OpsService] })
+@Module({ imports: [ClientsModule, DevicesModule], controllers: [OpsController, FunckeysController], providers: [OpsService, FunckeysService] })
 export class OpsModule {}
