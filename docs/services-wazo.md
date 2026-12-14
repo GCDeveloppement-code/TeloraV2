@@ -43,7 +43,8 @@ Utilisateurs, Numéros, Plan d'appel et Horaires envoient à Wazo (wazo-confd 1.
 | Fermer maintenant | exceptional_periods du jour (de maintenant à l'heure de fin) + annonce d'accueil des numéros ; le serveur rouvre seul à l'heure prévue |
 
 Destinations : groupe, file, SVI, utilisateur, boîte vocale, annonce (son),
-numéro externe (via la première sortie du tenant, sinon une extension), annuaire,
+numéro externe (destination `extension` dans le contexte interne, qui inclut le
+contexte sortant : voir [raccordement.md](raccordement.md)), annuaire,
 raccrocher. Une destination Wazo que Telora ne sait pas représenter est gardée
 telle quelle (« Réglage Wazo ») et n'est jamais modifiée sans action explicite.
 

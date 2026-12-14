@@ -1,0 +1,56 @@
+/* Raccordement opérateur : trunks, sorties, test. Mêmes nœuds et liens que le reste. */
+.rk{transition:padding .35s cubic-bezier(.2,.9,.25,1)}
+@media (min-width:1181px){.rk.open{padding-right:420px}}
+.rk-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:-6px 0 18px}
+.rk-bar .xsp{flex:1}
+.rk-num{height:38px;width:190px;border-radius:99px;font-size:13.5px;padding:0 14px}
+.rk-cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:26px;align-items:start}
+@media (max-width:1100px){.rk-cols{grid-template-columns:1fr}}
+.rk-flow{margin-bottom:30px;animation:up .45s cubic-bezier(.2,.8,.2,1) both}
+.rk-flow:nth-child(2){animation-delay:.06s}.rk-flow:nth-child(3){animation-delay:.12s}
+.rk-flow .fork{min-height:40px}
+.rk-flow .branch[draggable=true]{cursor:grab}.rk-flow .branch[draggable=true]:active{cursor:grabbing}
+.rk-flow .branch.dg-src{opacity:.45}
+.rk-dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--mute)}
+.rk-dot.ok{background:var(--ok);animation:rkp 2s ease-out infinite}
+.rk-dot.off{background:var(--bad);animation:halo 1.2s ease-out infinite}
+@keyframes rkp{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
+.rk-trk{display:flex;flex-direction:column;gap:10px}
+.rk-trk .node{width:100%}
+.rk-trk .node .nt{flex:1}
+.rk-add{border-style:dashed!important;color:var(--acc);justify-content:center}
+.rk-cols>section>.node{display:flex;width:100%;max-width:640px}
+.rk-cols>section>.node.t-sec .nt{flex:1}
+.rk-warn{--tc:var(--bad)}
+.rk-allow{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px}
+.rk-allow .node{width:100%}.rk-allow .nt{flex:1}
+.rk-why{display:flex;gap:8px;margin-top:8px;animation:up .3s cubic-bezier(.2,.8,.2,1)}
+.rk-why .in{height:38px;font-size:13.5px}
+.rk-res{border:1px solid var(--line);border-radius:18px;background:var(--sf);padding:14px 16px;margin:0 0 22px;animation:up .35s cubic-bezier(.2,.8,.2,1)}
+.rk-res h3{display:flex;gap:8px;align-items:center;font-size:14px;margin:0 0 8px}
+.rk-res.ok h3{color:var(--ok)}.rk-res.bad h3{color:var(--bad)}
+.rk-res h3 .btn{margin-left:auto}
+.rk-l{display:flex;gap:9px;align-items:center;padding:6px 0;font-size:13.5px;border-top:1px solid var(--line);animation:up .3s cubic-bezier(.2,.8,.2,1) both}
+.rk-l:first-of-type{border-top:0}
+.rk-l>svg{flex:none}.rk-l.ok>svg{color:var(--ok)}.rk-l.warn>svg{color:var(--warn)}.rk-l.bad>svg{color:var(--bad)}
+.rk-l span{flex:1}
+.rk-q{display:inline-grid;place-items:center;color:var(--mute);cursor:help;vertical-align:middle;margin-left:4px}
+.rk-q:hover{color:var(--acc)}
+.rk-ta{height:auto!important;min-height:74px;padding:10px 12px!important;font-family:var(--fm);font-size:12.5px!important;resize:vertical;line-height:1.5}
+.rk-row{display:flex;gap:8px;align-items:center}
+.rk-row .in{flex:1}
+.rk-ord{display:flex;flex-direction:column;gap:6px}
+.rk-ord .rk-it{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:12px;border:1px solid var(--line);background:var(--sf);cursor:grab;transition:border-color .2s,transform .2s cubic-bezier(.34,1.56,.64,1)}
+.rk-ord .rk-it:hover{border-color:var(--acc)}
+.rk-ord .rk-it.dz-hot{transform:scale(1.02)}
+.rk-ord .rk-it b{flex:1;font-size:13.5px}
+.rk-ord .rk-it small{color:var(--mute);font-size:11.5px}
+.rk-pat{display:grid;grid-template-columns:1fr 70px 90px auto;gap:6px;align-items:center;margin-bottom:6px}
+.rk-pat .in{height:36px!important;font-size:13px!important;font-family:var(--fm)}
+.rk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip.pick.on{background:color-mix(in srgb,var(--acc) 14%,var(--sf));border-color:var(--acc);color:var(--ink);font-weight:600}
+.chip.pick:disabled{opacity:.55;cursor:not-allowed}
+.chip.pick.risk:not(:disabled){border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.rk-lbl{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--mute);margin-bottom:10px}
+.rk-two{display:grid;grid-template-columns:1fr 110px;gap:10px}
+@media (prefers-reduced-motion:reduce){.rk-flow,.rk-res,.rk-l,.rk-why,.rk-dot{animation:none!important}}

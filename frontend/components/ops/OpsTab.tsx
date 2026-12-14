@@ -294,22 +294,8 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
           <div className="tle" key={i}><span className="ni" style={{ ['--tc' as any]: 'var(--warn)' }}><ShieldAlert size={15} /></span><div><b>{a.l}</b><small><span className="mono">{a.t}</span>{a.who ? ` · depuis ${a.who}` : ''}</small></div></div>))}</div>}
         <Rule>Telora détecte ces appels dans le journal. L’envoi automatique d’un e-mail ou d’un SMS viendra dans un prochain lot.</Rule>
       </>);
-
-    // ===== Trunks et sorties =====
-    case 'out':
-      return (<>{head}
-        {d.routes.length === 0 ? <Empty>Aucune sortie configurée pour ce client.</Empty> : d.routes.map((o: any) => (
-          <div className="flow" key={o.id} style={{ marginBottom: 30 }}>
-            <div className="node t-user"><span className="ni"><Users size={17} /></span><span className="nt"><span className="pk">Un poste appelle l’extérieur</span><b>Tous les postes du client</b>{d.cid && <small>Numéro principal : <span className="mono">{d.cid}</span></small>}</span></div><span className="vw" />
-            <div className={`node t-route ${o.enabled ? '' : 'off2'}`}><span className="ni"><Route size={17} /></span><span className="nt"><span className="pk">Sortie{o.enabled ? '' : ' désactivée'}</span><b>{o.name}</b>
-              <span className="chips">{o.patterns.map((p: any, i: number) => <span className="chip mono" key={i}>{p.p}{p.cid ? ` · présente ${p.cid}` : ''}</span>)}</span></span></div>
-            <div className="fork">{o.trunks.length === 0 ? <div className="branch"><span className="vw" /><span className="err">Aucun trunk : les appels ne sortent pas</span></div> : o.trunks.map((t: string, i: number) => (
-              <div className="branch" key={i}><span className="bl">{i === 0 ? 'En premier' : 'Si indisponible'}</span><span className="vw" /><div className={`node ${i === 0 ? 't-call' : 't-ext'}`}><span className="ni"><Network size={17} /></span><span className="nt"><span className="pk">{i === 0 ? 'Trunk principal' : 'Trunk de secours'}</span><b>{t}</b></span></div></div>))}</div>
-          </div>))}
-        {d.trunks.length > 0 && <><h3 className="sub3">Trunks déclarés</h3><div className="trk stg">{d.trunks.map((t: any) => <span className="node t-ext" key={t.id}><span className="ni"><Network size={16} /></span><span className="nt"><b>{t.name}</b><small>{t.used ? `Utilisé par ${t.used} sortie(s)` : 'Inutilisé'}{t.ctx ? ` · contexte ${t.ctx}` : ''}</small></span></span>)}</div></>}
-      </>);
   }
   return null;
 }
 
-export const OPS_TABS = ['prov', 'keys', 'pres', 'lines', 'filt', 'sb', 'pick', 'conf', 'park', 'page', 'dir', 'fax', 'codes', 'live', 'cdr', 'rec', 'stats', 'perm', 'block', 'alerts', 'out'];
+export const OPS_TABS = ['prov', 'keys', 'pres', 'lines', 'filt', 'sb', 'pick', 'conf', 'park', 'page', 'dir', 'fax', 'codes', 'live', 'cdr', 'rec', 'stats', 'perm', 'block', 'alerts'];

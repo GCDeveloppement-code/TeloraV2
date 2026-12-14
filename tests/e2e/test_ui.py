@@ -62,7 +62,7 @@ with sync_playwright() as p:
             ('Utilisateurs', 'Patron et secrétaire', 'filt'), ('Features', 'Standard', 'sb'), ('Features', 'Interception', 'pick'), ('Services', 'Conférences', 'conf'), ('Services', 'Parking', 'park'),
             ('Services', 'Interphone', 'page'), ('Services', 'Annuaire', 'dir'), ('Services', 'Fax', 'fax'), ('Services', 'Codes de service', 'codes'), ('Activité', 'En direct', 'live'),
             ('Activité', 'Journal d’appels', 'cdr'), ('Activité', 'Enregistrements', 'rec'), ('Activité', 'Rapports', 'stats'), ('Sécurité', 'Droits d’appel', 'perm'),
-            ('Sécurité', 'Liste noire', 'block'), ('Sécurité', 'Alertes', 'alerts'), ('Raccordement', None, 'out')]
+            ('Sécurité', 'Liste noire', 'block'), ('Sécurité', 'Alertes', 'alerts'), ('Raccordement opérateur', None, 'trunks')]
     for g, t, k in tabs:
         sub(g, t)
         txt = pg.locator('.tab2').first.inner_text()
@@ -92,6 +92,25 @@ with sync_playwright() as p:
     sub('Sécurité', 'Alertes')
     pg.locator('.alN', has_text='plus d’une heure').click(); pg.wait_for_timeout(800)
     check(pg.locator('.tle', has_text='plus d’une heure').count() >= 1, 'alerte activée et détectée')
+
+    # ===== Raccordement opérateur : diagnostic, réparation, trunk, sortie, test =====
+    sub('Raccordement opérateur')
+    pg.get_by_role('button', name='Tester').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.rk-res.bad').count() == 1, 'raccordement : problèmes détectés sans contexte sortant')
+    pg.locator('.rk-res').get_by_role('button', name='Réparer').click(); pg.wait_for_timeout(1500)
+    pg.locator('.rk-add', has_text='Trunk').click(); pg.wait_for_timeout(400)
+    pg.get_by_label('Serveur').fill('sip.operateur.test')
+    pg.get_by_label('Identifiant', exact=True).fill('0241873012')
+    pg.get_by_label('Mot de passe', exact=True).fill('Secr3t-Pass')
+    pg.locator('.edf').get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.rk-trk .node', has_text='sip.operateur.test').count() == 1, 'trunk créé')
+    check('Secr3t-Pass' not in pg.content(), 'mot de passe SIP jamais renvoyé au navigateur')
+    pg.locator('.rk-add', has_text='Sortie').click(); pg.wait_for_timeout(400)
+    pg.locator('.edf').get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(1500)
+    check(pg.locator('.rk-flow').count() == 1, 'sortie créée avec le trunk')
+    pg.get_by_role('button', name='Tester').click(); pg.wait_for_timeout(1200)
+    check(pg.locator('.rk-res.ok').count() == 1, 'raccordement : prêt à appeler')
+    shot('trunks-ok')
 
     # ===== Postes : lien de provisioning, préparation depuis le stock, accès au poste =====
     pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600)

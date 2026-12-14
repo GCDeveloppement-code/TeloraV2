@@ -13,6 +13,7 @@ import { Lockup, WazoPill } from '@/components/Brand';
 import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
+import { Raccordement } from '@/components/ops/Raccordement';
 import { DeviceAccess, ProvisioningCard } from '@/components/ops/PostesTools';
 import { ClockCard, DeviceClock } from '@/components/ops/PostesClock';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, PlanView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
@@ -38,7 +39,7 @@ const GR: [string, [string, string, Ic, string, [string, string, boolean][]][]][
     ['act', 'Activité', BarChart3, 'Ce qui se passe maintenant, et ce qui s’est passé.', [['live', 'En direct', true], ['cdr', 'Journal d’appels', true], ['rec', 'Enregistrements', true], ['stats', 'Rapports', true]]],
     ['sec', 'Sécurité', Shield, 'Droits d’appel, liste noire et alertes contre la fraude.', [['perm', 'Droits d’appel', true], ['block', 'Liste noire', true], ['alerts', 'Alertes', true]]],
     ['hist', 'Historique', ScrollText, 'Qui a fait quoi, et revenir à une version publiée.', [['jr', 'Journal des actions', true], ['backup', 'Versions', true]]],
-    ['racc', 'Raccordement', Route, 'Trunks et sorties opérateur. Réservé au staging et au support.', [['out', 'Trunks et sorties', true]]]]],
+    ['racc', 'Raccordement opérateur', Route, '', [['trunks', 'Trunks et sorties', true]]]]],
 ];
 // Le raccordement (trunks) est réservé aux équipes GC.
 const grFor = (gc: boolean) => GR.map(([h, it]) => [h, it.filter((x) => gc || x[0] !== 'racc')] as typeof GR[number]);
@@ -211,6 +212,7 @@ function ClientView({ id }: { id: string }) {
             {!sub[2] && (
               <div className="node t-ext" style={{ maxWidth: 600 }}><span className="ni"><Clock size={17} /></span><span className="nt"><b>{sub[1]} : pas encore branché sur Wazo</b><small>Cet écran arrive dans un prochain lot. Il existe dans la maquette, mais ici rien n’est affiché tant qu’il ne lit pas les vraies données de Wazo.</small></span></div>)}
             {tab === 'dir' && c && <Phonebook id={id} say={say} />}
+            {tab === 'trunks' && c && me.kind === 'GC' && <Raccordement id={id} say={say} />}
             {OPS_TABS.includes(tab) && tab !== 'dir' && c && (tab !== 'out' || me.kind === 'GC') && (
               <OpsTab tab={tab} id={id} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />)}
             {sub[2] && needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
