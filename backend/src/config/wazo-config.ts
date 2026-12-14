@@ -303,6 +303,28 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
       if (!o.fwd) { const cur = await w.get<any>(`/confd/1.1/users/${uuid(k)}`, t); if (cur.voicemail?.id) d = { type: 'voicemail', voicemail_id: cur.voicemail.id }; }
       await w.put(`/confd/1.1/users/${uuid(k)}/fallbacks`, { noanswer_destination: d }, t); } });
   }
+  // 6 bis. Téléphones connus par leur MAC (import Synapse) : créés dans le tenant,
+  // ou repris s'ils se sont déjà annoncés, puis attribués à la ligne de leur utilisateur.
+  for (const [k, dv] of Object.entries(newMeta.devices ?? {})) {
+    if (D.hid.includes(k) || !(users.has(k) || D.xu.some((x) => x.key === k))) continue;
+    const who = users.get(k)?.who ?? D.xu.find((x) => x.key === k)?.who ?? '';
+    steps.push({ l: `Téléphone de ${who} (${dv.mac})`, run: async () => {
+      const u = await w.get<any>(`/confd/1.1/users/${uuid(k)}`, t);
+      const lineId = u.lines?.[0]?.id;
+      if (!lineId) throw new Error(`${who} n’a pas de ligne`);
+      const line = await w.get<any>(`/confd/1.1/lines/${lineId}`, t);
+      if (line.device_id) return;
+      const isMac = (d: any) => String(d.mac ?? '').toLowerCase() === dv.mac;
+      let dev = (await items(w, '/confd/1.1/devices', t)).find(isMac);
+      if (!dev) {
+        const un = (await items(w, '/confd/1.1/devices/unallocated', t).catch(() => [])).find(isMac);
+        if (un) { await w.put(`/confd/1.1/devices/unallocated/${encodeURIComponent(un.id)}`, undefined, t); dev = un; }
+      }
+      if (!dev) dev = await w.post<any>('/confd/1.1/devices', { mac: dv.mac, description: (dv.model || who).slice(0, 80) }, t);
+      await w.put(`/confd/1.1/lines/${lineId}/devices/${encodeURIComponent(dev.id)}`, undefined, t); } });
+    delete newMeta.devices![k];
+  }
+
   // 7. Horaires (et destination « Fermé » du plan) puis numéros entrants
   const planHor = D.plan.hor;
   for (const h of D.hor) {

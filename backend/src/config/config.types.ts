@@ -26,6 +26,15 @@ export interface Config {
   hid: string[];
 }
 
-export interface Meta { exc?: Record<string, string>; vmOwners?: Record<string, string[]>; grpVm?: Record<string, string>; vmGreet?: Record<string, string> }
+export interface Meta {
+  exc?: Record<string, string>; vmOwners?: Record<string, string[]>; grpVm?: Record<string, string>; vmGreet?: Record<string, string>;
+  // Import Synapse : téléphones connus par leur MAC, créés à la publication ;
+  // sites du client et site de chaque utilisateur (clé = utilisateur).
+  devices?: Record<string, { mac: string; model: string }>;
+  sites?: { id: string; name: string }[];
+  userSite?: Record<string, string>;
+  // Dernier import Synapse : date et points à reprendre à la main.
+  synapse?: { at: string; warnings: string[] };
+}
 
 export const isTemp = (id: string) => id.startsWith('new-');
