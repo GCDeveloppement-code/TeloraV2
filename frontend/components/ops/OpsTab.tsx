@@ -6,13 +6,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownLeft, ArrowUpRight, Ban, BookUser, Car, Cpu, FileText, Filter, Hash, Headphones, Loader2, Mail, Megaphone, Mic, Network,
-  Pause, PhoneCall, PhoneIncoming, PhoneMissed, Play, RefreshCw, Route, Shield, ShieldAlert, Sparkles, UserRound, Users, Video, Wifi,
+  Pause, Pencil, PhoneCall, PhoneIncoming, PhoneMissed, Play, Plus, RefreshCw, Route, Shield, ShieldAlert, Sparkles, UserRound, Users, Video, Wifi, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Keys } from './Keys';
 import { Presence } from './Presence';
 import { Help } from '@/components/Help';
+import { FEATURE_ADD, FEATURE_TAB, FeatureEditor, type FKind } from './FeatureEditor';
 
 type P = { uuid: string | null; who: string; ext: string; st: string };
 const LIVE = ['live', 'sb', 'park', 'conf'];
@@ -31,6 +32,9 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
   const [busy, setBusy] = useState('');
   const [play, setPlay] = useState<string | null>(null);
   const [asg, setAsg] = useState<Record<string, string>>({});
+  const [ed, setEd] = useState<{ kind: FKind; fid: string | null } | null>(null);
+  const [fx, setFx] = useState<{ id: string | null; num: string; email: string } | null>(null);
+  const [fxDel, setFxDel] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const base = `/clients/${id}/ops`;
 
@@ -45,6 +49,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
   // Les écrans « en direct » se rafraîchissent seuls toutes les 5 secondes.
   useEffect(() => { if (!LIVE.includes(tab)) return; const t = setInterval(() => load(true), 5000); return () => clearInterval(t); }, [tab, load]);
   useEffect(() => () => { audio.current?.pause(); }, [tab]);
+  useEffect(() => { setEd(null); setFx(null); }, [tab]);
 
   async function run(label: string, ok: string, fn: () => Promise<any>) {
     setBusy(label);
@@ -64,15 +69,22 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
   const head = (
     <div className="opsbar">
       {LIVE.includes(tab) ? <span className="livep"><i />En direct</span> : <span />}
-      <button className="btn ghost sm2" onClick={() => load(true)} aria-label="Relire dans Wazo"><RefreshCw size={14} />Relire</button>
+      <span className="oright">
+        <button className="btn ghost sm2" onClick={() => load(true)} aria-label="Relire dans Wazo"><RefreshCw size={14} />Relire</button>
+        {tab === 'fax' && <button className="btn pri sm2 addb" onClick={() => { setFxDel(null); setFx({ id: null, num: '', email: '' }); }}><Plus size={14} />Nouveau fax</button>}
+        {FEATURE_TAB[tab] && <button className="btn pri sm2 addb" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: null })}><Plus size={14} />{FEATURE_ADD[FEATURE_TAB[tab]]}</button>}
+      </span>
     </div>
   );
+  // Bouton « Modifier » d'un élément, et fiche d'édition ouverte.
+  const edit = (fid: string | number, name: string) => FEATURE_TAB[tab] && <button className="ib fedit" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: String(fid) })} aria-label={`Modifier ${name}`}><Pencil size={15} /></button>;
+  const edEl = ed && <FeatureEditor id={id} kind={ed.kind} fid={ed.fid} onClose={() => setEd(null)} onDone={() => load(true)} say={say} />;
   if (tab === 'keys') return <Keys id={id} say={say} />;
   if (tab === 'pres') return <Presence id={id} say={say} />;
-  if (err) return <>{head}<p className="err">{err}</p></>;
-  if (!d) return <>{head}<p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p></>;
+  if (err) return <>{head}<p className="err">{err}</p>{edEl}</>;
+  if (!d) return <>{head}{edEl}<p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p></>;
 
-  switch (tab) {
+  const view = (() => { switch (tab) {
     // ===== À attribuer =====
     case 'prov': {
       const steps = ['Le poste est branché', 'Il demande sa configuration', 'On l’attribue à une ligne', 'Wazo lui envoie ses réglages', 'Il s’enregistre'];
@@ -117,7 +129,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         <h3 className="sub3 hlph" style={{ marginTop: 0 }}>Filtrage d’appels<Help align="start" label="Qu’est-ce que le filtrage d’appels"
           text="Les appels destinés à une personne sonnent d’abord chez ses assistants, qui décident de les lui passer. La personne peut activer ou couper le filtrage depuis une touche de son poste." /></h3>
         {d.filters.length === 0 ? <Empty>Aucun filtrage d’appels chez ce client.</Empty> : <div className="gcols stg">{d.filters.map((f: any) => (
-          <div className="flow" key={f.id}>
+          <div className="flow fw" key={f.id}>{edit(f.id, f.name)}
             <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Un appel pour</span><b>{f.boss.map((b: P) => b.who).join(', ') || 'Aucune personne'}</b>{f.boss[0]?.ext && <small>Poste {f.boss[0].ext}</small>}</span></div><span className="vw" />
             <div className={`node t-sec ${f.enabled ? '' : 'off2'}`}><span className="ni"><Filter size={17} /></span><span className="nt"><span className="pk">Filtrage{f.enabled ? '' : ' désactivé'}</span><b>{f.name}</b><small>{f.strategy}</small></span></div>
             <div className="fork">
@@ -131,7 +143,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'sb':
       return (<>{head}<Soft err={d.err} />
         {d.boards.length === 0 ? <Empty>Pas de standard chez ce client.</Empty> : <div className="gcols stg">{d.boards.map((b: any) => (
-          <div className="flow" key={b.uuid}>
+          <div className="flow fw" key={b.uuid}>{edit(b.uuid, b.name)}
             {b.num && <><div className="node t-call"><span className="ni"><Hash size={17} /></span><span className="nt"><span className="pk">Numéro du standard</span><b className="mono">{b.num}</b></span></div><span className="vw" /></>}
             <div className="node t-route wide"><span className="ni"><Headphones size={17} /></span><span className="nt"><span className="pk">Standard</span><b>{b.name}</b>
               <small>{b.wait === null ? 'Attente non disponible' : <><b className="num">{b.wait}</b> en attente · <b className="num">{b.held}</b> en garde</>}</small></span></div>
@@ -143,7 +155,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'pick':
       return (<>{head}
         {d.pickups.length === 0 ? <Empty>Aucun groupe d’interception chez ce client.</Empty> : d.pickups.map((g: any) => (
-          <div className="pk2" key={g.id} style={{ marginBottom: 28 }}>
+          <div className="pk2 fw" key={g.id} style={{ marginBottom: 28 }}>{edit(g.id, g.name)}
             <div className="col2"><span className="bl">Peuvent intercepter avec {d.code}</span><div className="stg cstack">{g.who.length ? g.who.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Personne</span>}</div></div>
             <div className="mid2"><span className="hw long" /><span className="node t-route"><span className="ni"><PhoneCall size={16} /></span><span className="nt"><b>{g.name}</b><small>Code {d.code}</small></span></span><span className="hw long" /></div>
             <div className="col2"><span className="bl">Postes interceptables</span><div className="stg cstack">{g.targets.length ? g.targets.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Aucun</span>}</div></div>
@@ -154,7 +166,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'conf':
       return (<>{head}<Soft err={d.err} />
         {d.rooms.length === 0 ? <Empty>Aucune salle de conférence.</Empty> : <div className="gcols stg">{d.rooms.map((c: any) => (
-          <div className="flow" key={c.id}>
+          <div className="flow fw" key={c.id}>{edit(c.id, c.name)}
             <div className="node t-svc"><span className="ni"><Video size={17} /></span><span className="nt"><span className="pk">Salle {c.num}</span><b>{c.name}</b><small>{c.pin} · {c.now.length} en ligne{c.max ? ` sur ${c.max}` : ''}</small></span></div><span className="vw" />
             <div className="room">{c.now.map((u: any, i: number) => <span key={i} className={`av ${hueOf(u.who)} live`} title={u.who}>{iniOf(u.who)}</span>)}{c.now.length === 0 && <span className="mute rm">Personne pour l’instant</span>}</div>
           </div>))}</div>}
@@ -164,7 +176,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'park':
       return (<>{head}<Soft err={d.err} />
         {d.lots.length === 0 ? <Empty>Pas de parking d’appels chez ce client.</Empty> : d.lots.map((l: any) => (
-          <div key={l.id} style={{ marginBottom: 26 }}><h3 className="sub3">{l.name}{l.num ? ` · ${l.num}` : ''}{l.timeout ? ` · revient après ${l.timeout} s` : ''}</h3>
+          <div className="fw" key={l.id} style={{ marginBottom: 26 }}>{edit(l.id, l.name)}<h3 className="sub3">{l.name}{l.num ? ` · ${l.num}` : ''}{l.timeout ? ` · revient après ${l.timeout} s` : ''}</h3>
             <div className="lots stg">{l.slots.map((p: any) => (
               <div className={`lot ${p.busy ? 'busy' : ''}`} key={p.n}><span className="mono ln2">{p.n}</span>
                 {p.busy && <span className="car"><Car size={16} /><span className="mono">{p.caller}</span><small>{p.by ? `Garé par ${p.by}` : 'Garé'}{p.since && <> · <b className="mono">{p.since}</b></>}</small></span>}</div>))}</div></div>))}
@@ -174,7 +186,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'page':
       return (<>{head}
         {d.pagings.length === 0 ? <Empty>Aucun interphone chez ce client.</Empty> : <div className="gcols stg">{d.pagings.map((p: any) => (
-          <div className="flow" key={p.id}>
+          <div className="flow fw" key={p.id}>{edit(p.id, p.name)}
             <div className="node t-user"><span className="ni"><Mic size={17} /></span><span className="nt"><span className="pk">Annonce depuis</span><b>{p.from.map((u: P) => u.who).join(', ') || 'Tous les postes'}</b><small>Numéro {p.num}</small></span></div><span className="vw" />
             <div className="node t-svc"><span className="ni"><Megaphone size={17} /></span><span className="nt"><span className="pk">Interphone{p.enabled ? '' : ' désactivé'}</span><b>{p.name}</b><small>{p.duplex ? 'Les postes peuvent répondre' : 'Haut-parleur des postes, sans décrocher'}</small></span></div>
             <div className="fork">{p.to.map((u: P, i: number) => <div className="branch" key={i}><span className="vw" /><span className="node t-user wave"><span className="ni"><Megaphone size={15} /></span><span className="nt"><b>{u.who}</b><small className="mono">{u.ext}</small></span></span></div>)}</div>
@@ -191,15 +203,27 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
       </>);
 
     // ===== Fax =====
-    case 'fax':
-      return (<>{head}
-        {d.lines.length === 0 ? <Empty><span>Aucun numéro ne reçoit de fax chez ce client.<Help align="start" label="Recevoir des fax" text="Un fax arrive par un numéro entrant dont la destination est « fax vers e-mail ». Ce réglage se fait dans Wazo, puis apparaît ici." /></span></Empty> : d.lines.map((f: any, i: number) => (
-          <div className="hrow" key={i} style={{ marginBottom: 14 }}>
+    case 'fax': {
+      const fxForm = fx && (
+        <div className="hbe fxe" key="fxe">
+          <b>{fx.id ? `Fax ${fx.num}` : 'Nouveau numéro de fax'}</b>
+          {!fx.id && <label className="hti"><span>Numéro</span><input className="in mono" style={{ width: 170 }} value={fx.num} onChange={(e) => setFx({ ...fx, num: e.target.value })} placeholder="02 41 00 00 00" autoFocus /></label>}
+          <label className="hti"><span>Envoyé à</span><input className="in" type="email" style={{ width: 240 }} value={fx.email} onChange={(e) => setFx({ ...fx, email: e.target.value })} placeholder="fax@exemple.fr" autoFocus={!!fx.id} /></label>
+          <span className="ract">
+            <button className="btn pri" disabled={!!busy || !fx.email.trim() || (!fx.id && !fx.num.trim())} onClick={() => run('fax', fx.id ? 'Fax enregistré' : 'Fax créé', async () => { await api(`/clients/${id}/features/fax${fx.id ? `/${fx.id}` : ''}`, { method: fx.id ? 'PUT' : 'POST', body: fx.id ? { email: fx.email } : { num: fx.num, email: fx.email } }); setFx(null); return { ok: true }; })}>{fx.id ? 'Enregistrer' : 'Créer'}</button>
+            {fx.id && <button className="btn ghost" disabled={!!busy} onClick={() => { if (fxDel !== fx.id) { setFxDel(fx.id); return; } run('fax', 'Fax supprimé', async () => { await api(`/clients/${id}/features/fax/${fx.id}`, { method: 'DELETE' }); setFx(null); setFxDel(null); return { ok: true }; }); }}>{fxDel === fx.id ? 'Confirmer la suppression' : 'Supprimer'}</button>}
+            <button className="ib" onClick={() => { setFx(null); setFxDel(null); }} aria-label="Fermer"><X size={14} /></button></span>
+        </div>);
+      return (<>{head}{fxForm}
+        {d.lines.length === 0 ? <Empty>Aucun numéro ne reçoit de fax chez ce client.</Empty> : d.lines.map((f: any, i: number) => (
+          <div className="hrow fw" key={f.id ?? i} style={{ marginBottom: 14 }}>
             <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Numéro de fax</span><b className="mono">{f.num}</b></span></div><span className="hw" />
             <div className="node t-svc"><span className="ni"><FileText size={17} /></span><span className="nt"><span className="pk">Conversion</span><b>Fax vers PDF</b></span></div><span className="hw" />
             <div className="node t-user"><span className="ni"><Mail size={17} /></span><span className="nt"><span className="pk">Envoyé à</span><b>{f.to}</b></span></div>
+            {f.id && <button className="ib fedit" onClick={() => { setFxDel(null); setFx({ id: String(f.id), num: f.num, email: f.to }); }} aria-label={`Modifier le fax ${f.num}`}><Pencil size={15} /></button>}
           </div>))}
       </>);
+    }
 
     // ===== Codes de service =====
     case 'codes':
@@ -255,9 +279,9 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'perm':
       return (<>{head}
         {d.rules.length === 0 ? <Empty>Aucun droit d’appel défini.</Empty> : <div className="vgrid stg" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>{d.rules.map((r: any) => (
-          <button key={r.id} className={`node t-sec permN ${r.on ? 'on' : ''}`} aria-pressed={r.on} disabled={busy === `p${r.id}`}
+          <div className="fw" key={r.id}>{edit(r.id, r.name)}<button className={`node t-sec permN ${r.on ? 'on' : ''}`} aria-pressed={r.on} disabled={busy === `p${r.id}`}
             onClick={() => run(`p${r.id}`, r.on ? `${r.name} désactivé` : `${r.name} activé`, () => api(`${base}/perm/${r.id}`, { method: 'PUT', body: { enabled: !r.on } }))}>
-            <span className="ni"><Shield size={16} /></span><span className="nt"><b>{r.name}</b><small>{r.mode} <span className="mono">{r.m}</span> · {r.who}</small></span><span className="sw3"><i /></span><span className="pt">{r.on ? 'Actif' : 'Inactif'}</span></button>))}</div>}
+            <span className="ni"><Shield size={16} /></span><span className="nt"><b>{r.name}</b><small>{r.mode} <span className="mono">{r.m}</span> · {r.who}</small></span><span className="sw3"><i /></span><span className="pt">{r.on ? 'Actif' : 'Inactif'}</span></button></div>))}</div>}
       </>);
 
     // ===== Liste noire =====
@@ -281,8 +305,8 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         {d.recent.length === 0 ? <Empty>Rien de suspect sur les 7 derniers jours.</Empty> : <div className="tl stg">{d.recent.map((a: any, i: number) => (
           <div className="tle" key={i}><span className="ni" style={{ ['--tc' as any]: 'var(--warn)' }}><ShieldAlert size={15} /></span><div><b>{a.l}</b><small><span className="mono">{a.t}</span>{a.who ? ` · depuis ${a.who}` : ''}</small></div></div>))}</div>}
       </>);
-  }
-  return null;
+  } return null; })();
+  return <>{view}{edEl}</>;
 }
 
 export const OPS_TABS = ['prov', 'keys', 'pres', 'lines', 'filt', 'sb', 'pick', 'conf', 'park', 'page', 'dir', 'fax', 'codes', 'live', 'cdr', 'rec', 'stats', 'perm', 'block', 'alerts'];

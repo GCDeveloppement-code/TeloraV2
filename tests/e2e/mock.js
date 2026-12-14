@@ -93,6 +93,18 @@ function keysRoute(req, res, m, b) {
   if (a === 'move') return wrap(res, fks.move(ME, 'x', user, b.from, b.to, ip));
   return wrap(res, M === 'DELETE' ? fks.remove(ME, 'x', user, Number(a), ip) : fks.save(ME, 'x', user, Number(a), b, ip));
 }
+// Fonctions de service (interception, conférences...) : le vrai FeaturesService sur le même faux Wazo.
+const { FeaturesService } = require(path.join(B, 'dist/ops/features.service.js'));
+const feats = new FeaturesService(fw, auditLog, { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, wazoContext: 'arcades-internal', meta: cmeta }) });
+function featRoute(req, res, m, b) {
+  const [, kind, fid] = m; const M = req.method, ip = '127.0.0.1';
+  if (kind === 'choices') return wrap(res, feats.choices(ME, 'x'));
+  if (kind === 'fax') return wrap(res, M === 'DELETE' ? feats.faxDelete(ME, 'x', fid, ip) : feats.faxSave(ME, 'x', fid ?? null, b, ip));
+  if (M === 'GET') return wrap(res, feats.get(ME, 'x', kind, fid));
+  if (M === 'POST') return wrap(res, feats.create(ME, 'x', kind, b, ip));
+  if (M === 'PUT') return wrap(res, feats.update(ME, 'x', kind, fid, b, ip));
+  return wrap(res, feats.delete(ME, 'x', kind, fid, ip));
+}
 async function opsRoute(req, res, u, b) {
   const q = new URL('http://x' + u); const parts = q.pathname.split('/').slice(4); const m = req.method; const ip = '127.0.0.1';
   try {
@@ -119,6 +131,7 @@ http.createServer((req, res) => {
     if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true });
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;
+    if ((rk = u.match(/^\/clients\/[\w-]+\/features\/(choices|fax|pick|conf|park|page|filt|sb|perm)(?:\/([\w-]+))?$/))) return featRoute(req, res, rk, b);
     if ((rk = u.match(/^\/clients\/[\w-]+\/funckeys(?:\?(.*))?(?:\/([\w-]+)\/(\w+))?$/))) return keysRoute(req, res, rk, b);
     if ((rk = u.match(/^\/clients\/[\w-]+\/raccordement(?:\/(trunks|sorties|autorisations|test|reparer)(?:\/(\w+))?(?:\/(trunks))?)?$/))) return raccRoute(req, res, rk, b);
     let dv;

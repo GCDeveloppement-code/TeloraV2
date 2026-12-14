@@ -1,0 +1,38 @@
+/* Fiches des fonctions de service (FeatureEditor) et boutons d'édition des écrans. */
+.fedw .edp{width:min(600px,100%);animation:fedin .34s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fedin{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+.fedw .edbg{border:0;padding:0}
+.fedw .edh .ico{position:static}
+.frow{margin-top:12px}
+.fpeople{display:flex;flex-direction:column;gap:10px}
+.fsearch{position:relative;display:block}
+.fsearch svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
+.fsearch .in{padding-left:34px}
+.fgrid{max-height:none}
+.fgrid .chip.pick{height:38px;padding:0 12px 0 5px}
+.fgrid .chip.pick .av{width:26px;height:26px;font-size:10px}
+.fgrid .chip.pick small{color:var(--mute);font-weight:400}
+.fsub{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.fsl{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.fopts{display:grid;gap:6px}
+.fopt{text-align:left;padding:11px 14px;border:1px solid var(--line);border-radius:var(--r2);font-size:13.5px;color:var(--ink);background:var(--sf);transition:border-color .2s,background .2s,transform .2s cubic-bezier(.34,1.56,.64,1)}
+.fopt:hover{border-color:var(--acc)}
+.fopt.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--sf));font-weight:600}
+.fopt:active{transform:scale(.99)}
+.fpat{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.fpadd{display:flex;gap:8px;align-items:center}
+.fpadd .in{flex:1}
+.fquick{margin-top:10px}
+.chip.pers.mono{padding:0 4px 0 12px;font-family:var(--fm)}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff;animation:delsh .38s linear}
+/* Bouton « Modifier » posé sur chaque élément d'un écran */
+.fw{position:relative}
+.fw>.fedit{position:absolute;top:4px;right:4px;z-index:2;opacity:0;transition:opacity .2s,background .2s,color .2s}
+.fw:hover>.fedit,.fw:focus-within>.fedit,.fedit:focus-visible{opacity:1}
+.fedit:hover{background:var(--hov);color:var(--acc)}
+@media (hover:none){.fw>.fedit{opacity:1}}
+.fw>.permN{width:100%;padding-right:44px}
+.addb{display:inline-flex;gap:6px;align-items:center}
+.opsbar .oright{display:flex;gap:8px;align-items:center}
+@media (max-width:640px){.fpadd{flex-wrap:wrap}.fedw .edg{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.fedw .edp,.fopt,.btn.danger{animation:none;transition:none}}
