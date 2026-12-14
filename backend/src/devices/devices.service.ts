@@ -80,7 +80,9 @@ export class DevicesService {
     if (!st) return 0;
     const events = await this.wazo.post<any[]>('/amid/1.0/action/PJSIPShowContacts', {}).catch(() => []);
     const host = (u: string) => u.replace(/^sips?:/, '').split(';')[0].split('@').pop()!.replace(/^\[|\](?=:|$)/g, '').replace(/:\d+$/, '');
-    const uris = (events ?? []).filter((e) => e.Aor === st.peer && typeof e.Uri === 'string' && host(e.Uri) === st.ip).map((e) => e.Uri.split(';')[0]);
+    // Asterisk donne le contact sous la forme « <aor>;@<empreinte> » (pas de champ Aor).
+    const aor = (e: any) => String(e.ObjectName ?? '').split(';@')[0] || e.Endpoint;
+    const uris = (events ?? []).filter((e) => e.Event === 'ContactList' && aor(e) === st.peer && typeof e.Uri === 'string' && host(e.Uri) === st.ip).map((e) => e.Uri.split(';')[0]);
     let n = 0;
     for (const uri of uris) { await this.wazo.post('/amid/1.0/action/PJSIPNotify', { URI: uri, Variable: 'Event=check-sync' }).then(() => n++, () => undefined); }
     return n;
