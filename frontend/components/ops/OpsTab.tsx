@@ -90,7 +90,8 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         {d.free.length === 0 && d.detected.length > 0 && <p className="hint">Aucune ligne libre : crée d’abord l’utilisateur et sa ligne dans l’onglet Utilisateurs.</p>}
         {d.running.length > 0 && (<><h3 className="sub3">En cours de mise en service</h3><div className="pairs">{d.running.map((r: any) => (
           <div className="prun" key={r.id}><span className="ni"><Wifi size={16} /></span><span className="nt"><b>{r.who}</b><small className="mono">{r.mac} · {r.model}</small></span>
-            <span className="dots">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < r.step ? 'ok' : i === r.step ? 'cur' : ''} />)}</span><span className="stp">{steps[r.step]}</span></div>))}</div></>)}
+            <span className="dots">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < r.step ? 'ok' : i === r.step ? 'cur' : ''} />)}</span><span className="stp">{r.waiting ? 'Le poste ne s’est pas encore présenté au serveur' : steps[r.step]}</span></div>))}</div>
+          {d.running.some((r: any) => r.waiting) && <p className="hint">Un poste préparé attend son premier contact. Vérifie l’adresse de provisioning dans le poste (ou l’option DHCP 66) : elle doit être le lien ci-dessus, avec la clé du client et le « / » final.</p>}</>)}
       </>);
     }
 

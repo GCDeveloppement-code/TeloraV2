@@ -125,7 +125,9 @@ export class OpsService {
       const l = lineOfDev.get(d.id); const reg = l.endpoint_sip ? states.get(l.endpoint_sip.name) : undefined;
       // Étape en cours : 3 = Wazo envoie la configuration, 4 = en attente d'enregistrement.
       const step = d.status !== 'configured' ? 3 : !reg || reg === 'Unavailable' ? 4 : 5;
-      return { id: d.id, who: l.users?.[0] ? full(l.users[0]) : `Ligne ${l.extensions?.[0]?.exten ?? ''}`, mac: d.mac ?? '', model: `${d.vendor ?? ''} ${d.model ?? ''}`.trim(), step };
+      // Préparé mais jamais présenté au serveur : Wazo n'a encore rien pu lui envoyer.
+      const waiting = !d.ip && !d.vendor && !d.model;
+      return { id: d.id, who: l.users?.[0] ? full(l.users[0]) : `Ligne ${l.extensions?.[0]?.exten ?? ''}`, mac: d.mac ?? '', model: `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || d.description || '', step: waiting ? 2 : step, waiting };
     }).filter((r) => r.step === 3);
     return { detected, free, running, netErr };
   }
