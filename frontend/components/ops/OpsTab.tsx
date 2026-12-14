@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
+import { Presence } from './Presence';
 
 type P = { uuid: string | null; who: string; ext: string; st: string };
 const LIVE = ['live', 'sb', 'park', 'conf'];
@@ -33,6 +34,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
   const base = `/clients/${id}/ops`;
 
   const load = useCallback((quiet = false) => {
+    if (tab === 'pres') return Promise.resolve(); // l'écran Presence lit ses propres données
     if (!quiet) { setD(null); setErr(''); }
     return api(`${base}/${tab}${tab === 'keys' && keyUser ? `?user=${keyUser}` : ''}`).then((r) => { setD(r); setErr(''); }).catch((e) => setErr(e.message));
   }, [base, tab, keyUser]);
@@ -63,6 +65,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
       <button className="btn ghost sm2" onClick={() => load(true)} aria-label="Relire dans Wazo"><RefreshCw size={14} />Relire</button>
     </div>
   );
+  if (tab === 'pres') return <Presence id={id} say={say} />;
   if (err) return <>{head}<p className="err">{err}</p></>;
   if (!d) return <>{head}<p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p></>;
 
@@ -112,20 +115,6 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         <Rule>« Ajouter les collègues » met une touche de supervision par collègue sur les touches libres, et retire toute touche qui pointe vers le poste lui-même. Les autres touches ne bougent pas.</Rule>
       </>);
     }
-
-    // ===== Présence et renvois =====
-    case 'pres':
-      return (<>{head}
-        <div className="prc stg">{d.cols.map((p: any) => (
-          <div className="pcol" key={p.k}>
-            <div className={`node ${p.tc}`}><span className="ni">{p.k === 'dnd' ? <Ban size={16} /> : p.k === 'ok' ? <UserRound size={16} /> : <Route size={16} />}</span><span className="nt"><b>{p.l}</b><small>{p.rule}</small></span></div>
-            <div className="pus">{p.users.length === 0 && <span className="mute">Personne</span>}{p.users.map((u: any) => (
-              <button key={u.uuid} className="pu" disabled={busy === u.uuid} title={u.to ? `Vers ${u.to}` : undefined}
-                onClick={() => run(u.uuid, u.dnd ? `${u.who} : Ne pas déranger retiré` : `${u.who} : Ne pas déranger`, () => api(`${base}/pres/${u.uuid}/dnd`, { method: 'PUT', body: { enabled: !u.dnd } }))}>
-                <Av who={u.who} /><span>{u.who}{u.to && <small className="mono"> vers {u.to}</small>}</span></button>))}</div>
-          </div>))}</div>
-        <Rule>Un clic sur une personne met ou retire « Ne pas déranger ». Les renvois se règlent sur la fiche de la personne ou depuis son poste.</Rule>
-      </>);
 
     // ===== Lignes SIP =====
     case 'lines':

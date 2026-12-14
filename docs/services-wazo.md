@@ -68,7 +68,7 @@ chacune est tracée dans le journal des actions.
 | --- | --- | --- |
 | À attribuer | `devices`, `lines`, `devices/unallocated` (GC seulement) | Attribuer un poste à une ligne libre (`PUT /devices/unallocated/{id}` puis `PUT /lines/{id}/devices/{id}`) |
 | Touches de fonction | `users/{uuid}/funckeys` | « Ajouter les collègues » : une touche de supervision par collègue, et retrait de toute touche vers le poste lui-même |
-| Présence et renvois | `users/{uuid}/services`, `users/{uuid}/forwards` | Mettre ou retirer « Ne pas déranger » |
+| Présence et renvois | `users/{uuid}/services`, `users/{uuid}/forwards` | Glisser-déposer et inspecteur : Ne pas déranger et les trois renvois (voir plus bas) |
 | Lignes SIP | `lines`, `endpoints/sip/{uuid}` (codecs seulement, jamais les mots de passe) | Aller au poste |
 | Patron et secrétaire | `callfilters` | Lecture |
 | Standard | `switchboards`, calld `switchboards/{uuid}/calls/queued` et `held` | Lecture, en direct |
@@ -99,8 +99,72 @@ Règles métier appliquées :
 
 Pas encore fait : écouter, chuchoter ou intervenir dans un appel en cours (il
 faut d'abord définir qui en a le droit), envoi automatique des alertes par
-e-mail ou SMS, modification des renvois, des filtrages, des interceptions et des
-interphones depuis Telora.
+e-mail ou SMS, modification des filtrages, des interceptions et des interphones
+depuis Telora.
+
+## Présence et renvois (Utilisateurs > Présence et renvois)
+
+Quatre colonnes (Disponible, Ne pas déranger, Renvoyé, Renvoi conditionnel). On
+glisse une personne à la souris, au doigt (poignée) ou au clavier (Espace pour
+saisir, flèches, Entrée pour déposer, Échap pour annuler). Un clic ouvre
+l'inspecteur à droite. Tout part tout de suite dans Wazo et chaque action est
+tracée dans le journal. Code : `backend/src/ops/forwards.service.ts`,
+`forward-rules.ts` (règles pures, testées dans `test/forwards.test.js`),
+`frontend/components/ops/Presence.tsx`.
+
+| Telora | API Telora | Wazo (wazo-confd 1.1) |
+| --- | --- | --- |
+| Lecture du tableau | `GET /clients/:id/ops/pres/board` | `users`, `lines`, `groups`, `outcalls`, `contexts`, `callpermissions`, `extensions/features`, puis pour chaque personne `users/{uuid}/services` et `users/{uuid}/forwards` |
+| Glisser vers « Disponible » | `PUT …/pres/:user/state` `{ state: 'ok' }` | `PUT users/{uuid}/services/dnd` `{ enabled: false }` puis `PUT users/{uuid}/forwards` avec les trois renvois `enabled: false` (les destinations sont gardées) |
+| Glisser vers « Ne pas déranger » | `PUT …/pres/:user/state` `{ state: 'dnd' }` | `PUT users/{uuid}/services/dnd` `{ enabled: true }` |
+| Glisser vers « Renvoyé » ou « Renvoi conditionnel » | ouvre l'inspecteur | rien tant qu'on n'a pas enregistré |
+| Inspecteur, « Enregistrer » | `PUT …/pres/:user/forwards` `{ unconditional, busy, noanswer, dnd }` | `PUT users/{uuid}/forwards` (les trois d'un coup) et, si besoin, `PUT users/{uuid}/services/dnd` |
+| Un seul renvoi | `PUT …/pres/:user/forwards/{unconditional\|busy\|noanswer}` `{ enabled, destination?, confirm? }` | `PUT users/{uuid}/forwards/{nom}` `{ enabled, destination }` |
+| Aperçu pendant la saisie | `POST …/pres/:user/check` | rien n'est écrit |
+| Relier la sortie aux postes (GC) | `POST …/pres/outcalls/link` | `PUT contexts/{id}/contexts` : le contexte interne inclut le contexte de la sortie |
+
+Renvois Telora et champ `destination` de Wazo : Wazo garde une simple chaîne,
+que le plan de numérotation compose depuis le contexte de la ligne de la personne.
+
+| Destination choisie | Chaîne envoyée à Wazo |
+| --- | --- |
+| Un collègue | son numéro interne (`102`) |
+| Un groupe | le numéro du groupe (`600`) |
+| La messagerie de la personne | code de service `vmuserslt` suivi de son poste (`*97101`), sinon `vmboxslt` suivi du numéro de boîte |
+| Un numéro externe | le format que reconnaît une sortie active : `0612345678` pour un `_0XXXXXXXXX`, `0044…` pour un `_00.`, `+33…` si la sortie attend le `+` |
+
+Contrôles sur un numéro externe (serveur, revérifiés à chaque enregistrement,
+y compris quand on réactive un renvoi posé depuis le poste) :
+
+- Format strict : chiffres, espaces, points, tirets et un `+` en tête ;
+  numéro français à 10 chiffres, `+33`/`0033` ramenés au format national,
+  DOM (+262, +590, +594, +596) en numérotation française, international de 8 à
+  15 chiffres. Un numéro court qui est un poste ou un groupe du client est
+  reconnu comme tel.
+- Refusés : urgences (15, 17, 18, 112, 114, 115, 119, 116xxx…), 08 9x,
+  numéros courts 3xxx, 118 xxx, 10xx, indicatifs +870, +881, +882, +883, +979,
+  +991, +888, +800, +808.
+- À valider explicitement (case « Je valide ce numéro », tracée dans le
+  journal) : 08 1x, 08 2x, autres 08 spéciaux, plages majorées européennes
+  connues, et toute destination hors de la liste européenne.
+- La règle est affichée derrière l'icône « ? » de l'écran.
+
+Le renvoi peut-il aboutir ? Pour un numéro externe, Telora cherche une sortie
+(`outcalls`) active, avec au moins un trunk, dont un motif couvre le numéro, et
+dont le contexte est le contexte de la ligne de la personne ou y est inclus
+(champ `contexts` du contexte). Sinon la carte et l'inspecteur affichent
+« Ce renvoi ne pourra pas aboutir : … » (aucune sortie, aucune sortie active,
+aucun motif qui couvre le numéro, sortie inaccessible aux postes). Un droit
+d'appel « bloquer » qui couvre le numéro pour la personne ou la sortie est aussi
+signalé. Le renvoi reste enregistrable : il fonctionnera dès que la sortie
+sera en place. Les 6 derniers numéros externes utilisés sont gardés dans
+`Client.meta.fwdRecent`.
+
+À vérifier sur un vrai Wazo : le code de dépôt sur messagerie (`vmuserslt` ou
+`vmboxslt`), la présence du champ `contexts` dans `GET /contexts` (sans lui,
+Telora ne peut pas dire si la sortie est joignable et n'alerte pas), et le
+numéro présenté à l'opérateur sur un appel renvoyé (certains trunks refusent de
+présenter le numéro de l'appelant d'origine).
 
 ## Annuaires téléphoniques (Services > Annuaire)
 
