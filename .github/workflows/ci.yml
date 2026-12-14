@@ -23,8 +23,8 @@ jobs:
     timeout-minutes: 15
     defaults: { run: { working-directory: backend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
       - run: npm ci
       - run: npx prisma generate
@@ -34,7 +34,7 @@ jobs:
       - run: npm run build
       - name: Tests du service d'exploitation (faux Wazo)
         run: npm test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: backend-dist, path: backend/dist, retention-days: 1 }
 
   frontend:
@@ -43,15 +43,15 @@ jobs:
     timeout-minutes: 15
     defaults: { run: { working-directory: frontend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
       - name: Vérification des types
         run: npm run lint
       - run: npm run build
         env: { NEXT_TELEMETRY_DISABLED: 1 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: frontend-next
           path: |
@@ -66,24 +66,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: |
             backend/package-lock.json
             frontend/package-lock.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - run: npm ci && npx prisma generate
         working-directory: backend
         env: { DATABASE_URL: "postgresql://x:x@localhost:5432/x" }
       - run: npm ci
         working-directory: frontend
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: backend-dist, path: backend/dist }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: frontend-next, path: frontend/.next }
       - name: Playwright
         run: pip install playwright==1.* && python -m playwright install --with-deps chromium
@@ -97,7 +97,7 @@ jobs:
       - if: failure()
         run: tail -n 50 next.log mock.log
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: captures-e2e, path: e2e-captures, retention-days: 7 }
 
   docker:
@@ -105,6 +105,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t telora-backend:ci backend
       - run: docker build -t telora-frontend:ci frontend
