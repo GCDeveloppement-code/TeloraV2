@@ -4,8 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AppRoot } from '@/components/AppRoot';
-import { Mark } from '@/components/Mark';
-import { AnimatedSymbol, WazoPill, Wordmark } from '@/components/Brand';
+import { LoginIntro, PartnerPills } from '@/components/LoginIntro';
 
 function Login() {
   const router = useRouter();
@@ -62,10 +61,8 @@ function Login() {
     <AppRoot extra="sc-all br-gc">
       <div className="lg scr">
         <div className="brandp">
-          <div className="phx-gc"><AnimatedSymbol /></div>
-          <div className="phx-top"><Wordmark className="phw big" /></div>
-          <div><h1>Espace<br />GC Développement</h1><p>Ta téléphonie, tes clients, ta marque.</p></div>
-          <div className="pw2"><Mark size={16} />Opéré avec Telora</div>
+          <LoginIntro />
+          <PartnerPills />
         </div>
         <div className="lr">
           {step === 'pwd' && (<>
@@ -83,7 +80,6 @@ function Login() {
                 <button type="button" className="lnk" onClick={() => setErr('Demande à un administrateur GC de réinitialiser ton accès.')}>Mot de passe oublié</button></div>
               {btn('Se connecter')}
             </form>
-            <WazoPill />
           </>)}
           {step !== 'pwd' && (<>
             <h2 style={{ display: 'flex', gap: 10, alignItems: 'center' }}><ShieldCheck size={22} />{step === 'setup' ? 'Active la double authentification' : 'Code de sécurité'}</h2>
