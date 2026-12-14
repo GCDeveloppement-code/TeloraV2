@@ -12,6 +12,8 @@ import { ClientForm } from '@/components/directory/forms';
 import { WazoPill } from '@/components/Brand';
 import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
+import { Phonebook } from '@/components/ops/Phonebook';
+import { DeviceAccess, ProvisioningCard } from '@/components/ops/PostesTools';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, PlanView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null }
@@ -199,7 +201,8 @@ function ClientView({ id }: { id: string }) {
           <div className="tab2" key={tab}>
             {!sub[2] && (
               <div className="node t-ext" style={{ maxWidth: 600 }}><span className="ni"><Clock size={17} /></span><span className="nt"><b>{sub[1]} : pas encore branché sur Wazo</b><small>Cet écran arrive dans un prochain lot. Il existe dans la maquette, mais ici rien n’est affiché tant qu’il ne lit pas les vraies données de Wazo.</small></span></div>)}
-            {OPS_TABS.includes(tab) && c && (tab !== 'out' || me.kind === 'GC') && (
+            {tab === 'dir' && c && <Phonebook id={id} say={say} />}
+            {OPS_TABS.includes(tab) && tab !== 'dir' && c && (tab !== 'out' || me.kind === 'GC') && (
               <OpsTab tab={tab} id={id} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />)}
             {sub[2] && needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
 
@@ -227,6 +230,7 @@ function ClientView({ id }: { id: string }) {
             {tab === 'postes' && (<>
               {!postes && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de Wazo…</p>}
               {err && <p className="err">{err}</p>}
+              {postes && <ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && postes.length > 0 && (
                 <div className="tree3">
@@ -312,6 +316,7 @@ function ClientView({ id }: { id: string }) {
             <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
             {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision (jamais vers le poste lui-même)</p>
               <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
+            {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
           </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
           <p className="mute" style={{ fontSize: 12.5 }}>Chaque action est inscrite au journal avec ton nom et l’heure.</p>
         </aside></>)}

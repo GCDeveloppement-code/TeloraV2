@@ -1,0 +1,116 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+import { WazoService } from '../wazo/wazo.service';
+import { AuditService } from '../audit/audit.service';
+import { AuthService } from '../auth/auth.service';
+import { ClientsService } from '../clients/clients.service';
+import type { AuthUser } from '../auth/auth.types';
+
+// Maintenance des postes physiques.
+// - Mot de passe d'administration propre à chaque poste : une configuration
+//   wazo-provd « telora-<poste> » (type device) porte les identifiants, et le
+//   poste l'utilise comme modèle (template_id). confd ne la réécrit jamais, et
+//   Wazo l'envoie au poste à chaque provisioning.
+// - Le mot de passe n'est stocké nulle part dans Telora : il est relu dans Wazo,
+//   seulement par un compte GC, après un code de double authentification frais,
+//   et chaque consultation est tracée.
+// - Préparation depuis le stock : le poste est déclaré dans Wazo par son adresse
+//   MAC (et son numéro de série) avant d'être branché ; à son premier contact
+//   avec le serveur de provisioning, il reçoit directement sa ligne.
+
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+export const genPassword = (n = 16) => Array.from({ length: n }, () => ALPHA[randomInt(ALPHA.length)]).join('');
+export const cfgId = (deviceId: string) => `telora-${deviceId}`;
+export function normMac(m: string) {
+  const h = m.toLowerCase().replace(/[^0-9a-f]/g, '');
+  if (h.length !== 12) throw new BadRequestException('Adresse MAC invalide : 12 caractères hexadécimaux attendus (ex. 80:5E:C0:55:08:0D)');
+  return h.match(/../g)!.join(':');
+}
+type Ctx = { id: string; t: string; user: AuthUser; ip: string };
+
+@Injectable()
+export class DevicesService {
+  constructor(private wazo: WazoService, private audit: AuditService, private auth: AuthService, private clients: ClientsService) {}
+
+  private gc(u: AuthUser) { if (u.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC'); }
+  private async ctx(user: AuthUser, id: string, ip = ''): Promise<Ctx> {
+    const c = (await this.clients.get(user, id)) as any;
+    return { id: c.id, t: c.wazoTenantUuid, user, ip };
+  }
+  // Le poste doit appartenir au tenant du client : sinon 404, comme pour tout hors périmètre.
+  private async device(x: Ctx, deviceId: string) {
+    if (!/^[0-9a-f]{32}$/.test(deviceId)) throw new NotFoundException();
+    return this.wazo.get<any>(`/confd/1.1/devices/${deviceId}`, x.t).catch(() => { throw new NotFoundException('Poste introuvable'); });
+  }
+  private log(x: Ctx, action: string, target: string, after?: unknown) {
+    return this.audit.log({ actorId: x.user.id, actorName: x.user.name, action, target, clientId: x.id, ip: x.ip, after });
+  }
+
+  // Adresse à donner aux postes (option DHCP 66, interface web du poste, service de redirection du fabricant).
+  async provisioning(user: AuthUser, id: string) {
+    const x = await this.ctx(user, id);
+    const n = await this.wazo.get<any>('/confd/1.1/provisioning/networking', x.t);
+    const host = n?.provision_http_base_url || (n?.provision_host ? `http://${n.provision_host}:${n.provision_http_port ?? 8667}` : '');
+    return { url: host, ready: !!host };
+  }
+
+  async access(user: AuthUser, id: string, deviceId: string) {
+    this.gc(user);
+    const x = await this.ctx(user, id); const d = await this.device(x, deviceId);
+    return { secured: d.template_id === cfgId(deviceId), username: 'admin' };
+  }
+
+  // Donne au poste des identifiants qui n'appartiennent qu'à lui, puis le resynchronise.
+  // internal : appel du serveur lui-même (attribution d'un poste), quel que soit le compte.
+  async secure(user: AuthUser, id: string, deviceId: string, ip: string, silent = false, internal = false) {
+    if (!internal) this.gc(user);
+    const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
+    const raw = { admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() };
+    const config = { id: cfgId(deviceId), label: `Telora ${d.mac ?? deviceId}`, X_type: 'device', parent_ids: ['defaultconfigdevice'], raw_config: raw, deletable: true };
+    const exists = await this.wazo.provd('GET', `/cfg_mgr/configs/${cfgId(deviceId)}`).then(() => true, () => false);
+    await this.wazo.provd(exists ? 'PUT' : 'POST', exists ? `/cfg_mgr/configs/${cfgId(deviceId)}` : '/cfg_mgr/configs', { config });
+    if (d.template_id !== cfgId(deviceId)) await this.wazo.put(`/confd/1.1/devices/${deviceId}`, { ...this.editable(d), template_id: cfgId(deviceId) }, x.t);
+    await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
+    if (!silent) await this.log(x, exists ? 'Mot de passe du poste changé' : 'Mot de passe propre au poste créé', `${d.model ?? 'Poste'} ${d.mac ?? deviceId}`);
+    return { secured: true, username: 'admin' };
+  }
+  private editable(d: any) {
+    const o: any = {};
+    for (const k of ['ip', 'mac', 'sn', 'plugin', 'vendor', 'model', 'version', 'description', 'options']) if (d[k] !== undefined && d[k] !== null) o[k] = d[k];
+    return o;
+  }
+
+  // Lecture du mot de passe : GC, code frais, trace. Jamais stocké ni journalisé en clair.
+  async reveal(user: AuthUser, id: string, deviceId: string, code: string, ip: string) {
+    this.gc(user);
+    const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
+    await this.auth.confirmCode(user, code, ip, `mot de passe du poste ${d.mac ?? deviceId}`);
+    const own = d.template_id === cfgId(deviceId);
+    const cfg = await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${own ? cfgId(deviceId) : d.template_id || 'defaultconfigdevice'}`);
+    const raw = cfg?.config?.raw_config ?? {};
+    await this.log(x, 'Mot de passe du poste consulté', `${d.model ?? 'Poste'} ${d.mac ?? deviceId}`);
+    return { username: raw.admin_username || 'admin', password: raw.admin_password || 'admin', shared: !own };
+  }
+
+  // Préparation depuis le stock : MAC (+ numéro de série), et la ligne si on la connaît déjà.
+  async prepare(user: AuthUser, id: string, b: { mac: string; sn?: string; model?: string; lineId?: number }, ip: string) {
+    this.gc(user);
+    const x = await this.ctx(user, id, ip); const mac = normMac(b.mac);
+    const exist = (await this.wazo.get<any>(`/confd/1.1/devices?search=${encodeURIComponent(mac)}&recurse=true`, x.t).catch(() => null))?.items?.find((d: any) => d.mac === mac);
+    if (exist) throw new ConflictException('Ce poste est déjà déclaré dans Wazo');
+    const un = (await this.wazo.get<any>('/confd/1.1/devices/unallocated', x.t).catch(() => null))?.items?.find((d: any) => d.mac === mac);
+    let dev: any;
+    if (un) { await this.wazo.put(`/confd/1.1/devices/unallocated/${un.id}`, undefined, x.t); dev = un; }
+    else dev = await this.wazo.post<any>('/confd/1.1/devices', { mac, ...(b.sn?.trim() ? { sn: b.sn.trim().slice(0, 64) } : {}), ...(b.model?.trim() ? { description: b.model.trim().slice(0, 80) } : {}) }, x.t);
+    await this.secure(user, id, dev.id, ip, true);
+    let who = '';
+    if (b.lineId) {
+      const line = await this.wazo.get<any>(`/confd/1.1/lines/${b.lineId}`, x.t).catch(() => { throw new NotFoundException('Ligne introuvable'); });
+      if (line.device_id) throw new BadRequestException('Cette ligne a déjà un poste');
+      await this.wazo.put(`/confd/1.1/lines/${b.lineId}/devices/${dev.id}`, undefined, x.t);
+      who = line.users?.[0] ? ` pour ${line.users[0].firstname ?? ''} ${line.users[0].lastname ?? ''}`.trimEnd() : ` sur la ligne ${line.extensions?.[0]?.exten ?? b.lineId}`;
+    }
+    await this.log(x, 'Poste préparé depuis le stock', `${mac}${b.sn ? ` (n° ${b.sn})` : ''}${who}`);
+    return { id: dev.id, mac, assigned: !!b.lineId };
+  }
+}

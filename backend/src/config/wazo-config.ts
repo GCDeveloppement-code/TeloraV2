@@ -2,6 +2,28 @@ import { Logger } from '@nestjs/common';
 import type { WazoService } from '../wazo/wazo.service';
 import type { Config, Dest, Grp, Hor, Ivr, Meta, Num, Queue, Snd, UserBase, Vm } from './config.types';
 import { isTemp } from './config.types';
+import { randomInt } from 'node:crypto';
+
+// Ligne SIP complète : identifiants générés (sinon le poste ne peut pas
+// s'enregistrer) et modèle « global » du client, qui porte les réglages NAT
+// (postes derrière la box du client, Wazo sur internet).
+const SIPA = 'abcdefghijkmnpqrstuvwxyz23456789';
+const rnd = (n: number, a = SIPA) => Array.from({ length: n }, () => a[randomInt(a.length)]).join('');
+const tplCache = new Map<string, string | null>();
+export async function sipEndpoint(w: WazoService, t: string, label: string) {
+  if (!tplCache.has(t)) {
+    const g = (await w.get<any>('/confd/1.1/endpoints/sip/templates?search=global&recurse=false', t).catch(() => null))?.items?.find((x: any) => x.label === 'global');
+    tplCache.set(t, g?.uuid ?? null);
+  }
+  const tpl = tplCache.get(t);
+  // Asterisk reconnaît le poste par son identifiant : il doit être égal au nom de l'endpoint.
+  const name = rnd(10);
+  return {
+    name, label: label.slice(0, 64),
+    auth_section_options: [['username', name], ['password', rnd(20, SIPA + 'ABCDEFGHJKLMNPQRSTUVWXYZ')]],
+    ...(tpl ? { templates: [{ uuid: tpl }] } : {}),
+  };
+}
 
 // Passage entre le modèle Telora et l'API de configuration de Wazo (wazo-confd).
 // Lecture : tout le tenant du client devient un objet Config.
@@ -199,7 +221,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
   for (const i of D.svi) if (isTemp(i.id)) steps.push({ l: `Création du SVI ${i.name}`, run: async () => {
     const r = await w.post<any>('/confd/1.1/ivr', { name: i.name, menu_sound: ctx.sndPath.get(i.greet) ?? 'silence/1', timeout: 5, max_tries: 3, choices: [] }, t); ids.set(i.id, `i${r.id}`); } });
   for (const x of D.xu) steps.push({ l: `Création de l’utilisateur ${x.who}`, run: async () => {
-    const r = await w.post<any>('/confd/1.1/users', { ...splitName(x.who), lines: [{ context: ctx.context, extensions: [{ exten: x.ext, context: ctx.context }], endpoint_sip: {} }] }, t);
+    const r = await w.post<any>('/confd/1.1/users', { ...splitName(x.who), lines: [{ context: ctx.context, extensions: [{ exten: x.ext, context: ctx.context }], endpoint_sip: await sipEndpoint(w, t, x.who) }] }, t);
     ids.set(x.key, r.uuid); ctx.userIdByUuid.set(r.uuid, r.id); ctx.userUuidById.set(r.id, r.uuid); } });
   for (const h of D.hor) if (isTemp(h.id)) steps.push({ l: `Création des horaires ${h.name}`, run: async () => {
     const closed = F(D.plan.closed); const r = await w.post<any>('/confd/1.1/schedules', { name: h.name, timezone: 'Europe/Paris', closed_destination: closed, open_periods: periods(h), exceptional_periods: exceptions(h, closed), enabled: true }, t); ids.set(h.id, `h${r.id}`); } });

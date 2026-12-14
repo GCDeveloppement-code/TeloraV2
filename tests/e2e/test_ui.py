@@ -93,6 +93,50 @@ with sync_playwright() as p:
     pg.locator('.alN', has_text='plus d’une heure').click(); pg.wait_for_timeout(800)
     check(pg.locator('.tle', has_text='plus d’une heure').count() >= 1, 'alerte activée et détectée')
 
+    # ===== Postes : lien de provisioning, préparation depuis le stock, accès au poste =====
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600)
+    sub('Postes', 'Arborescence') if pg.locator('.sbn button', has_text='Arborescence').count() else sub('Postes')
+    pg.wait_for_selector('.pvl'); pg.wait_for_timeout(500)
+    check('http://51.210.247.63:8667' in pg.locator('.pvl').inner_text(), 'lien de provisioning affiché')
+    pg.get_by_role('button', name='Préparer un poste').click()
+    pg.get_by_label('Adresse MAC').fill('80-5E-C0-AA-BB-CC'); pg.get_by_label('Numéro de série (facultatif)').fill('SN1234')
+    pg.locator('.pvf').get_by_role('button', name='Préparer').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.pvf').count() == 0, 'poste préparé depuis le stock')
+    pg.locator('.node.leaf').first.click(); pg.wait_for_selector('.dacc'); pg.wait_for_timeout(500)
+    check('commun' in pg.locator('.dacs').inner_text(), 'poste signalé avec le mot de passe commun')
+    pg.locator('.dacc').get_by_role('button', name='Donner un mot de passe propre').click(); pg.wait_for_timeout(900)
+    check('propre à ce poste' in pg.locator('.dacs').inner_text(), 'mot de passe propre donné au poste')
+    pg.get_by_role('button', name='Afficher le mot de passe').click()
+    pg.get_by_label('Code de double authentification').fill('000000'); pg.locator('.dcode').get_by_role('button', name='Afficher').click(); pg.wait_for_timeout(800)
+    check('••••' in pg.locator('.dpw').inner_text(), 'mauvais code : mot de passe toujours masqué')
+    pg.get_by_label('Code de double authentification').fill('123456'); pg.locator('.dcode').get_by_role('button', name='Afficher').click(); pg.wait_for_timeout(800)
+    import re as _re
+    check(_re.search(r'[A-Za-z2-9]{16}', pg.locator('.dpw').inner_text()) is not None and 'masqué dans' in pg.locator('.dpw').inner_text(), 'mot de passe affiché après le code, avec compte à rebours')
+    shot('poste_acces')
+    pg.keyboard.press('Escape'); pg.locator('.scrim').click() if pg.locator('.scrim').count() else None; pg.wait_for_timeout(400)
+
+    # ===== Annuaire téléphonique : annuaire, contacts, import CSV =====
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600)
+    sub('Services', 'Annuaire')
+    pg.get_by_role('button', name='Nouvel annuaire').click()
+    pg.get_by_label('Nom de l’annuaire').fill('Laboratoires'); pg.get_by_role('button', name='Créer').click(); pg.wait_for_timeout(900)
+    check('sur les postes' in pg.locator('.abb', has_text='Laboratoires').inner_text(), 'annuaire créé et publié sur les postes')
+    pg.get_by_role('button', name='Ajouter un contact').click()
+    pg.get_by_label('Prénom').fill('Jean'); pg.get_by_label('Nom', exact=True).fill('Durand'); pg.get_by_label('Société').fill('Labo Ouest'); pg.get_by_label('Téléphone').fill('02 41 55 66 77')
+    pg.locator('.abcf').get_by_role('button', name='Ajouter').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.abcr', has_text='Jean Durand (Labo Ouest)').count() == 1, 'contact ajouté')
+    import tempfile
+    f = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8'); f.write('Prénom;Nom;Société;Téléphone;Mobile;E-mail\nMarie;Petit;;0240112233;;marie@ex.fr\n;;Pharmacie Centrale;0241000000;;\nSans;Numéro;;;;\n'); f.close()
+    pg.locator('.abt input[type=file]').set_input_files(f.name); pg.wait_for_timeout(1200)
+    check('2 importés, 1 ligne ignorée' in pg.locator('.abr').inner_text(), 'import CSV avec ligne refusée expliquée')
+    pg.get_by_label('Rechercher un contact').fill('pharma'); pg.wait_for_timeout(700)
+    check(pg.locator('.abcr').count() == 1, 'recherche dans l’annuaire')
+    pg.get_by_label('Rechercher un contact').fill(''); pg.wait_for_timeout(700)
+    pg.once('dialog', lambda d: d.accept())
+    pg.get_by_role('button', name='Supprimer Marie Petit').click(); pg.wait_for_timeout(800)
+    check(pg.locator('.abcr').count() == 2, 'contact supprimé')
+    shot('annuaire')
+
     # ===== Comptes : ajout d'un compte partenaire, invitation, désactivation =====
     pg.goto(BASE + '/'); pg.wait_for_selector('.side'); pg.wait_for_timeout(600)
     pg.locator('.side a', has_text='Comptes').click(); pg.wait_for_selector('.acr'); pg.wait_for_timeout(500)
@@ -153,6 +197,8 @@ with sync_playwright() as p:
     check(pg.evaluate('document.documentElement.scrollWidth') <= 392, 'pas de défilement horizontal sur mobile')
     b.close()
 
+# Le 403 du mauvais code de double authentification est attendu (testé plus haut).
+errs = [e for e in errs if '/reveal' not in e and not (e.startswith('console: Failed to load resource') and '403' in e)]
 check(not errs, 'aucune erreur dans la console du navigateur' + (f' ({errs[:3]})' if errs else ''))
 print(f'\n{len(fails)} échec(s)')
 sys.exit(1 if fails else 0)

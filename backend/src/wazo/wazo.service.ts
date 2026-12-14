@@ -1,4 +1,4 @@
-import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, NotFoundException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { Agent, fetch } from 'undici';
 
@@ -77,9 +77,10 @@ export class WazoService {
   }
 
   // Envoi d'un fichier (sons, musiques d'attente).
-  async raw(method: string, path: string, body: Buffer, tenant: string) {
-    const r = await fetch(`${this.base}/api${path}`, { method, dispatcher: this.dispatcher, body, headers: { 'X-Auth-Token': await this.getToken(), 'Wazo-Tenant': tenant, 'Content-Type': 'application/octet-stream' } });
+  async raw<T = any>(method: string, path: string, body: Buffer, tenant: string, type = 'application/octet-stream'): Promise<T | undefined> {
+    const r = await fetch(`${this.base}/api${path}`, { method, dispatcher: this.dispatcher, body, headers: { 'X-Auth-Token': await this.getToken(), 'Wazo-Tenant': tenant, 'Content-Type': type } });
     if (!r.ok) { const txt = await r.text(); this.log.warn(`${method} ${path} -> ${r.status} ${txt.slice(0, 300)}`); throw new BadGatewayException(`Wazo a refusé le fichier (${r.status})`); }
+    return (await r.json().catch(() => undefined)) as T | undefined;
   }
 
   // Lecture d'un fichier (enregistrements d'appels) : renvoyé tel quel.
@@ -87,6 +88,15 @@ export class WazoService {
     const r = await fetch(`${this.base}/api${path}`, { method: 'GET', dispatcher: this.dispatcher, headers: { 'X-Auth-Token': await this.getToken(), 'Wazo-Tenant': tenant } });
     if (!r.ok) { this.log.warn(`GET ${path} -> ${r.status}`); throw new BadGatewayException(`Wazo n'a pas fourni le fichier (${r.status})`); }
     return { type: r.headers.get('content-type') ?? 'audio/wav', body: Buffer.from(await r.arrayBuffer()) };
+  }
+
+  // wazo-provd (configurations des postes) : il exige son propre type de contenu.
+  async provd<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+    const type = 'application/vnd.proformatique.provd+json';
+    const r = await fetch(`${this.base}/api/provd/0.2${path}`, { method, dispatcher: this.dispatcher, headers: { 'X-Auth-Token': await this.getToken(), Accept: type, ...(body !== undefined ? { 'Content-Type': type } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    if (r.status === 404) throw new NotFoundException();
+    if (!r.ok) { const txt = await r.text(); this.log.warn(`provd ${method} ${path} -> ${r.status} ${txt.slice(0, 200)}`); throw new BadGatewayException(`Wazo a refusé la demande (${r.status} sur provd ${path.split('?')[0]})`); }
+    return (r.status === 204 || r.headers.get('content-length') === '0' ? undefined : await r.json().catch(() => undefined)) as T;
   }
 
   get<T = any>(path: string, tenant?: string) { return this.call<T>('GET', path, { tenant }); }

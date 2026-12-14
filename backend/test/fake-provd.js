@@ -1,0 +1,40 @@
+// Faux confd (postes) et wazo-provd pour les tests et la CI : postes par tenant,
+// lignes, configurations provd, synchronisation.
+function createProvd() {
+  const devices = [
+    { id: 'a'.repeat(32), mac: '80:5e:c0:55:08:0d', vendor: 'Yealink', model: 'T46S', plugin: 'wazo-yealink-v86', template_id: 'defaultconfigdevice', tenant: 'T1', status: 'configured' },
+    { id: 'b'.repeat(32), mac: '00:15:65:00:00:01', vendor: 'Yealink', model: 'T31P', template_id: 'defaultconfigdevice', tenant: 'T2', status: 'configured' },
+  ];
+  const unalloc = [{ id: 'c'.repeat(32), mac: '24:9a:d8:00:00:02', vendor: 'Yealink', model: 'T54W', template_id: 'defaultconfigdevice' }];
+  const lines = [{ id: 10, tenant: 'T1', device_id: 'a'.repeat(32), extensions: [{ exten: '120' }], users: [{ firstname: 'Accueil', lastname: '' }] }, { id: 11, tenant: 'T1', device_id: null, extensions: [{ exten: '121' }], users: [{ firstname: 'Dr', lastname: 'Morin' }] }];
+  const configs = { defaultconfigdevice: { id: 'defaultconfigdevice', raw_config: { admin_username: 'admin', admin_password: 'CommunCommun1234' } } };
+  const syncs = []; let n = 0;
+  const nf = () => Object.assign(new Error('404'), { status: 404, getStatus: () => 404 });
+  const wazo = {
+    async call(method, path, { tenant, body } = {}) {
+      const [p, qs] = path.split('?'); let m;
+      const mine = (id) => { const d = devices.find((x) => x.id === id && x.tenant === tenant); if (!d) throw nf(); return d; };
+      if (p === '/confd/1.1/provisioning/networking') return { provision_host: '51.210.247.63', provision_http_port: 8667, provision_http_base_url: '' };
+      if (p === '/confd/1.1/devices/unallocated') return { items: unalloc };
+      if ((m = p.match(/^\/confd\/1\.1\/devices\/unallocated\/(\w+)$/))) { const i = unalloc.findIndex((d) => d.id === m[1]); devices.push({ ...unalloc.splice(i, 1)[0], tenant }); return; }
+      if (p === '/confd/1.1/devices' && method === 'GET') { const s = new URLSearchParams(qs).get('search'); return { items: devices.filter((d) => !s || d.mac === s) }; }
+      if (p === '/confd/1.1/devices' && method === 'POST') { const d = { id: String(++n).padStart(32, 'd'), template_id: 'defaultconfigdevice', ...body, tenant }; devices.push(d); return d; }
+      if ((m = p.match(/^\/confd\/1\.1\/devices\/(\w+)\/synchronize$/))) { mine(m[1]); syncs.push(m[1]); return; }
+      if ((m = p.match(/^\/confd\/1\.1\/devices\/(\w+)$/))) { const d = mine(m[1]); if (method === 'PUT') { if (body.template_id && !configs[body.template_id]) throw new Error('400 template inconnu'); Object.assign(d, body); return; } return d; }
+      if ((m = p.match(/^\/confd\/1\.1\/lines\/(\d+)$/))) { const l = lines.find((x) => x.id === Number(m[1]) && x.tenant === tenant); if (!l) throw nf(); return l; }
+      if ((m = p.match(/^\/confd\/1\.1\/lines\/(\d+)\/devices\/(\w+)$/))) { lines.find((x) => x.id === Number(m[1])).device_id = m[2]; return; }
+      throw new Error(`Faux confd : ${method} ${path}`);
+    },
+    get(p, t) { return this.call('GET', p, { tenant: t }); },
+    post(p, b, t) { return this.call('POST', p, { tenant: t, body: b }); },
+    put(p, b, t) { return this.call('PUT', p, { tenant: t, body: b }); },
+    async provd(method, path, body) {
+      let m;
+      if (path === '/cfg_mgr/configs' && method === 'POST') { configs[body.config.id] = body.config; return { id: body.config.id }; }
+      if ((m = path.match(/^\/cfg_mgr\/configs\/(.+)$/))) { if (method === 'PUT') { configs[m[1]] = body.config; return; } if (!configs[m[1]]) throw nf(); return { config: configs[m[1]] }; }
+      throw new Error(`Faux provd : ${method} ${path}`);
+    },
+  };
+  return { wazo, devices, unalloc, lines, configs, syncs };
+}
+module.exports = { createProvd };

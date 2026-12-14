@@ -101,3 +101,20 @@ Pas encore fait : écouter, chuchoter ou intervenir dans un appel en cours (il
 faut d'abord définir qui en a le droit), envoi automatique des alertes par
 e-mail ou SMS, modification des renvois, des filtrages, des interceptions et des
 interphones depuis Telora.
+
+## Annuaires téléphoniques (Services > Annuaire)
+
+Un annuaire Telora crée dans le tenant du client : un `phonebook` wazo-dird
+(les contacts), une source `phonebook` qui le rend cherchable, et l'ajout de
+cette source au profil dird `default` (recherche, affichage du nom de l'appelant,
+favoris). Les postes l'interrogent par wazo-phoned (port 9498).
+
+- Contacts : prénom, nom, société, téléphone, mobile, e-mail. Telora calcule
+  `display_name` et les numéros au format international (`number_e164`,
+  `mobile_e164`) : la recherche inverse trouve l'appelant que l'opérateur
+  présente `02...` ou `+33...`.
+- Import CSV (Excel en ; ou ,, UTF-8 ou Windows-1252, 5 Mo et 5 000 contacts au
+  plus) : chaque ligne est vérifiée, les lignes refusées sont listées avec leur
+  raison. Export CSV au même format.
+- Cloisonnement : tout passe par l'en-tête `Wazo-Tenant` du client ; un
+  annuaire d'un autre client répond 404.

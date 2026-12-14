@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { authenticator } from 'otplib';
 import { toDataURL } from 'qrcode';
@@ -101,6 +101,21 @@ export class AuthService {
       this.prisma.session.update({ where: { id: u.sessionId }, data: { mfaPassed: true } }),
     ]);
     await this.audit.log({ actorId: user.id, actorName: user.name, action: user.totpEnabled ? 'Connexion' : 'Double authentification activée, connexion', ip });
+  }
+
+  // Confirmation d'une action sensible par un code frais, sans toucher à la session.
+  // Les échecs comptent comme à la connexion : 5 erreurs verrouillent le compte.
+  async confirmCode(u: AuthUser, code: string, ip: string, what: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
+    if (!user.totpSecretEnc || !user.totpEnabled) throw new ForbiddenException('Double authentification non activée');
+    if (!/^\d{6}$/.test(code) || !authenticator.check(code, open(user.totpSecretEnc))) {
+      const fails = user.failedLogins + 1;
+      await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: fails, lockedUntil: fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MS) : null } });
+      if (fails >= MAX_FAILS) await this.prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await this.audit.log({ actorId: user.id, actorName: user.name, action: `Code refusé : ${what}`, ip, ok: false });
+      throw new ForbiddenException('Code incorrect'); // 403 et non 401 : l'interface ne doit pas croire la session expirée
+    }
+    if (user.failedLogins) await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0 } });
   }
 
   async logout(u: AuthUser, ip: string) {

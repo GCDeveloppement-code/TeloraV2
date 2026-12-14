@@ -1,0 +1,10 @@
+[Unit]
+Description=Acces des telephones du bureau au Wazo de demo (table ip wazonat)
+After=network-pre.target docker.service incus.service hostfw.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/wazo-nat.nft
+ExecStop=/usr/sbin/nft delete table ip wazonat
+[Install]
+WantedBy=multi-user.target
