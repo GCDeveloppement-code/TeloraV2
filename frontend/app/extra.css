@@ -110,3 +110,36 @@ a.btn{text-decoration:none;color:inherit}
 .dcode{display:flex;gap:8px;align-items:center}.dcode .in{width:150px;letter-spacing:.2em;text-align:center}
 .dacb{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:900px){.pvl{flex-wrap:wrap}.pvf{grid-template-columns:1fr}}
+
+/* Connexion : intro phénix. Le logo Telora apparaît dans le sillage d'un phénix
+   qui traverse l'écran. Une fois par session, coupée si l'on réduit les animations. */
+.lgi{position:relative;z-index:1;flex:1;display:flex;align-items:center}
+.lgi-wait .lgi-lk{visibility:hidden}
+.lgi-lk{display:flex;align-items:center;gap:22px}
+.lgi-sym{width:72px;height:72px;flex:none;display:block}.lgi-sym .phx-anim,.lgi-sym .pha{display:block;width:100%;height:100%}
+.lgi-wm{display:block}.lgi-w{display:block;height:56px;width:auto;color:#fff}
+.lgi-v2{align-self:flex-start;margin:-2px 0 0 -16px;font:600 11px/1 Geist,system-ui,sans-serif;letter-spacing:.04em;color:#ff9c8f}
+.lgi-pp{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:12px}
+.lgi-pp .pwz{align-self:auto}.lgi-p.syn img{filter:none;opacity:1}
+.syn-l{display:inline-flex;align-items:center;gap:6px}.syn-l svg{flex:none}.lgi-p .syn-l img{height:16px}
+.lgi-sky{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
+.lgi-trail{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lgi-trail path{fill:none;stroke-linecap:round;stroke-dasharray:240 1500;opacity:0;animation:lgi-tr 2.8s cubic-bezier(.4,.05,.45,1) .2s both}
+.lgi-trail .g{stroke:#f08a5d;stroke-opacity:.35;stroke-width:14;filter:blur(6px)}.lgi-trail .c{stroke:url(#lgi-tg);stroke-width:3}
+.lgi-bird{position:absolute;left:0;top:0;offset-rotate:auto;offset-anchor:69% 67%;opacity:0;filter:drop-shadow(0 0 18px rgba(240,138,93,.55)) drop-shadow(0 0 4px rgba(255,200,160,.5));animation:lgi-fly 2.8s cubic-bezier(.4,.05,.45,1) .2s both}
+.lgi-bird img{display:block;width:340px;height:auto}
+.lgi-spk{position:absolute;left:0;top:0;border-radius:50%;background:#f6a06e;box-shadow:0 0 8px 2px rgba(240,138,93,.7);offset-anchor:50% 50%;opacity:0;animation:lgi-spk 2.8s cubic-bezier(.4,.05,.45,1) both}
+.lgi-play .lgi-wm{-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 38%,transparent 62%,transparent 100%);mask-image:linear-gradient(90deg,#000 0%,#000 38%,transparent 62%,transparent 100%);-webkit-mask-size:300% 100%;mask-size:300% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:0% 0;mask-position:0% 0;animation:lgi-wp .85s cubic-bezier(.35,0,.5,1) 1.08s both,lgi-wg 1.6s ease-out 1.08s both}
+.lgi-play .lgi-sym{animation:lgi-rg .8s cubic-bezier(.2,.8,.2,1) 1.75s both}
+.lgi-play .lgi-v2{animation:lgi-pop .45s cubic-bezier(.34,1.56,.64,1) 2.05s both}
+.lgi-play~.lgi-pp .lgi-p{animation:lgi-up .6s cubic-bezier(.2,.8,.2,1) 2.75s both}.lgi-play~.lgi-pp .lgi-p+.lgi-p{animation-delay:2.87s}
+@keyframes lgi-fly{0%{offset-distance:0%;opacity:1;transform:scale(.8)}45%{transform:scale(1.08)}100%{offset-distance:100%;opacity:1;transform:scale(.7)}}
+@keyframes lgi-spk{0%{offset-distance:0%;opacity:0;transform:none}8%{opacity:.95}100%{offset-distance:100%;opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2)}}
+@keyframes lgi-tr{0%{stroke-dashoffset:240;opacity:.9}70%{opacity:.9}100%{stroke-dashoffset:-760;opacity:0}}
+@keyframes lgi-wp{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0% 0;mask-position:0% 0}}
+@keyframes lgi-wg{0%,30%{filter:drop-shadow(0 0 14px rgba(240,138,93,.95))}100%{filter:drop-shadow(0 0 0 rgba(240,138,93,0))}}
+@keyframes lgi-rg{from{opacity:0;transform:rotate(-120deg) scale(.5)}}
+@keyframes lgi-pop{from{opacity:0;transform:translateY(6px) scale(.6)}}
+@keyframes lgi-up{from{opacity:0;transform:translateY(14px)}}
+@media (max-width:760px){.lgi-sym{width:46px;height:46px}.lgi-w{height:34px}.lgi-lk{gap:14px}.lgi-v2{margin-left:-10px;font-size:10px}.lgi-bird img{width:220px}}
+@media (prefers-reduced-motion:reduce){.lgi *,.lgi-pp *{animation:none!important}}
