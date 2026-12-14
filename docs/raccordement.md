@@ -1,6 +1,7 @@
-# Raccordement opérateur : trunks et sorties
+# Trunk : trunks et sorties
 
-Écran « Raccordement opérateur » de la fiche client, réservé aux équipes GC.
+Écran « Trunk » de la fiche client (anciennement « Raccordement opérateur »),
+réservé aux équipes GC.
 Tout ce qui y est fait part tout de suite dans Wazo (pas de brouillon) et est
 tracé dans le journal des actions.
 
@@ -23,7 +24,8 @@ Un poste qui compose un numéro externe, et aussi un renvoi vers un portable
 | --- | --- |
 | Contexte sortant | `POST /contexts` type `outcall`, puis `PUT /contexts/{interne}/contexts` (liste complète, relue avant) |
 | Trunk | `POST /trunks` (contexte entrant du client, format du numéro présenté) + `POST /endpoints/sip` + `PUT /trunks/{id}/endpoints/sip/{uuid}` |
-| Modèle SIP du trunk | `registration_trunk` du tenant (avec enregistrement) ou `global` (sans) |
+| Modèles parents du trunk | `global` puis `registration_trunk` du tenant (avec enregistrement), `global` seul sinon ; modifiables dans Avancé |
+| Contexte du trunk | toujours un contexte d'appels entrants (`incall`) du client, jamais l'interne ni le sortant |
 | Transport | `GET /sip/transports` : `transport-udp`, `-tcp`, `-tls` (seul UDP existe par défaut) |
 | Statut d'enregistrement | wazo-calld `GET /calld/1.0/trunks` (`registered`, `current_call_count`) |
 | Sortie | `outcalls` (name, enabled) |
@@ -33,20 +35,73 @@ Un poste qui compose un numéro externe, et aussi un renvoi vers un portable
 Le mot de passe SIP ne quitte jamais Wazo : l'écran affiche « Défini », un champ
 vide garde le mot de passe actuel. Il n'apparaît pas non plus dans le journal.
 
-### Options SIP posées sur un trunk
+## Fiche d'un trunk : Trunk, Codecs, Avancé
 
-- endpoint : `allow` (codecs), `language fr_FR`, `dtmf_mode rfc4733`, `direct_media no`,
-  `rtp_symmetric`, `force_rport`, `rewrite_contact`, `from_domain`, `send_pai`,
-  `trust_id_outbound`, `send_diversion` (renvois), `from_user` si demandé.
-- aor : `contact sip:serveur:port`, `qualify_frequency 60`.
-- identify : `match serveur`.
-- registration : `client_uri`, `server_uri`, `contact_user`, `expiration 300`,
-  `line yes` (les appels entrants sont reconnus par la ligne enregistrée), `transport`.
-- `outbound_auth` et `registration_outbound_auth` : identifiant et mot de passe.
+- **Trunk** : le formulaire court du modèle d'opérateur, rien d'autre.
+  - UNYC : identifiant SIP, mot de passe SIP, numéro du trunk, numéro présenté
+    (facultatif, sinon le numéro du trunk).
+  - Orange : serveur, numéro du trunk, numéro présenté (reconnu par l'adresse IP,
+    sans enregistrement).
+  - Autre : serveur, identifiant SIP, mot de passe, numéro du trunk, numéro présenté.
+- **Codecs** : ordre de préférence au glisser-déposer (ou flèches haut et bas).
+  Par défaut G.711 A-law, puis G.711 u-law, puis G.722 (`allow = !all,alaw,ulaw,g722`).
+- **Avancé** : tous les réglages, rangés par thème (Connexion, Enregistrement,
+  Authentification, Identification des appels entrants, Numéro présenté, En-têtes
+  SIP, Média et codecs, NAT, Minuteries, DTMF), puis « Options PJSIP » : un éditeur
+  libre clé/valeur par section (`endpoint`, `aor`, `auth`, `outbound_auth`,
+  `registration`, `registration_outbound_auth`, `identify`) avec la liste des clés
+  connues en autocomplétion. Un champ vide reprend la valeur du modèle (affichée
+  en grisé) ; dans l'éditeur libre, une valeur vide retire l'option du modèle.
 
-Le mode expert ajoute des options brutes (une par ligne, `clé = valeur`) qui
-remplacent celles de même clé. Les clés gérées par Telora (`type`, `auth`,
-`outbound_auth`, `aors`, `endpoint`, `transport`, `context`, mots de passe) sont refusées.
+Correspondance avec les onglets d'un Yeastar : Basic = Trunk + Connexion ;
+Advanced = Enregistrement, Minuteries, NAT, DTMF, Média ; DIDs/DDIs et Inbound
+Caller ID Reformatting = Identification des appels entrants (les numéros entrants
+eux-mêmes restent dans « Numéros entrants ») ; Outbound Caller ID = Numéro
+présenté ; SIP Headers = En-têtes SIP.
+
+### Ce que Telora écrit dans Wazo
+
+Les paramètres produisent les options du modèle ; les réglages avancés sont des
+**surcharges** par section (même clé = remplacée, valeur vide = retirée). À la
+lecture, les surcharges sont l'écart entre Wazo et le modèle : rien n'est rangé
+ailleurs que dans Wazo, et un trunk modifié à la main dans Wazo affiche ses
+différences dans Avancé. Les options posées dans Wazo que Telora ne gère pas
+(par exemple `set_var`) sont affichées « Réglé dans Wazo » et gardées telles quelles.
+
+Modèle UNYC (repris d'un trunk Wazo en service ; `<id>` = identifiant SIP du client,
+`<num>` = numéro du trunk, tous deux propres au client) :
+
+| Section | Options |
+| --- | --- |
+| trunk | label = numéro du trunk, `transport-udp`, modèles `global` + `registration_trunk`, contexte entrant du client |
+| endpoint | `allow = !all,alaw,ulaw,g722`, `contact_user = <id>`, `identify_by = header,username` |
+| aor | `contact = sip:<id>@sippbx.eqinoxe.com` |
+| identify | `match = sippbx.eqinoxe.com`, `match_header = Contact: /<sip:<num>@.*>/` |
+| registration | `line = yes`, `outbound_proxy = sip:sippbx.eqinoxe.com\;lr`, `contact_user = <num>`, `server_uri = sip:pbx.eqinoxe.com:5060`, `expiration = 600`, `client_uri = sip:<id>@pbx.eqinoxe.com:5060` |
+| outbound_auth, registration_outbound_auth | `username = <id>`, mot de passe |
+
+Proxy de secours (`sippbx2.eqinoxe.com`, proposé dans Avancé) : ajouté à
+`identify match`, pour reconnaître les appels qui arrivent par lui. Pour sortir
+par lui, le mettre en proxy sortant (pas de bascule automatique en PJSIP).
+
+Le numéro présenté du trunk sert de numéro présenté par défaut des nouvelles
+sorties (Wazo le porte sur les motifs de la sortie) ; « Tester » signale une
+sortie qui présente un autre numéro que celui de son trunk principal.
+
+### Sécurité
+
+- Clés modifiables sur **liste blanche** par section. Refusées : `type`, `context`,
+  `subscribe_context`, `set_var`, `transport`, `aors`, `auth`, `outbound_auth`,
+  `endpoint`, les mots de passe, et tout ce qui n'est pas dans la liste
+  (`backend/src/ops/trunk.rules.ts`, `KNOWN`).
+- Valeurs : une ligne, 255 caractères au plus, pas de guillemet ni de caractère de
+  contrôle, « ; » seulement échappé (`\;`), nombres contrôlés, `match` limité à
+  des adresses, réseaux ou noms d'hôte. 60 options au plus par section.
+- Contexte du trunk limité aux contextes d'appels entrants du client ; modèles
+  parents et transport limités à ceux qui existent dans Wazo.
+- Le mot de passe SIP ne quitte jamais Wazo et n'apparaît pas dans le journal ;
+  chaque création ou modification est tracée avec avant et après (réglages
+  avancés compris).
 
 ## Nouveau client
 
@@ -95,26 +150,16 @@ Modèles proposés :
 
 ## Brancher un trunk UNYC, pas à pas
 
-À demander à UNYC pour le client (fiche de raccordement du trunk SIP) :
+À relever sur la fiche UNYC (Atlas) du trunk du client : identifiant SIP, mot de
+passe SIP, numéro du trunk et, s'il diffère, le numéro à présenter. Les serveurs
+(`pbx.eqinoxe.com`, `sippbx.eqinoxe.com`, `sippbx2.eqinoxe.com`) sont dans le modèle.
 
-- le serveur (proxy / registrar) et son port, le transport (UDP, TCP ou TLS) ;
-- l'identifiant et le mot de passe SIP, et l'identifiant d'authentification s'il diffère ;
-- si le compte s'enregistre (cas courant) ou s'il est reconnu par l'adresse IP
-  publique du serveur Wazo (à leur communiquer) ;
-- les numéros (SDA) rattachés au trunk et le numéro principal à présenter ;
-- le format attendu du numéro présenté (0X national ou +33) et l'en-tête qui le
-  porte (From, P-Asserted-Identity) ; s'il faut l'identifiant dans le From ;
-- les codecs acceptés (G.711 A en général) ;
-- les adresses IP de leurs serveurs, pour le pare-feu du serveur Wazo (SIP et RTP).
-
-Dans Telora :
-
-1. Fiche client, Raccordement opérateur, « Tester » : vérifier que le contexte
-   sortant est en place (sinon « Réparer »).
-2. « + Trunk », modèle UNYC : serveur, port, transport, identifiant, mot de
-   passe, numéro principal, format du numéro, codecs. Enregistrer.
+1. Fiche client, Trunk, « Tester » : vérifier que le contexte sortant est en
+   place (sinon « Réparer »).
+2. « + Trunk », UNYC : identifiant SIP, mot de passe SIP, numéro du trunk,
+   numéro présenté si besoin. Enregistrer.
 3. Attendre quelques secondes, « Relire » : le point vert indique que le trunk
-   est enregistré. Rouge : identifiants, serveur ou pare-feu.
+   est enregistré. Rouge : identifiant, mot de passe ou pare-feu.
 4. Ouvrir la sortie (ou « + Sortie ») : ajouter le trunk UNYC, glisser un
    trunk de secours sous lui si besoin, vérifier le numéro présenté.
 5. Pour les appels entrants : créer les numéros dans Numéros entrants (contexte
@@ -130,3 +175,8 @@ Dans Telora :
 - wazo-calld ne connaît un nouveau trunk qu'après le rechargement d'Asterisk
   (automatique) : le statut peut rester inconnu quelques secondes.
 - Les trunks non SIP (custom, IAX) sont affichés mais se règlent dans Wazo.
+- Sur un trunk existant relevé chez A2L, `client_uri` portait un autre identifiant
+  que l'authentification. Telora met l'identifiant SIP partout ; un tel trunk
+  affiche `client_uri` en surcharge dans Avancé et la garde tant qu'on ne la retire pas.
+- Le statut d'enregistrement vient de wazo-calld, qui rapproche l'enregistrement
+  Asterisk du trunk : à confirmer sur le vrai Wazo avec `outbound_proxy` et `line`.

@@ -62,7 +62,7 @@ with sync_playwright() as p:
             ('Utilisateurs', 'Filtrage d’appels', 'filt'), ('Features', 'Standard', 'sb'), ('Features', 'Interception', 'pick'), ('Services', 'Conférences', 'conf'), ('Services', 'Parking', 'park'),
             ('Services', 'Interphone', 'page'), ('Services', 'Annuaire', 'dir'), ('Services', 'Fax', 'fax'), ('Services', 'Codes de service', 'codes'), ('Activité', 'En direct', 'live'),
             ('Activité', 'Journal d’appels', 'cdr'), ('Activité', 'Enregistrements', 'rec'), ('Activité', 'Rapports', 'stats'), ('Sécurité', 'Droits d’appel', 'perm'),
-            ('Sécurité', 'Liste noire', 'block'), ('Sécurité', 'Alertes', 'alerts'), ('Raccordement opérateur', None, 'trunks')]
+            ('Sécurité', 'Liste noire', 'block'), ('Sécurité', 'Alertes', 'alerts'), ('Trunk', None, 'trunks')]
     for g, t, k in tabs:
         sub(g, t)
         txt = pg.locator('.tab2').first.inner_text()
@@ -110,18 +110,51 @@ with sync_playwright() as p:
     pg.locator('.alN', has_text='plus d’une heure').click(); pg.wait_for_timeout(800)
     check(pg.locator('.tle', has_text='plus d’une heure').count() >= 1, 'alerte activée et détectée')
 
-    # ===== Raccordement opérateur : diagnostic, réparation, trunk, sortie, test =====
-    sub('Raccordement opérateur')
+    # ===== Trunk : diagnostic, réparation, trunk UNYC simple, codecs, avancé, sortie, test =====
+    sub('Trunk')
+    check(pg.locator('.rail .mi', has_text='Raccordement').count() == 0, 'menu : « Trunk » remplace « Raccordement opérateur »')
     pg.get_by_role('button', name='Tester').click(); pg.wait_for_timeout(900)
-    check(pg.locator('.rk-res.bad').count() == 1, 'raccordement : problèmes détectés sans contexte sortant')
+    check(pg.locator('.rk-res.bad').count() == 1, 'trunk : problèmes détectés sans contexte sortant')
     pg.locator('.rk-res').get_by_role('button', name='Réparer').click(); pg.wait_for_timeout(1500)
-    pg.locator('.rk-add', has_text='Trunk').click(); pg.wait_for_timeout(400)
-    pg.get_by_label('Serveur').fill('sip.operateur.test')
-    pg.get_by_label('Identifiant', exact=True).fill('0241873012')
-    pg.get_by_label('Mot de passe', exact=True).fill('Secr3t-Pass')
-    pg.locator('.edf').get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(900)
-    check(pg.locator('.rk-trk .node', has_text='sip.operateur.test').count() == 1, 'trunk créé')
+    pg.locator('.rk-add', has_text='Trunk').click(); pg.wait_for_timeout(500)
+    check(pg.get_by_role('radio', name='UNYC').get_attribute('aria-checked') == 'true', 'UNYC proposé par défaut')
+    check(pg.locator('.edb input').count() == 4, f'formulaire UNYC : 4 champs ({pg.locator(".edb input").count()})')
+    pg.get_by_label('Identifiant SIP').fill('SIPTEST0001')
+    pg.get_by_label('Mot de passe SIP').fill('Secr3t-Pass')
+    pg.get_by_label('Numéro du trunk').fill('02 41 87 30 99')
+    shot('trunk_simple')
+    # Codecs : les trois de base dans l'ordre, glisser-déposer, retour aux codecs de base
+    pg.get_by_role('tab', name='Codecs').click(); pg.wait_for_timeout(500)
+    cods = lambda: [t.strip() for t in pg.locator('.rk-cod .rk-it b').all_inner_texts()]
+    check(cods() == ['G.711 A-law', 'G.711 u-law', 'G.722'], f'codecs de base par défaut ({cods()})')
+    pg.locator('.rk-cod .rk-it').nth(2).drag_to(pg.locator('.rk-cod .rk-it').nth(0)); pg.wait_for_timeout(500)
+    check(cods()[0] == 'G.722', f'codec glissé en premier ({cods()})')
+    shot('trunk_codecs')
+    pg.get_by_role('button', name='Codecs de base').click(); pg.wait_for_timeout(400)
+    check(cods() == ['G.711 A-law', 'G.711 u-law', 'G.722'], 'retour aux codecs de base')
+    # Avancé : modèle UNYC visible, option libre ajoutée
+    pg.get_by_role('tab', name='Avancé').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.edw.rk-wide').count() == 1, 'fiche élargie pour Avancé')
+    check(pg.get_by_label('Proxy sortant', exact=True).input_value() == 'sippbx.eqinoxe.com', 'proxy sortant UNYC rempli par le modèle')
+    for th in ['Enregistrement', 'Authentification', 'Identification des appels entrants', 'Numéro présenté', 'En-têtes SIP', 'Média et codecs', 'NAT', 'Minuteries', 'DTMF', 'Options PJSIP']:
+        check(pg.locator('.rk-thh', has_text=th).count() >= 1, f'avancé : thème {th}')
+    pg.locator('.rk-thh', has_text='Enregistrement').click(); pg.wait_for_timeout(700)
+    exp = pg.locator('.rk-lbl', has_text='Durée (s)').locator('input').get_attribute('placeholder')
+    check(exp == '600', f'avancé : durée d’enregistrement du modèle ({exp})')
+    pg.locator('.rk-thh', has_text='Options PJSIP').click(); pg.wait_for_timeout(400)
+    pg.locator('.rk-raw', has_text='Endpoint').get_by_role('button', name='Option', exact=True).click()
+    pg.get_by_label('Option Endpoint').fill('language'); pg.get_by_label('Valeur language').fill('fr_FR')
+    shot('trunk_avance')
+    pg.get_by_role('tab', name='Trunk', exact=True).click(); pg.wait_for_timeout(300)
+    pg.locator('.edf').get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(1200)
+    check(pg.locator('.rk-trk .node', has_text='02 41 87 30 99').count() == 1, 'trunk UNYC créé avec le formulaire simple')
     check('Secr3t-Pass' not in pg.content(), 'mot de passe SIP jamais renvoyé au navigateur')
+    pg.locator('.rk-trk .node', has_text='02 41 87 30 99').click(); pg.wait_for_timeout(500)
+    check(pg.get_by_label('Mot de passe SIP').get_attribute('placeholder') == 'Défini', 'mot de passe affiché « Défini »')
+    pg.get_by_role('tab', name='Avancé').click(); pg.wait_for_timeout(600)
+    pg.locator('.rk-thh', has_text='Options PJSIP').click(); pg.wait_for_timeout(400)
+    check(pg.get_by_label('Valeur language').input_value() == 'fr_FR', 'option avancée enregistrée dans Wazo et relue')
+    pg.locator('.edh').get_by_role('button', name='Fermer').click(); pg.wait_for_timeout(600)
     pg.locator('.rk-add', has_text='Sortie').click(); pg.wait_for_timeout(400)
     pg.locator('.edf').get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(1500)
     check(pg.locator('.rk-flow').count() == 1, 'sortie créée avec le trunk')

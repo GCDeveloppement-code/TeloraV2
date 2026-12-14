@@ -1,48 +1,20 @@
 'use client';
-// Raccordement opérateur d'un client (équipes GC) : trunks SIP, sorties et
-// leurs motifs, autorisations à risque, test de bout en bout. Données lues et
-// écrites en direct dans Wazo par /clients/:id/raccordement.
+// Trunk d'un client (équipes GC) : trunks SIP, sorties et leurs motifs,
+// autorisations à risque, test de bout en bout. Données lues et écrites en
+// direct dans Wazo par /clients/:id/raccordement. Fiche du trunk : TrunkEditor.
 import './raccordement.css';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, FlaskConical, GripVertical, HelpCircle, Loader2, Lock, Network, Plus, RefreshCw, Route, Save, ShieldAlert,
+  AlertTriangle, CheckCircle2, FlaskConical, GripVertical, Loader2, Lock, Network, Plus, RefreshCw, Route, Save, ShieldAlert,
   Trash2, Users, Wrench, X, XCircle,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { Dot, Ed, Lbl, Q, Sw, useDrag, type Tr } from './rk-ui';
+import { TrunkEd, freshTrunk, loadTrunk } from './TrunkEditor';
 
-type Tr = any; type Oc = any;
-const MODELS: Record<string, { l: string; register: boolean; cidFormat: string }> = {
-  unyc: { l: 'UNYC', register: true, cidFormat: 'national' }, orange: { l: 'Orange', register: false, cidFormat: '+E164' }, generic: { l: 'Autre', register: true, cidFormat: 'national' },
-};
-const CODECS: [string, string][] = [['alaw', 'G.711 A'], ['ulaw', 'G.711 µ'], ['g722', 'G.722'], ['g729', 'G.729'], ['opus', 'Opus']];
-const CIDF: [string, string][] = [['national', '02…'], ['+E164', '+33…'], ['E164', '33…']];
-const SECS: [string, string][] = [['endpoint', 'Endpoint'], ['aor', 'AOR'], ['registration', 'Registration'], ['identify', 'Identify']];
+type Oc = any;
+const fmt = (s: string) => { const d = (s || '').replace(/\D/g, ''); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, '$1 ') : s; };
 const digits = (s: string) => (s || '').replace(/\D/g, '');
-const fmt = (s: string) => { const d = digits(s); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, '$1 ') : s; };
-
-function Q({ t }: { t: string }) { return <span className="rk-q" title={t} aria-label={t} tabIndex={0}><HelpCircle size={13} /></span>; }
-function Sw({ on, set, label, disabled }: { on: boolean; set: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return <button type="button" className={`swo ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => set(!on)}><i /></button>;
-}
-function Dot({ t }: { t: Tr }) {
-  const k = !t.register ? '' : t.status === null ? '' : t.status.registered ? 'ok' : 'off';
-  const l = !t.register ? 'Sans enregistrement' : t.status === null ? 'Statut inconnu' : t.status.registered ? 'Enregistré' : 'Non enregistré';
-  return <span className={`rk-dot ${k}`} title={l} aria-label={l} />;
-}
-// Liste réordonnable au glisser-déposer.
-function useDrag(list: number[], onMove: (l: number[]) => void) {
-  const [src, setSrc] = useState<number | null>(null); const [hot, setHot] = useState<number | null>(null);
-  const props = (id: number) => ({
-    draggable: true,
-    onDragStart: (e: React.DragEvent) => { setSrc(id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(id)); },
-    onDragEnd: () => { setSrc(null); setHot(null); },
-    onDragOver: (e: React.DragEvent) => { if (src !== null && src !== id) { e.preventDefault(); setHot(id); } },
-    onDragLeave: () => setHot((h) => (h === id ? null : h)),
-    onDrop: (e: React.DragEvent) => { e.preventDefault(); if (src === null || src === id) return; const l = list.filter((x) => x !== src); l.splice(l.indexOf(id), 0, src); setSrc(null); setHot(null); onMove(l); },
-    cls: `${src === id ? 'dg-src' : ''} ${hot === id ? 'dz-hot' : ''}`,
-  });
-  return props;
-}
 
 export function Raccordement({ id, say }: { id: string; say: (t: string) => void }) {
   const base = `/clients/${id}/raccordement`;
@@ -72,14 +44,16 @@ export function Raccordement({ id, say }: { id: string; say: (t: string) => void
   if (!d) return <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p>;
   const T = new Map<number, Tr>(d.trunks.map((t: Tr) => [t.id, t]));
 
-  const newTrunk = () => setEd({ k: 'trunk', f: { id: null, label: 'UNYC', model: 'unyc', host: '', port: 5060, transport: 'udp', username: '', authUser: '', password: '', register: true, callerId: fmt(d.mainNumber), codecs: ['alaw'], cidFormat: 'national', fromUser: false, fromDomain: '', expert: { endpoint: '', aor: '', registration: '', identify: '' }, hasPassword: false, x: false } });
-  const editTrunk = (t: Tr) => setEd({ k: 'trunk', f: { ...t, password: '', callerId: fmt(t.callerId), x: false, expert: { endpoint: '', aor: '', registration: '', identify: '', ...t.expert } } });
-  const newOut = () => setEd({ k: 'out', f: { id: null, name: d.outcalls.length ? '' : 'Sortie principale', enabled: true, presets: d.presets.filter((p: any) => p.def).map((p: any) => p.k), outPrefix: '', custom: [], callerId: fmt(d.mainNumber), trunkIds: d.trunks.slice(0, 1).map((t: Tr) => t.id), x: false } });
+  const newTrunk = () => setEd({ k: 'trunk', f: freshTrunk(d, 'unyc') });
+  const editTrunk = (t: Tr) => setEd({ k: 'trunk', f: loadTrunk(t) });
+  // Numéro présenté d'une nouvelle sortie : celui du trunk principal, sinon le numéro principal du client.
+  const t0 = d.trunks[0];
+  const newOut = () => setEd({ k: 'out', f: { id: null, name: d.outcalls.length ? '' : 'Sortie principale', enabled: true, presets: d.presets.filter((p: any) => p.def).map((p: any) => p.k), outPrefix: '', custom: [], callerId: fmt(t0?.callerId || t0?.number || d.mainNumber), trunkIds: d.trunks.slice(0, 1).map((t: Tr) => t.id), x: false } });
   const editOut = (o: Oc) => setEd({ k: 'out', f: { ...o, custom: o.custom.map((p: any) => ({ exten: p.exten, strip: p.strip, ext: p.ext })), x: o.custom.length > 0 } });
   const order = (o: Oc, ids: number[]) => run('ord', 'Ordre des trunks enregistré', () => api(`${base}/sorties/${o.id}/trunks`, { method: 'PUT', body: { trunkIds: ids } }));
 
   return (
-    <div className={`rk ${ed ? 'open' : ''}`}>
+    <div className={`rk ${ed ? 'open' : ''} ${ed?.k === 'trunk' && ed.f.tab === 'adv' ? 'wide' : ''}`}>
       <div className="rk-bar">
         <input className="in rk-num mono" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" aria-label="Numéro à tester" onKeyDown={(e) => e.key === 'Enter' && test()} />
         <button className="btn pri sm2" disabled={!!busy} onClick={test}>{busy === 'test' ? <Loader2 size={14} className="spin" /> : <FlaskConical size={14} />}Tester</button>
@@ -114,7 +88,7 @@ export function Raccordement({ id, say }: { id: string; say: (t: string) => void
             {d.trunks.map((t: Tr) => (
               <button key={t.id} className={`node ${t.outcalls.length ? 't-call' : 't-ext'}`} onClick={() => editTrunk(t)}>
                 <span className="ni"><Network size={16} /></span>
-                <span className="nt"><span className="pk">{MODELS[t.model]?.l ?? 'Autre'}</span><b>{t.label}</b><small className="mono">{t.host ? `${t.host}:${t.port}` : 'Non SIP'}</small></span><Dot t={t} /></button>))}
+                <span className="nt"><span className="pk">{d.sip.models[t.model]?.l ?? 'Autre'}</span><b>{t.label}</b><small className="mono">{!t.sip ? 'Non SIP' : t.number ? fmt(t.number) : t.host}</small></span><Dot t={t} /></button>))}
             <button className="node rk-add" onClick={newTrunk}><Plus size={16} />Trunk</button>
           </div>
 
@@ -139,7 +113,7 @@ export function Raccordement({ id, say }: { id: string; say: (t: string) => void
         </section>
       </div>
 
-      {ed?.k === 'trunk' && <TrunkEd f={ed.f} set={(f) => setEd({ k: 'trunk', f })} busy={busy} close={() => setEd(null)}
+      {ed?.k === 'trunk' && <TrunkEd f={ed.f} set={(f) => setEd({ k: 'trunk', f })} d={d} base={base} busy={busy} close={() => setEd(null)}
         save={(b) => run('save', ed.f.id ? 'Trunk enregistré' : 'Trunk créé', () => api(ed.f.id ? `${base}/trunks/${ed.f.id}` : `${base}/trunks`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)}
         del={() => confirm(`Supprimer le trunk ${ed.f.label} ?`) && run('del', 'Trunk supprimé', () => api(`${base}/trunks/${ed.f.id}`, { method: 'DELETE' }), true)} />}
       {ed?.k === 'out' && <OutEd f={ed.f} set={(f) => setEd({ k: 'out', f })} d={d} busy={busy} close={() => setEd(null)}
@@ -151,7 +125,7 @@ export function Raccordement({ id, say }: { id: string; say: (t: string) => void
 
 // Schéma d'une sortie : postes, sortie, trunks dans l'ordre (glisser pour réordonner).
 function OutFlow({ o, T, ctx, onOpen, onOpenTrunk, onOrder }: { o: Oc; T: Map<number, Tr>; ctx: string | null; onOpen: () => void; onOpenTrunk: (t: Tr) => void; onOrder: (ids: number[]) => void }) {
-  const drag = useDrag(o.trunks, onOrder);
+  const drag = useDrag<number>(o.trunks, onOrder);
   const chips = [...o.presets.map((k: string) => ({ urg: 'Urgences', fr: 'France', free: '080x', eu: 'Europe', prem: 'Surtaxés', world: 'Monde' } as any)[k] ?? k), ...o.custom.map((p: any) => p.exten)];
   return (
     <div className="flow rk-flow">
@@ -174,65 +148,9 @@ function OutFlow({ o, T, ctx, onOpen, onOpenTrunk, onOrder }: { o: Oc; T: Map<nu
   );
 }
 
-function Ed({ icon, title, sub, close, children, foot }: { icon: React.ReactNode; title: string; sub?: React.ReactNode; close: () => void; children: React.ReactNode; foot: React.ReactNode }) {
-  return (
-    <div className="edw" role="dialog" aria-label={title}>
-      <div className="edp">
-        <div className="edh"><span className="ni big">{icon}</span><div className="edtt"><h2>{title}</h2>{sub}</div><button className="ib" onClick={close} aria-label="Fermer"><X size={16} /></button></div>
-        <div className="edb">{children}</div>
-        <div className="edf"><div className="edfr">{foot}</div></div>
-      </div>
-    </div>
-  );
-}
-const Lbl = ({ l, q, children }: { l: string; q?: string; children: React.ReactNode }) => <label className="rk-lbl"><span>{l}{q && <Q t={q} />}</span>{children}</label>;
-
-function TrunkEd({ f, set, busy, close, save, del }: { f: any; set: (f: any) => void; busy: string; close: () => void; save: (b: any) => void; del: () => void }) {
-  const up = (p: any) => set({ ...f, ...p });
-  const pick = (m: string) => up({ model: m, ...(f.id ? {} : { register: MODELS[m].register, cidFormat: MODELS[m].cidFormat, label: f.label || MODELS[m].l }) });
-  const body = () => ({ label: f.label.trim(), model: f.model, host: f.host.trim(), port: Number(f.port), transport: f.transport, username: f.username.trim(), authUser: f.authUser?.trim() ?? '',
-    password: f.password, register: f.register, callerId: f.callerId, codecs: f.codecs, cidFormat: f.cidFormat, fromUser: f.fromUser, fromDomain: f.fromDomain?.trim() ?? '', expert: f.expert });
-  const ok = f.label.trim().length >= 2 && f.host.trim() && f.codecs.length && (!f.register || f.username.trim()) && (f.id || !f.username.trim() || f.password.length >= 8);
-  return (
-    <Ed icon={<Network size={20} />} title={f.id ? f.label : 'Nouveau trunk'} close={close}
-      sub={f.id && f.register ? <span className={`edst ${f.status?.registered ? '' : 'err'}`}><i />{f.status === null ? 'Statut inconnu' : f.status.registered ? 'Enregistré' : 'Non enregistré'}</span> : undefined}
-      foot={<>{f.id && <button className="btn dan2" disabled={!!busy} onClick={del}><Trash2 size={15} />Supprimer</button>}<span className="xsp" />
-        <button className="btn pri" disabled={!ok || !!busy} onClick={() => save(body())}>{busy === 'save' ? <Loader2 size={15} className="spin" /> : <Save size={15} />}Enregistrer</button></>}>
-      <div className="eds"><h3>Opérateur</h3>
-        <span className="seg" style={{ marginBottom: 12 }}>{Object.entries(MODELS).map(([k, m]) => <button key={k} className={f.model === k ? 'on' : ''} onClick={() => pick(k)}>{m.l}</button>)}</span>
-        <Lbl l="Nom"><input className="in" value={f.label} maxLength={64} onChange={(e) => up({ label: e.target.value })} /></Lbl>
-        <div className="rk-two">
-          <Lbl l="Serveur"><input className="in mono" value={f.host} onChange={(e) => up({ host: e.target.value.replace(/^sips?:/i, '').trim() })} placeholder="sip.operateur.fr" /></Lbl>
-          <Lbl l="Port"><input className="in mono" inputMode="numeric" value={f.port} onChange={(e) => up({ port: e.target.value.replace(/\D/g, '').slice(0, 5) })} /></Lbl>
-        </div>
-        <Lbl l="Transport"><span className="seg">{['udp', 'tcp', 'tls'].map((t) => <button key={t} className={f.transport === t ? 'on' : ''} onClick={() => up({ transport: t, port: t === 'tls' && Number(f.port) === 5060 ? 5061 : t !== 'tls' && Number(f.port) === 5061 ? 5060 : f.port })}>{t.toUpperCase()}</button>)}</span></Lbl>
-      </div>
-      <div className="eds"><h3>Compte</h3>
-        <div className="vor"><span className="vol"><b>Enregistrement</b></span><Sw on={f.register} set={(v) => up({ register: v })} label="Enregistrement" /></div>
-        <Lbl l="Identifiant"><input className="in mono" value={f.username} autoComplete="off" onChange={(e) => up({ username: e.target.value.trim() })} /></Lbl>
-        <Lbl l="Mot de passe"><input className="in" type="password" autoComplete="new-password" value={f.password} onChange={(e) => up({ password: e.target.value })} placeholder={f.hasPassword ? 'Défini' : ''} /></Lbl>
-      </div>
-      <div className="eds"><h3>Appels</h3>
-        <Lbl l="Numéro principal"><input className="in mono" value={f.callerId} onChange={(e) => up({ callerId: e.target.value })} placeholder="02 41 00 00 00" /></Lbl>
-        <Lbl l="Format du numéro présenté" q="Format attendu par l’opérateur pour le numéro présenté"><span className="seg">{CIDF.map(([k, l]) => <button key={k} className={f.cidFormat === k ? 'on' : ''} onClick={() => up({ cidFormat: k })}>{l}</button>)}</span></Lbl>
-        <Lbl l="Codecs"><span className="rk-chips">{CODECS.map(([k, l]) => <button key={k} type="button" className={`chip pick ${f.codecs.includes(k) ? 'on' : ''}`} aria-pressed={f.codecs.includes(k)}
-          onClick={() => up({ codecs: f.codecs.includes(k) ? f.codecs.filter((c: string) => c !== k) : [...f.codecs, k] })}>{l}</button>)}</span></Lbl>
-      </div>
-      <div className="eds"><div className="vor"><span className="vol"><b>Mode expert</b></span><Sw on={f.x} set={(v) => up({ x: v })} label="Mode expert" /></div>
-        {f.x && (<>
-          <Lbl l="Identifiant d’authentification"><input className="in mono" value={f.authUser ?? ''} onChange={(e) => up({ authUser: e.target.value.trim() })} placeholder={f.username} /></Lbl>
-          <Lbl l="Domaine SIP"><input className="in mono" value={f.fromDomain ?? ''} onChange={(e) => up({ fromDomain: e.target.value.trim() })} placeholder={f.host} /></Lbl>
-          <div className="vor"><span className="vol"><b>Identifiant dans l’en-tête From</b></span><Sw on={f.fromUser} set={(v) => up({ fromUser: v })} label="Identifiant dans From" /></div>
-          {SECS.map(([k, l]) => <Lbl key={k} l={l} q="Une option par ligne : clé = valeur"><textarea className="in rk-ta" spellCheck={false} value={f.expert[k] ?? ''} onChange={(e) => up({ expert: { ...f.expert, [k]: e.target.value } })} /></Lbl>)}
-        </>)}
-      </div>
-    </Ed>
-  );
-}
-
 function OutEd({ f, set, d, busy, close, save, del }: { f: any; set: (f: any) => void; d: any; busy: string; close: () => void; save: (b: any) => void; del: () => void }) {
   const up = (p: any) => set({ ...f, ...p });
-  const drag = useDrag(f.trunkIds, (l) => up({ trunkIds: l }));
+  const drag = useDrag<number>(f.trunkIds, (l) => up({ trunkIds: l }));
   const T = new Map<number, Tr>(d.trunks.map((t: Tr) => [t.id, t]));
   const free = d.trunks.filter((t: Tr) => !f.trunkIds.includes(t.id));
   const hasUrg = !f.id ? !d.outcalls.some((o: Oc) => o.emergency) : f.emergency;

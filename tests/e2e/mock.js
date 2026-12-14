@@ -57,7 +57,7 @@ let draft = null, versions = [], closure = null, audit = [];
 const ME = { id: 'u-gc', name: 'Quentin', kind: process.env.KIND || 'GC', partnerId: process.env.KIND === 'PARTNER' ? 'p1' : null };
 const ops = new OpsService({ client: { update: async ({ data }) => { cmeta = data.meta; } } }, fw, { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) },
   { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta, mainNumber: '02 41 87 30 12' }), postes: async () => FW.postes() });
-// Raccordement opérateur : le vrai RaccordementService sur son faux Wazo (aucun contexte sortant au départ).
+// Trunk : le vrai RaccordementService sur son faux Wazo (aucun contexte sortant au départ).
 const { RaccordementService } = require(path.join(B, 'dist/ops/raccordement.service.js'));
 const FR = require(path.join(B, 'test/fake-raccordement.js'));
 const FRW = FR.fakeRaccordement();
@@ -69,6 +69,7 @@ function raccRoute(req, res, m, b) {
   if (a === 'test') return wrap(res, racc.test(ME, 'x', b.number, ip));
   if (a === 'reparer') return wrap(res, racc.repair(ME, 'x', ip));
   if (a === 'autorisations') return wrap(res, racc.setAllow(ME, 'x', x, b.enabled, b.reason, ip));
+  if (a === 'trunks' && x === 'apercu') return wrap(res, racc.preview(ME, 'x', b));
   if (a === 'trunks') return wrap(res, M === 'POST' ? racc.createTrunk(ME, 'x', b, ip) : M === 'PUT' ? racc.updateTrunk(ME, 'x', Number(x), b, ip) : racc.deleteTrunk(ME, 'x', Number(x), ip));
   return wrap(res, y ? racc.reorder(ME, 'x', Number(x), b.trunkIds, ip) : M === 'POST' ? racc.saveOutcall(ME, 'x', null, b, ip) : M === 'PUT' ? racc.saveOutcall(ME, 'x', Number(x), b, ip) : racc.deleteOutcall(ME, 'x', Number(x), ip));
 }
