@@ -37,7 +37,8 @@ client se configure seul sur un Wazo hébergé sur internet.
 | Clé de provisioning | provd `configure/provisioning_key`, par client | créée par Telora à la création du client ou au premier affichage du lien |
 | Clé exigée | provd `http_auth_strategy` = `url_key` | `/etc/wazo-provd/conf.d/60-telora.yml` |
 | NAT des postes en attente | compte autoprov partagé | `/etc/asterisk/pjsip.d/06-telora-autoprov-nat.conf` |
-| Annuaire et heure des postes | provd, configuration `base` | `X_xivo_phonebook_ip` = adresse publique ; `ntp_ip` = `fr.pool.ntp.org` |
+| Annuaire des postes | provd, configuration `base` | `X_xivo_phonebook_ip` = adresse publique |
+| Heure des postes | provd, configuration `telora-<poste>` | posée par Telora, voir « Heure des postes » ci-dessous (`TELORA_NTP_SERVER` pour changer le serveur de temps) |
 | Droits de Telora | politique wazo-auth `telora-backend` | `confd.#`, `provd.#`, `dird.#`, `calld.#`, `call-logd.#`, `amid.action.PJSIPShowEndpoints.create`, `amid.action.PJSIPShowContacts.create`, `amid.action.PJSIPNotify.create` |
 | Ports ouverts | hôte, `deploy/wazo-nat.nft` | seulement depuis les adresses des bureaux |
 
@@ -46,6 +47,52 @@ dans le conteneur Wazo, en root). Ordre à respecter sur un serveur qui a déjà
 postes : créer les clés, resynchroniser les postes (ils reçoivent l'adresse avec
 la clé), puis seulement exiger la clé. Sinon les postes déjà installés ne peuvent
 plus rien télécharger.
+
+## Heure des postes
+
+Chaque poste reçoit le fuseau de son client (Europe/Paris par défaut, réglable
+dans l'onglet Postes parmi une liste fermée : métropole, Belgique, Luxembourg,
+Suisse, Monaco, outre-mer), l'heure d'été et un serveur de temps.
+
+- **Où** : dans la configuration wazo-provd propre au poste, `telora-<poste>`
+  (celle qui porte déjà son mot de passe). wazo-provd applique les parents puis
+  le poste : cette valeur passe donc avant `base` et `defaultconfigdevice`.
+  Attention : `defaultconfigdevice` contient `ntp_ip` = adresse du serveur Wazo
+  (assistant Wazo), qui écrase celle de `base`. Ce serveur n'est pas joignable
+  par les postes (NAT, port 123 fermé) : sans Telora, les postes restent à l'heure
+  d'usine.
+- **Serveur de temps** : `fr.pool.ntp.org`, ou la variable `TELORA_NTP_SERVER`
+  (nom ou adresse IP) dans le `.env` du backend.
+- **Par marque** (`backend/src/devices/clock.ts`) :
+
+| Marque | Ce que Telora pose | Ce que le poste reçoit |
+| --- | --- | --- |
+| Yealink | `XX_timezone` (pas de `timezone`) | `local_time.time_zone = +1`, `time_zone_name = France(Paris)`, `summer_time = 1`, `dst_time_type = 1`, `start_time = 3/5/7/2`, `end_time = 10/5/7/3` (5 = dernier dimanche), `ntp_server1` |
+| Fanvil (séries X, V, I, H, W) | `XX_timezone` (pas de `timezone`) | `Time_Zone = 4`, `Time_Zone_Name = UTC+1`, DST semaine -1 (dernière), `SNTP_Server` |
+| Fanvil C58, C62 (greffon 2.3) | `timezone` | traduit par le greffon |
+| Grandstream | `timezone` et `XX_timezone` (règle POSIX) | `P64 = CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00`, `P30` = serveur de temps |
+| Autre ou marque encore inconnue | `timezone` | traduit par le greffon |
+
+  Pourquoi pas seulement `timezone` : depuis 2025, wazo-provd calcule la règle
+  d'heure d'été d'après les dates de l'année en cours (« 4e dimanche d'octobre »
+  en 2026 au lieu de « dernier dimanche »). Les Yealink et Fanvil changeraient
+  d'heure une semaine trop tôt en octobre 2027. Et le greffon Grandstream ne
+  connaît que Europe/Paris. Les deux sont contournés par `XX_timezone`, que les
+  greffons ne remplacent que si `timezone` est présent. Ne pas mettre `timezone`
+  dans `base` ni `defaultconfigdevice` : il annulerait ce contournement.
+- **Quand** :
+  - à la préparation et à l'attribution d'un poste, avec son mot de passe ;
+  - bouton « Mettre les postes à l'heure » (onglet Postes) : tous les postes du
+    client, puis resynchronisation (tracé au journal) ; changer le fuseau du
+    client fait la même chose ;
+  - chaque nuit vers 3 h (heure de Paris), Telora corrige et resynchronise
+    seulement les postes dont le réglage n'est pas le bon (ancien poste, marque
+    découverte depuis, fuseau changé). Jamais en journée : une resynchronisation
+    peut couper un appel. `TELORA_CLOCK_NIGHTLY=0` la désactive.
+- Un ancien poste sans configuration propre en reçoit une qui ne contient que
+  l'heure : son mot de passe d'administration ne change pas (il reste celui du
+  modèle commun, la fiche du poste le signale toujours).
+- La fiche du poste affiche le fuseau voulu et s'il est bien posé.
 
 Chaque nouvelle ligne créée par Telora reçoit un identifiant SIP égal au nom de
 l'endpoint, un mot de passe aléatoire et le modèle `global` du client. Sans
@@ -78,6 +125,10 @@ identifiant, un poste ne peut pas s'enregistrer.
   un poste peut annoncer une fausse adresse IP (en-tête X-Forwarded-For).
 - **Vérification du certificat par les postes** : les Yealink vérifient la
   chaîne, mais pas le nom du serveur par défaut (`cn_validation`). À durcir.
+- **Heure prise sur le réseau du client** : si le DHCP du site donne un serveur
+  de temps (option 42) ou un décalage (option 2), un Yealink peut le préférer
+  (`local_time.manual_ntp_srv_prior`, `local_time.dhcp_time`, non gérés par le
+  greffon Wazo). Si un poste reste faux après resynchronisation, regarder là.
 - Préparation zéro contact (poste neuf envoyé chez le client) : il faut en plus
   enregistrer l'adresse MAC chez le fabricant (Yealink RPS, etc.), ce qui demande
   un compte et une clé d'API chez chacun.

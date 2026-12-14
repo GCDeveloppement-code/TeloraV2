@@ -32,7 +32,7 @@ function createProvd() {
       if (p === '/confd/1.1/provisioning/networking') return { provision_host: '51.210.247.63', provision_http_port: 8667, provision_http_base_url: '' };
       if (p === '/confd/1.1/devices/unallocated') return { items: unalloc };
       if ((m = p.match(/^\/confd\/1\.1\/devices\/unallocated\/(\w+)$/))) { const i = unalloc.findIndex((d) => d.id === m[1]); devices.push({ ...unalloc.splice(i, 1)[0], tenant }); return; }
-      if (p === '/confd/1.1/devices' && method === 'GET') { const s = new URLSearchParams(qs).get('search'); return { items: devices.filter((d) => !s || d.mac === s) }; }
+      if (p === '/confd/1.1/devices' && method === 'GET') { const s = new URLSearchParams(qs).get('search'); return { items: devices.filter((d) => (!s || d.mac === s) && (!tenant || d.tenant === tenant)) }; }
       if (p === '/confd/1.1/devices' && method === 'POST') { const d = { id: String(++n).padStart(32, 'd'), template_id: 'defaultconfigdevice', ...body, tenant }; devices.push(d); return d; }
       if ((m = p.match(/^\/confd\/1\.1\/devices\/(\w+)\/synchronize$/))) { mine(m[1]); syncs.push(m[1]); return; }
       if ((m = p.match(/^\/confd\/1\.1\/devices\/(\w+)$/))) { const d = mine(m[1]); if (method === 'PUT') { if (body.template_id && !configs[body.template_id]) throw new Error('400 template inconnu'); Object.assign(d, body); return; } return d; }
