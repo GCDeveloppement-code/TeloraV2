@@ -12,10 +12,12 @@ function createProvd() {
   const keys = {}; const strategy = { value: 'url_key' }; const notifies = [];
   const provdDevices = { ['a'.repeat(32)]: { id: 'a'.repeat(32), ip: '23.90.242.164', remote_state_sip_username: 'ap2Bq74Mk6' } };
   const contacts = [
-    { Event: 'ContactList', Aor: 'ap2Bq74Mk6', Uri: 'sip:ap2Bq74Mk6@23.90.242.164:5060;x-ast-orig-host=192.168.1.68:5060' },
-    { Event: 'ContactList', Aor: 'ap2Bq74Mk6', Uri: 'sip:ap2Bq74Mk6@23.90.242.164:61022;x-ast-orig-host=192.168.1.70:5060' },
-    { Event: 'ContactList', Aor: 'ap2Bq74Mk6', Uri: 'sip:ap2Bq74Mk6@81.0.0.9:5060' },
-    { Event: 'ContactList', Aor: 'mtnuqzxq', Uri: 'sip:mtnuqzxq@23.90.242.164:5070' },
+    // Forme réelle renvoyée par wazo-amid (relevée sur le serveur de démo).
+    { Response: 'Success', EventList: 'start' },
+    { Event: 'ContactList', ObjectType: 'contact', ObjectName: 'ap2Bq74Mk6;@0eae6c6eb1', Endpoint: 'ap2Bq74Mk6', ViaAddr: '192.168.1.68', Uri: 'sip:ap2Bq74Mk6@23.90.242.164:5060;x-ast-orig-host=192.168.1.68:5060' },
+    { Event: 'ContactList', ObjectType: 'contact', ObjectName: 'ap2Bq74Mk6;@1f2e3d4c5b', Endpoint: 'ap2Bq74Mk6', ViaAddr: '192.168.1.70', Uri: 'sip:ap2Bq74Mk6@23.90.242.164:61022;x-ast-orig-host=192.168.1.70:5060' },
+    { Event: 'ContactList', ObjectType: 'contact', ObjectName: 'ap2Bq74Mk6;@9a8b7c6d5e', Endpoint: 'ap2Bq74Mk6', Uri: 'sip:ap2Bq74Mk6@81.0.0.9:5060' },
+    { Event: 'ContactList', ObjectType: 'contact', ObjectName: 'mtnuqzxq;@b5b78790de', Endpoint: 'mtnuqzxq', Uri: 'sip:mtnuqzxq@23.90.242.164:5070' },
     { Event: 'ContactListComplete' },
   ];
   const templates = { T1: { uuid: 'g1', label: 'global', endpoint_section_options: [['language', 'fr_FR'], ['rewrite_contact', 'no']] }, T2: { uuid: 'g2', label: 'global', endpoint_section_options: [['rewrite_contact', 'yes'], ['force_rport', 'yes'], ['rtp_symmetric', 'yes'], ['direct_media', 'no']] } };
