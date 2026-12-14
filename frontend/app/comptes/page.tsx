@@ -80,7 +80,7 @@ function Comptes() {
       <main className="main">
         <div className="hdr"><div className="hrow">
           <span className="mg2"><Users size={20} /></span>
-          <div><h1>Comptes</h1><p>Qui peut se connecter à Telora. Chaque compte active sa double authentification à la première connexion.</p></div>
+          <div><h1>Comptes</h1></div>
           <label className="srch"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, adresse, partenaire" aria-label="Rechercher un compte" /></label>
           <ThemeToggle />
         </div></div>
@@ -91,7 +91,7 @@ function Comptes() {
             {link && (
               <div className="alink" role="status">
                 <span className="ni"><KeyRound size={17} /></span>
-                <div className="alt2"><b>Lien d’accès pour {link.who}</b><small>À envoyer à la personne. Il sert une seule fois et expire le {link.until}. Il ne sera plus affiché ensuite.</small>
+                <div className="alt2"><b>Lien d’accès pour {link.who}</b><small>Usage unique, expire le {link.until}. Il ne sera plus affiché.</small>
                   <code className="mono">{link.url}</code></div>
                 <button className={`btn ${copied ? 'ok2' : 'pri'}`} onClick={copy}>{copied ? <><Check size={15} />Copié</> : <><Copy size={15} />Copier</>}</button>
                 <button className="ico" onClick={() => setLink(null)} aria-label="Fermer"><X size={16} /></button>

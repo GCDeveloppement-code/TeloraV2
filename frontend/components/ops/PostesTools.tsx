@@ -43,7 +43,6 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
       </div>
       {form && (
         <form className="acf pvf" onSubmit={prepare}>
-          <p className="hint" style={{ gridColumn: '1/-1', margin: 0 }}>Le poste est déclaré dans Wazo avant d’être branché. Dès qu’il contacte le serveur, il reçoit sa ligne et un mot de passe d’administration qui n’appartient qu’à lui.</p>
           <label className="fl"><span>Adresse MAC</span><input className="in mono" autoFocus value={form.mac} onChange={(e) => setForm({ ...form, mac: e.target.value })} placeholder="80:5E:C0:55:08:0D" maxLength={32} /></label>
           <label className="fl"><span>Numéro de série (facultatif)</span><input className="in mono" value={form.sn} onChange={(e) => setForm({ ...form, sn: e.target.value })} maxLength={64} /></label>
           <label className="fl"><span>Modèle (facultatif)</span><input className="in" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="Yealink T46S" maxLength={80} /></label>
@@ -108,7 +107,6 @@ export function DeviceAccess({ id, deviceId, say }: { id: string; deviceId: stri
           {!pw && <button className="btn sm2" onClick={() => setAsk(true)}><Eye size={14} />Afficher le mot de passe</button>}
           <button className="btn ghost sm2" disabled={busy === 'sec'} onClick={secure}>{busy === 'sec' ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}{st.secured ? 'Changer le mot de passe' : 'Donner un mot de passe propre'}</button>
         </div>)}
-      <p className="mute" style={{ fontSize: 12 }}>Le mot de passe reste dans Wazo ; chaque consultation demande ton code et est inscrite au journal.</p>
     </section>
   );
 }

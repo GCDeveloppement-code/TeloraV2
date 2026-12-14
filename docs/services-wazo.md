@@ -71,7 +71,7 @@ chacune est tracée dans le journal des actions.
 | Touches de fonction | `users/{uuid}/funckeys` | Tous les types de touches : ajouter, modifier, supprimer, glisser-déposer, et « Ajouter les collègues » (jamais de touche vers le poste lui-même). Détail dans [touches-programmables.md](touches-programmables.md) |
 | Présence et renvois | `users/{uuid}/services`, `users/{uuid}/forwards` | Glisser-déposer et inspecteur : Ne pas déranger et les trois renvois (voir plus bas) |
 | Lignes SIP | `lines`, `endpoints/sip/{uuid}` (codecs seulement, jamais les mots de passe) | Aller au poste |
-| Patron et secrétaire | `callfilters` | Lecture |
+| Filtrage d’appels | `callfilters` | Lecture |
 | Standard | `switchboards`, calld `switchboards/{uuid}/calls/queued` et `held` | Lecture, en direct |
 | Interception | `callpickups`, `extensions/features` (code *8) | Lecture |
 | Conférences | `conferences`, calld `conferences/{id}/participants` | Lecture, en direct ; les codes d'accès ne sont jamais affichés |

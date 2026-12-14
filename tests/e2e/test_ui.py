@@ -59,7 +59,7 @@ with sync_playwright() as p:
 
     # ===== Exploitation : chaque écran lit les données =====
     tabs = [('Postes', 'À attribuer', 'prov'), ('Postes', 'Touches de fonction', 'keys'), ('Utilisateurs', 'Présence et renvois', 'pres'), ('Utilisateurs', 'Lignes SIP', 'lines'),
-            ('Utilisateurs', 'Patron et secrétaire', 'filt'), ('Features', 'Standard', 'sb'), ('Features', 'Interception', 'pick'), ('Services', 'Conférences', 'conf'), ('Services', 'Parking', 'park'),
+            ('Utilisateurs', 'Filtrage d’appels', 'filt'), ('Features', 'Standard', 'sb'), ('Features', 'Interception', 'pick'), ('Services', 'Conférences', 'conf'), ('Services', 'Parking', 'park'),
             ('Services', 'Interphone', 'page'), ('Services', 'Annuaire', 'dir'), ('Services', 'Fax', 'fax'), ('Services', 'Codes de service', 'codes'), ('Activité', 'En direct', 'live'),
             ('Activité', 'Journal d’appels', 'cdr'), ('Activité', 'Enregistrements', 'rec'), ('Activité', 'Rapports', 'stats'), ('Sécurité', 'Droits d’appel', 'perm'),
             ('Sécurité', 'Liste noire', 'block'), ('Sécurité', 'Alertes', 'alerts'), ('Raccordement opérateur', None, 'trunks')]

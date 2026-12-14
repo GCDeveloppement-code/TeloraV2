@@ -50,7 +50,7 @@ export default function Invitation() {
         <div className="brandp">
           <div className="phx-gc"><AnimatedSymbol /></div>
           <div className="phx-top"><Wordmark className="phw big" /></div>
-          <div><h1>Bienvenue<br />sur Telora</h1><p>Choisis ton mot de passe, puis active ta double authentification.</p></div>
+          <div><h1>Bienvenue<br />sur Telora</h1></div>
         </div>
         <div className="lr">
           {bad ? (<><h2>Lien d’accès</h2><p className="hint err" role="alert">{bad}</p></>) : !who ? (
@@ -62,7 +62,7 @@ export default function Invitation() {
               <label className="fl"><span>Mot de passe (12 caractères au moins)</span><span className="pw">
                 <input className="in" type={show ? 'text' : 'password'} autoComplete="new-password" autoFocus value={pwd} onChange={(e) => { setPwd(e.target.value); setErr(''); setState('idle'); }} />
                 <button type="button" className="eye" onClick={() => setShow(!show)} aria-label="Afficher ou masquer le mot de passe">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>
-              <div className={`pwm s${pwd ? sc : 0}`} aria-live="polite"><span className="pwb"><i /><i /><i /><i /></span><small>{pwd ? (pwd.length < 12 ? `Encore ${12 - pwd.length} caractère${12 - pwd.length > 1 ? 's' : ''}` : LV[sc]) : 'Une phrase de quelques mots marche très bien'}</small></div>
+              <div className={`pwm s${pwd ? sc : 0}`} aria-live="polite"><span className="pwb"><i /><i /><i /><i /></span><small>{pwd ? (pwd.length < 12 ? `Encore ${12 - pwd.length} caractère${12 - pwd.length > 1 ? 's' : ''}` : LV[sc]) : ''}</small></div>
               <label className="fl"><span>Confirmation</span><input className="in" type={show ? 'text' : 'password'} autoComplete="new-password" value={pwd2} onChange={(e) => setPwd2(e.target.value)} /></label>
               {mismatch && <p className="hint err">Les deux mots de passe sont différents.</p>}
               {err && <p className="hint err" role="alert">{err}</p>}

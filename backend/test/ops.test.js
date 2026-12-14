@@ -26,6 +26,21 @@ test('chaque écran se lit sans erreur', async () => {
   }
 });
 
+test('filtrage d’appels : personnes lues au format de wazo-confd ({ users: [...] }) comme en liste', async () => {
+  const { ops, w } = setup();
+  const r = await ops.read(GC, 'c1', 'filt');
+  assert.deepEqual(r.filters[0].boss.map((p) => [p.who, p.ext]), [['Dr Morin', '103']]);
+  assert.deepEqual(r.filters[0].secr.map((p) => [p.who, p.ext]), [['Secrétariat', '105']]);
+  assert.equal(r.filters[0].strategy, 'Les assistants d’abord, puis la personne filtrée');
+  const get = w.wazo.get;
+  w.wazo.get = async (p, t) => (p === '/confd/1.1/callfilters'
+    ? { items: [{ id: 2, name: 'Ancien format', recipients: [{ uuid: w.users[2].uuid, firstname: 'Dr', lastname: 'Morin' }], surrogates: [] }] }
+    : get.call(w.wazo, p, t));
+  const old = await ops.read(GC, 'c1', 'filt');
+  assert.deepEqual(old.filters[0].boss.map((p) => p.who), ['Dr Morin']);
+  assert.deepEqual(old.filters[0].secr, []);
+});
+
 test('un partenaire ne voit ni les postes sans client ni le raccordement', async () => {
   const { ops } = setup();
   const p = await ops.read(PART, 'c1', 'prov');

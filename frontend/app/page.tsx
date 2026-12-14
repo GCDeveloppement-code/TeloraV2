@@ -82,7 +82,7 @@ function Espace() {
           <label className="srch"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Client, ville, partenaire, numéro" aria-label="Rechercher" /></label>
           <ThemeToggle />
         </div></div>
-        {pview && <div className="banner"><Eye size={16} />Vue partenaire : les noms des techniciens et les notes internes sont masqués.</div>}
+        {pview && <div className="banner"><Eye size={16} />Vue partenaire : informations internes masquées</div>}
         <div className="body">
           <section className="blk">
             <div className="acth"><h2>Clients</h2>{gc && !form && partners.length > 0 && <button className="btn pri" onClick={() => setForm('client')}><Plus size={16} />Nouveau client</button>}</div>
@@ -94,7 +94,6 @@ function Espace() {
             {clients && scoped.length === 0 && !form && (
               <div className="empty2"><Building2 size={22} />
                 <b>{partners.length === 0 ? 'Aucun partenaire pour l’instant' : sp ? `Aucun client chez ${sp.name}` : 'Aucun client pour l’instant'}</b>
-                <p>{gc ? (partners.length === 0 ? 'Commence par ajouter un partenaire : chaque client lui sera rattaché.' : 'Crée un client : Telora prépare son espace dans Wazo.') : 'Les équipes GC ajoutent les clients.'}</p>
                 {gc && <button className="btn pri" onClick={() => setForm(partners.length === 0 ? 'partner' : 'client')}><Plus size={16} />{partners.length === 0 ? 'Ajouter un partenaire' : 'Créer un client'}</button>}
               </div>)}
             {clients && scoped.length > 0 && list.length === 0 && <p className="mute">Aucun client ne correspond à « {q} ».</p>}

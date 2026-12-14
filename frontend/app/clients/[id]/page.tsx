@@ -16,6 +16,7 @@ import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
 import { DeviceAccess, ProvisioningCard } from '@/components/ops/PostesTools';
 import { ClockCard, DeviceClock } from '@/components/ops/PostesClock';
+import { Help } from '@/components/Help';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, PlanView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
@@ -29,7 +30,7 @@ const GR: [string, [string, string, Ic, string, [string, string, boolean][]][]][
   ['Le client', [
     ['ov', 'Vue d’ensemble', Home, 'L’état du client en un coup d’œil, et les raccourcis du quotidien.', [['ov', 'Vue d’ensemble', true]]],
     ['postes', 'Postes', Phone, 'Les téléphones : attribution, provisionnement et touches de fonction.', [['postes', 'Postes', true], ['prov', 'À attribuer', true], ['keys', 'Touches de fonction', true]]],
-    ['users', 'Utilisateurs', Users, 'Les personnes : leurs groupes, leur messagerie et leur renvoi.', [['users', 'Utilisateurs', true], ['pres', 'Présence et renvois', true], ['lines', 'Lignes SIP', true], ['filt', 'Patron et secrétaire', true]]]]],
+    ['users', 'Utilisateurs', Users, 'Les personnes : leurs groupes, leur messagerie et leur renvoi.', [['users', 'Utilisateurs', true], ['pres', 'Présence et renvois', true], ['lines', 'Lignes SIP', true], ['filt', 'Filtrage d’appels', true]]]]],
   ['Les appels', [
     ['plan', 'Plan d’appel', GitFork, 'Le chemin d’un appel, du numéro composé jusqu’au poste qui sonne.', [['plan', 'Chemin des appels', true], ['nums', 'Numéros entrants', true], ['hor', 'Horaires', true]]],
     ['feat', 'Features', Users, 'Qui décroche quand ça sonne : groupes, files, SVI, standard et interception.', [['grp', 'Groupes', true], ['files', 'Files d’attente', true], ['svi', 'SVI', true], ['sb', 'Standard', true], ['pick', 'Interception', true]]],
@@ -166,7 +167,7 @@ function ClientView({ id }: { id: string }) {
         {grFor(me.kind === 'GC').map(([head, items]) => (
           <div key={head} style={{ display: 'contents' }}>
             <p className="rg">{head}</p>
-            {items.map(([gid, l, I, , subs]) => <button key={gid} className={`mi ${G[0] === gid ? 'on' : ''} ${subs.some((x) => x[2]) ? '' : 'soon'}`} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span></button>)}
+            {items.map(([gid, l, I, tip, subs]) => <button key={gid} className={`mi ${G[0] === gid ? 'on' : ''} ${subs.some((x) => x[2]) ? '' : 'soon'}`} title={tip} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span></button>)}
           </div>))}
         <div className="rwz"><WazoPill /></div>
       </nav>
@@ -205,12 +206,12 @@ function ClientView({ id }: { id: string }) {
 
         <div className="cb2">
           {SX && <TopBarsView V={V} />}
-          <div className="gh"><span className="ni big"><GI size={19} /></span><div><h2>{G[1]}</h2><p>{G[3]}</p></div></div>
+          <div className="gh"><span className="ni big"><GI size={19} /></span><div><h2>{G[1]}</h2></div></div>
           {G[4].length > 1 && <nav className="sbn" aria-label="Sous-parties">{G[4].map(([t, l, ready]) => <button key={t} className={`${tab === t ? 'on' : ''} ${ready ? '' : 'soon'}`} aria-current={tab === t ? 'page' : 'false'} onClick={() => go(t)}>{l}</button>)}</nav>}
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
           <div className="tab2" key={tab}>
             {!sub[2] && (
-              <div className="node t-ext" style={{ maxWidth: 600 }}><span className="ni"><Clock size={17} /></span><span className="nt"><b>{sub[1]} : pas encore branché sur Wazo</b><small>Cet écran arrive dans un prochain lot. Il existe dans la maquette, mais ici rien n’est affiché tant qu’il ne lit pas les vraies données de Wazo.</small></span></div>)}
+              <div className="node t-ext" style={{ maxWidth: 600 }}><span className="ni"><Clock size={17} /></span><span className="nt"><b>{sub[1]} : pas encore branché sur Wazo</b></span></div>)}
             {tab === 'dir' && c && <Phonebook id={id} say={say} />}
             {tab === 'trunks' && c && me.kind === 'GC' && <Raccordement id={id} say={say} />}
             {OPS_TABS.includes(tab) && tab !== 'dir' && c && (tab !== 'out' || me.kind === 'GC') && (
@@ -279,7 +280,6 @@ function ClientView({ id }: { id: string }) {
                   <Sw l="Joindre le message audio" sub="Fichier joint à l’e-mail" v={SX.vmo.attach} /><Sw l="Supprimer après l’envoi par e-mail" sub="La boîte reste vide sur le poste" v={SX.vmo.del} /></section>
               </div>
               <div className="voact"><button className="btn" onClick={SX.vmo.edit}><SlidersHorizontal size={15} />Ouvrir la fiche de la boîte</button></div>
-              <p className="mute" style={{ fontSize: 12.5 }}>Ces réglages partent dans le brouillon, comme le reste. Les autres options de la maquette (accueil, réécoute, voyant) dépendent du poste ou d’Asterisk et arriveront dans un prochain lot.</p>
             </>) : <p className="mute">Aucune boîte vocale sur ce client.</p>)}
 
             {SX && tab === 'snd' && (<>
@@ -291,7 +291,7 @@ function ClientView({ id }: { id: string }) {
                   <input ref={fileRef} type="file" accept="audio/wav,audio/x-wav,.wav" aria-label="Fichier WAV" />
                   <span className="ract"><button className="btn pri" disabled={!!s.upBusy} onClick={sendSound}>{s.upBusy ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={15} /></span> : <Upload size={15} />}Envoyer</button>
                     <button className="ib" onClick={() => setState({ up: null })} aria-label="Fermer"><X size={14} /></button></span>
-                  <p className="mute" style={{ flexBasis: '100%', margin: 0, fontSize: 12 }}>Fichier WAV, 10 Mo au plus. Le son est envoyé à Wazo tout de suite : un fichier n’a pas de sens dans un brouillon.</p>
+                  <p className="mute" style={{ flexBasis: '100%', margin: 0, fontSize: 12 }}>WAV, 10 Mo au plus.</p>
                 </div>)}
               <SndView V={V} />
             </>)}
@@ -304,7 +304,7 @@ function ClientView({ id }: { id: string }) {
             </>)}
 
             {SX && tab === 'backup' && (<>
-              <p className="mute" style={{ margin: '0 0 18px' }}><Clock size={14} /> Chaque publication enregistre une version complète. « Restaurer » la remet dans le brouillon : rien ne change chez Wazo avant de publier.</p>
+              <h3 className="sub3 hlph" style={{ marginTop: 0 }}>Publications<Help align="start" label="À propos des versions" text="Chaque publication enregistre une version complète. « Restaurer » la remet dans le brouillon : rien ne change chez Wazo avant de publier." /></h3>
               {SX.vers.length === 0 && <p className="mute">Aucune publication depuis Telora pour l’instant.</p>}
               <div className="vers stg">{SX.vers.map((v: any, i: number) => (
                 <div className="ver" key={v.id}><span className="vd" /><div className="vb"><div className="vh"><span><b>{v.what}</b><small>{v.t} · {v.who}</small></span>
@@ -326,12 +326,11 @@ function ClientView({ id }: { id: string }) {
             <button className="bigbtn" disabled={!!busy} onClick={() => act(sel, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={17} /></span> : <RefreshCw size={17} />}Resynchroniser le poste</button>
             <button className="btn" disabled={!!busy} onClick={() => act(sel, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
             <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
-            {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision (jamais vers le poste lui-même)</p>
+            {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision</p>
               <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
             <DeviceClock id={id} deviceId={sel.deviceId} />
             {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
           </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
-          <p className="mute" style={{ fontSize: 12.5 }}>Chaque action est inscrite au journal avec ton nom et l’heure.</p>
         </aside></>)}
       <Toast text={toast} />
     </div>
