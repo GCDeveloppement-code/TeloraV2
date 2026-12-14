@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
+import { provisioningKey } from './tenant-net';
 
 // Maintenance des postes physiques.
 // - Mot de passe d'administration propre à chaque poste : une configuration
@@ -47,11 +48,35 @@ export class DevicesService {
   }
 
   // Adresse à donner aux postes (option DHCP 66, interface web du poste, service de redirection du fabricant).
+  // Elle contient la clé du client : un poste qui s'en sert arrive chez ce client, et
+  // sans elle le serveur ne donne rien. La clé est créée au premier besoin.
   async provisioning(user: AuthUser, id: string) {
     const x = await this.ctx(user, id);
     const n = await this.wazo.get<any>('/confd/1.1/provisioning/networking', x.t);
-    const host = n?.provision_http_base_url || (n?.provision_host ? `http://${n.provision_host}:${n.provision_http_port ?? 8667}` : '');
-    return { url: host, ready: !!host };
+    const host = (n?.provision_http_base_url || (n?.provision_host ? `http://${n.provision_host}:${n.provision_http_port ?? 8667}` : '')).replace(/\/+$/, '');
+    if (!host) return { url: '', ready: false, keyed: false, strict: false };
+    const key = await provisioningKey(this.wazo, x.t);
+    const strict = (await this.wazo.provd<any>('GET', '/configure/http_auth_strategy').catch(() => null))?.param?.value === 'url_key';
+    return { url: key ? `${host}/${key}/` : host, ready: true, keyed: !!key, strict };
+  }
+
+  // Un poste encore « en attente » (compte autoprov partagé, derrière le routeur du client)
+  // ne peut pas être prévenu par son adresse IP seule : plusieurs postes partagent
+  // l'adresse publique du site. On prévient chaque contact autoprov venu de cette adresse ;
+  // ce sont tous des postes pas encore attribués, qui relisent simplement leur configuration.
+  async autoprovState(deviceId: string): Promise<{ peer: string; ip: string } | null> {
+    const d = (await this.wazo.provd<any>('GET', `/dev_mgr/devices/${deviceId}`).catch(() => null))?.device;
+    const peer = d?.remote_state_sip_username ?? '';
+    return /^ap[A-Za-z0-9]{8}$/.test(peer) && d?.ip ? { peer, ip: d.ip } : null;
+  }
+  async wakeAutoprov(st: { peer: string; ip: string } | null): Promise<number> {
+    if (!st) return 0;
+    const events = await this.wazo.post<any[]>('/amid/1.0/action/PJSIPShowContacts', {}).catch(() => []);
+    const host = (u: string) => u.replace(/^sips?:/, '').split(';')[0].split('@').pop()!.replace(/^\[|\](?=:|$)/g, '').replace(/:\d+$/, '');
+    const uris = (events ?? []).filter((e) => e.Aor === st.peer && typeof e.Uri === 'string' && host(e.Uri) === st.ip).map((e) => e.Uri.split(';')[0]);
+    let n = 0;
+    for (const uri of uris) { await this.wazo.post('/amid/1.0/action/PJSIPNotify', { URI: uri, Variable: 'Event=check-sync' }).then(() => n++, () => undefined); }
+    return n;
   }
 
   async access(user: AuthUser, id: string, deviceId: string) {
@@ -65,6 +90,8 @@ export class DevicesService {
   async secure(user: AuthUser, id: string, deviceId: string, ip: string, silent = false, internal = false) {
     if (!internal) this.gc(user);
     const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
+    // Sans clé pour ce client, Wazo refuse de configurer le poste quand la clé est exigée.
+    await provisioningKey(this.wazo, x.t).catch(() => undefined);
     const raw = { admin_username: 'admin', admin_password: genPassword(), user_username: 'user', user_password: genPassword() };
     const config = { id: cfgId(deviceId), label: `Telora ${d.mac ?? deviceId}`, X_type: 'device', parent_ids: ['defaultconfigdevice'], raw_config: raw, deletable: true };
     const exists = await this.wazo.provd('GET', `/cfg_mgr/configs/${cfgId(deviceId)}`).then(() => true, () => false);

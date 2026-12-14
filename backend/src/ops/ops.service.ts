@@ -141,12 +141,16 @@ export class OpsService {
       if (!un) throw new NotFoundException('Poste introuvable');
     }
     const who = line.users?.[0] ? full(line.users[0]) : `ligne ${line.extensions?.[0]?.exten ?? lineId}`;
+    // Avant l'attribution : le poste est-il encore sur le compte d'attente partagé ?
+    const waiting = this.devices ? await this.devices.autoprovState(deviceId).catch(() => null) : null;
     await this.trace(x, 'Poste attribué', `${deviceId} à ${who}`, async () => {
       if (!mine) await this.wazo.put(`/confd/1.1/devices/unallocated/${encodeURIComponent(deviceId)}`, undefined, x.t);
       await this.wazo.put(`/confd/1.1/lines/${lineId}/devices/${encodeURIComponent(deviceId)}`, undefined, x.t);
       // Identifiants d'administration propres à ce poste, puis renvoi immédiat de sa configuration.
       if (this.devices) await this.devices.secure(user, id, deviceId, ip, true, true).catch((e) => this.log.warn(`Mot de passe du poste non posé : ${(e as Error).message}`));
       else await this.wazo.get(`/confd/1.1/devices/${encodeURIComponent(deviceId)}/synchronize`, x.t).catch(() => undefined);
+      // Le poste reçoit sa ligne tout de suite, sans qu'on ait à le toucher.
+      if (this.devices && waiting) await this.devices.wakeAutoprov(waiting).catch(() => 0);
     });
     return { ok: true };
   }

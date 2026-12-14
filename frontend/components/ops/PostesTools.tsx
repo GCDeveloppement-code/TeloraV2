@@ -12,11 +12,11 @@ function useCopy() {
 }
 
 export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: string; isGc: boolean; freeLines: { lineId: number; ext: string; who: string }[]; say: (t: string) => void; onDone: () => void }) {
-  const [prov, setProv] = useState<{ url: string; ready: boolean } | null>(null);
+  const [prov, setProv] = useState<{ url: string; ready: boolean; keyed?: boolean; strict?: boolean } | null>(null);
   const [form, setForm] = useState<{ mac: string; sn: string; model: string; lineId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const { k, copy } = useCopy();
-  useEffect(() => { api<{ url: string; ready: boolean }>(`/clients/${id}/devices/provisioning`).then(setProv).catch(() => setProv({ url: '', ready: false })); }, [id]);
+  useEffect(() => { api<{ url: string; ready: boolean; keyed: boolean; strict: boolean }>(`/clients/${id}/devices/provisioning`).then(setProv).catch(() => setProv({ url: '', ready: false })); }, [id]);
   const macOk = form && /^[0-9a-fA-F]{12}$/.test(form.mac.replace(/[^0-9a-fA-F]/g, ''));
 
   async function prepare(e: React.FormEvent) {
@@ -36,7 +36,8 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
         <span className="ni"><Link2 size={16} /></span>
         <div className="pvlt"><b>Lien de provisioning</b>
           {prov?.ready ? <code className="mono">{prov.url}</code> : <small className="err">{prov ? 'Adresse publique du serveur non réglée dans Wazo' : 'Lecture…'}</small>}
-          <small>À mettre dans l’option DHCP 66 du réseau du client, dans la page Auto Provision du poste, ou chez le service de redirection du fabricant (Yealink RPS, Grandstream GDMS, Fanvil FDPS).</small></div>
+          <small>À mettre dans l’option DHCP 66 du réseau du client, dans la page Auto Provision du poste, ou chez le service de redirection du fabricant (Yealink RPS, Grandstream GDMS, Fanvil FDPS).</small>
+          {prov?.keyed && <small className="pvkey"><ShieldCheck size={13} />Ce lien contient la clé de ce client{prov.strict ? ' : sans elle, le serveur ne donne aucune configuration' : ''}. Un poste qui l’utilise arrive directement dans « À attribuer » de ce client. Ne le publie pas.</small>}</div>
         {prov?.ready && <button className={`btn sm2 ${k === 'url' ? 'ok2' : ''}`} onClick={() => copy(prov.url, 'url')}>{k === 'url' ? <><Check size={14} />Copié</> : <><Copy size={14} />Copier</>}</button>}
         {isGc && !form && <button className="btn pri sm2" onClick={() => setForm({ mac: '', sn: '', model: '', lineId: '' })}><PackagePlus size={14} />Préparer un poste</button>}
       </div>
