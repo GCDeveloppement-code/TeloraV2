@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { WazoService } from '../wazo/wazo.service';
+import { isEmergency, userRanges } from '../common/emergency';
 
 // Wazo refuse (400) tout numéro interne qui n'est pas dans une plage du contexte
 // pour son type : un groupe en 602 exige une plage de groupes qui contient 602.
@@ -14,16 +15,18 @@ const inside = (r: Range, n: string) => r.start.length === n.length && r.end.len
 
 // Plages par défaut d'un nouveau client.
 export const DEFAULT_RANGES = {
-  user_ranges: [{ start: '100', end: '199' }],
+  user_ranges: userRanges(100, 199),
   group_ranges: [{ start: '600', end: '699' }],
   queue_ranges: [{ start: '700', end: '799' }],
   conference_room_ranges: [{ start: '800', end: '899' }],
 };
 
-export function block(n: string): Range {
-  if (n.length < 3) return { start: n, end: n };
+// La centaine du numéro, sans les numéros d'urgence qu'elle contient.
+export function block(n: string): Range[] {
+  if (n.length < 3) return [{ start: n, end: n }];
   const head = n.slice(0, -2);
-  return { start: `${head}00`, end: `${head}99` };
+  if (head.startsWith('0')) return [{ start: `${head}00`, end: `${head}99` }];
+  return userRanges(Number(`${head}00`), Number(`${head}99`));
 }
 
 async function contextByName(w: WazoService, t: string, name: string) {
@@ -35,11 +38,12 @@ async function contextByName(w: WazoService, t: string, name: string) {
 
 export async function ensureRange(w: WazoService, t: string, context: string, kind: RangeKind, exten: string) {
   if (!/^\d+$/.test(exten)) throw new BadRequestException(`Numéro interne invalide : ${exten || '(vide)'}`);
+  if (isEmergency(exten)) throw new BadRequestException(`Le ${exten} est un numéro d’urgence : à changer`);
   const c = await contextByName(w, t, context);
   const cur: Range[] = (c[KEY[kind]] ?? []).map((r: any) => ({ start: String(r.start), end: String(r.end ?? r.start) }));
   if (cur.some((r) => inside(r, exten))) return;
   // Mise à jour partielle : seule la plage concernée est envoyée.
-  await w.put(`/confd/1.1/contexts/${c.id}`, { [KEY[kind]]: [...cur, block(exten)] }, t);
+  await w.put(`/confd/1.1/contexts/${c.id}`, { [KEY[kind]]: [...cur, ...block(exten)] }, t);
 }
 
 const owner = (e: any) => {

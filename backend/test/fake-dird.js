@@ -25,6 +25,7 @@ function createDird() {
       if ((m = p.match(/^\/dird\/0\.1\/phonebooks\/([\w-]+)\/contacts$/))) {
         bookOf(m[1]); const all = contacts[m[1]];
         if (method === 'POST') { const c = { id: randomUUID(), ...body }; all.push(c); return c; }
+        if (q.get('order') && !['firstname', 'lastname', 'name'].includes(q.get('order'))) throw Object.assign(new Error(`Wazo a refusé la demande (400 sur GET ${p})`), { status: 400 });
         const s = (q.get('search') ?? '').toLowerCase();
         const f = all.filter((c) => !s || Object.values(c).join(' ').toLowerCase().includes(s)).sort((a, b) => a.display_name.localeCompare(b.display_name));
         const off = Number(q.get('offset') ?? 0), lim = Number(q.get('limit') ?? 100);

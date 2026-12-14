@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import type { Config, Meta } from './config.types';
+import { emergencyExtens } from '../common/emergency';
 import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds } from './wazo-config';
 
 // Accès typé aux tables ajoutées par la migration 0002 (le client Prisma est
@@ -65,6 +66,8 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     const draft = await this.db.configDraft.findUnique({ where: { clientId: c.id } });
     if (!draft) throw new BadRequestException('Rien à publier');
     const D = draft.data as Config;
+    const sos = emergencyExtens(D);
+    if (sos.length) throw new BadRequestException(`Numéro interne ${sos.join(', ')} : numéro d’urgence, à changer`);
     const open = await this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null } });
     const extra = (open?.previous as any)?.added ?? [];
     const { steps, ids, meta } = planSteps(this.wazo, P, D, ctx, (c as any).meta ?? {}, extra);
