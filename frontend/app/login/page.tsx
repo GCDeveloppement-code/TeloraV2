@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AppRoot } from '@/components/AppRoot';
-import { LoginIntro, PartnerPills } from '@/components/LoginIntro';
+import { Embers, LoginIntro, PartnerPills } from '@/components/LoginIntro';
 
 function Login() {
   const router = useRouter();
@@ -61,6 +61,7 @@ function Login() {
     <AppRoot extra="sc-all br-gc">
       <div className="lg scr">
         <div className="brandp">
+          <Embers />
           <LoginIntro />
           <PartnerPills />
         </div>

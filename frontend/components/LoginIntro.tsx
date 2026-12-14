@@ -8,6 +8,7 @@ import { AnimatedSymbol, Wordmark } from './Brand';
 
 const KEY = 'telora.intro';
 const FLIGHT_MS = 3400;
+const RUN_MS = 4600; // fin de l'arrivée du formulaire
 type Mode = 'wait' | 'play' | 'still';
 
 // Étincelles qui suivent le phénix, chacune un peu en retard et déviée.
@@ -42,8 +43,12 @@ export function LoginIntro() {
     setPath(`M -300 ${n(cy + 300)} C ${n(x0 - 0.08 * w)} ${n(cy + 240)} ${n(x0 + 0.13 * w)} ${n(cy + 28)} ${n(x0 + 0.41 * w)} ${n(cy)} S ${n(x0 + 1.14 * w)} ${n(cy - 100)} ${n(W + 160)} -110`);
     setMode('play');
     setFlying(true);
+    // Le formulaire entre à la fin du vol, comme sur la maquette.
+    const root = document.documentElement;
+    root.classList.add('lgi-run');
     const t = window.setTimeout(() => setFlying(false), FLIGHT_MS);
-    return () => window.clearTimeout(t);
+    const u = window.setTimeout(() => root.classList.remove('lgi-run'), RUN_MS);
+    return () => { window.clearTimeout(t); window.clearTimeout(u); root.classList.remove('lgi-run'); };
   }, []);
 
   const offset = { offsetPath: `path('${path}')` } as React.CSSProperties;
@@ -74,6 +79,22 @@ export function LoginIntro() {
         <span className="lgi-wm"><Wordmark className="lgi-w" /></span>
         <span className="lgi-v2" aria-label="version 2">V2</span>
       </div>
+    </div>
+  );
+}
+
+// Braises qui montent en continu dans le panneau de marque.
+const EMBERS = Array.from({ length: 16 }, (_, i) => {
+  const r = (n: number) => { const v = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+  return { x: r(1) * 92 + 4, s: r(2) * 2.5 + 1.5, d: r(3) * 4 + 6, l: r(4) * 8 };
+});
+
+export function Embers() {
+  return (
+    <div className="lgi-emb" aria-hidden="true">
+      {EMBERS.map((e, i) => (
+        <span key={i} style={{ left: `${e.x.toFixed(1)}%`, width: e.s, height: e.s, animationDuration: `${e.d.toFixed(2)}s`, animationDelay: `-${e.l.toFixed(2)}s` }} />
+      ))}
     </div>
   );
 }

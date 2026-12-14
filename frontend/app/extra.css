@@ -143,8 +143,20 @@ a.btn{text-decoration:none;color:inherit}
 @keyframes lgi-rg{from{opacity:0;transform:rotate(-120deg) scale(.5)}}
 @keyframes lgi-pop{from{opacity:0;transform:translateY(6px) scale(.6)}}
 @keyframes lgi-up{from{opacity:0;transform:translateY(14px)}}
+/* Braises de fond, en continu */
+.lgi-emb{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.lgi-emb span{position:absolute;bottom:-10px;border-radius:50%;background:#e0503f;box-shadow:0 0 8px 2px rgba(240,138,93,.6);opacity:0;animation-name:lgi-emb;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes lgi-emb{0%{transform:translate(0,0);opacity:0}12%{opacity:.9}100%{transform:translate(16px,-110vh);opacity:0}}
+/* Pastilles : légère levée au survol */
+.lgi-p{transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s cubic-bezier(.2,.8,.2,1)}.lgi-p:hover{transform:translateY(-1px);box-shadow:0 0 0 1px rgba(20,14,19,.08),0 14px 30px -12px rgba(200,50,61,.45)}
+/* Pendant l'intro : le formulaire glisse en fin de vol, puis ses éléments arrivent en cascade */
+.lgi-run .lr{animation:lgi-cin .8s cubic-bezier(.2,.9,.25,1) 2.9s both}
+.lgi-run .lr h2,.lgi-run .lr .fl,.lgi-run .lr .lrow,.lgi-run .lr .go{animation:lgi-up .45s cubic-bezier(.2,.8,.2,1) 3.15s both}
+.lgi-run .lr .fl+.fl{animation-delay:3.21s}.lgi-run .lr .lrow{animation-delay:3.27s}.lgi-run .lr .go{animation-delay:3.33s}
+.lgi-run .lr h2{animation-delay:3.09s}
+@keyframes lgi-cin{from{opacity:0;transform:translateX(40px) scale(.98)}}
 @media (max-width:760px){.lgi-sym{width:46px;height:46px}.lgi-w{height:34px}.lgi-lk{gap:14px}.lgi-v2{margin-left:-10px;font-size:10px}.lgi-bird img{width:220px}}
-@media (prefers-reduced-motion:reduce){.lgi *,.lgi-pp *{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.lgi *,.lgi-pp *,.lgi-emb *,.lgi-run .lr,.lgi-run .lr *{animation:none!important}}
 
 /* Import Synapse : points à reprendre */
 .syni{margin:0 0 14px;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--warn) 7%,transparent);animation:up .4s cubic-bezier(.2,.9,.25,1)}
