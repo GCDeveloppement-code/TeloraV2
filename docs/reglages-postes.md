@@ -1,0 +1,82 @@
+# Réglages des postes et avancé des lignes SIP
+
+Équivalent des onglets « Phone », « Advanced » et « Security » d'une extension
+Yeastar (voir [audit-yeastar.md](audit-yeastar.md)). Réservé aux comptes GC,
+chaque enregistrement est tracé avec ses changements.
+
+## Réglages des postes (onglet Postes)
+
+- Carte **Réglages des postes du client** : réglages communs à tous les postes.
+- Fiche d'un poste > **Réglages du poste** : réglages propres au poste, qui
+  l'emportent. Un champ vide reprend la valeur du client (affichée en grisé).
+- **Appliquer** : un poste ne lit sa configuration qu'en se resynchronisant, ce qui
+  le redémarre et coupe un appel. « Cette nuit » (par défaut) : la tâche de 3 h
+  resynchronise les postes concernés (désactivée avec `TELORA_CLOCK_NIGHTLY=0` :
+  il faut alors choisir « Maintenant »). « Maintenant » : tout de suite.
+
+### Trois étages
+
+| Étage | Marques | Comment ça arrive au poste |
+| --- | --- | --- |
+| Guidé : langue, VLAN (port réseau et port PC), DNS, DTMF, SRTP, transport SIP, voyant de messagerie, chiffrement des fichiers, syslog | toutes | paramètres standards de wazo-provd, traduits par le greffon de la marque |
+| Guidé Yealink : double appel, décroché auto, interphone, transfert par touche, DTMF masqués, uaCSTA, format heure et date, rétroéclairage, économiseur, langue web, voyants, sonnerie, tonalités du pays | Yealink | lignes `clé = valeur` ajoutées en fin de fichier (modèle Telora, voir plus bas) |
+| Paramètres bruts Yealink : toute clé du fichier `.cfg` | Yealink | idem, après les guidés : la dernière valeur l'emporte |
+
+Clés brutes interdites (refusées par le serveur) : `account.*` (compte SIP),
+`static.auto_provision.*`, `auto_provision.*`, `static.zero_touch.*` (provisioning),
+`security.*`, `static.security.*`, `static.firmware.*`, `firmware.*`, certificats,
+`action_url.*`, `features.action_uri*` (envoi d'événements à l'extérieur) et les
+clés `local_time.*` gérées par « Heure des postes ». Pas de retour à la ligne dans
+une valeur : impossible d'injecter une autre clé.
+
+### Où c'est rangé dans Wazo
+
+Chaîne des configurations wazo-provd, la plus précise l'emporte :
+
+```
+telora-<poste>        mot de passe, heure, réglages propres au poste
+  -> telora-cli-<tenant>   réglages du client (créée au premier besoin, langue française)
+    -> defaultconfigdevice  Wazo (mot de passe commun, annuaire)
+```
+
+Dans chaque niveau : les clés standards, `X_telora_set` (valeurs guidées, pour les
+relire), `X_telora_raw` (paramètres bruts) et le texte Yealink
+(`X_telora_extra_client` pour le client, `X_telora_extra` pour le poste).
+
+- Enregistrer les réglages du client rattache tous ses postes à
+  `telora-cli-<tenant>` (un ancien poste reçoit sa configuration propre avec l'heure).
+- La langue ne fait plus partie de l'heure des postes : l'ancienne valeur `fr_FR`
+  posée sur chaque poste est retirée au premier enregistrement, sinon elle
+  masquerait la langue du client.
+- Remplacer un poste : ses réglages propres passent au nouveau, avec son mot de passe.
+- Le mot de passe d'administration commun se retrouve en remontant la chaîne.
+
+### Modèle Yealink Telora (une fois par serveur)
+
+Le texte Yealink n'est écrit dans le fichier du poste que si le modèle du greffon
+le prévoit. `deploy/wazo-provisioning.sh` (étape 3) recopie `base.tpl` de chaque
+greffon Yealink dans `var/templates/` en y ajoutant le texte Telora, puis
+redémarre wazo-provd. **À relancer après chaque mise à jour des greffons Yealink.**
+Sans ce modèle, les réglages guidés communs marchent, les réglages Yealink restent
+enregistrés mais n'arrivent pas au poste.
+
+## Avancé des lignes SIP (Lignes SIP > clic sur une ligne)
+
+| Onglet | Contenu | Wazo |
+| --- | --- | --- |
+| Réglages | Média et DTMF, NAT, Appareils (nombre d'appareils en même temps, présence), Sécurité (adresses autorisées ou refusées), Minuteries, Identité ; transport | options de l'endpoint et de l'AOR (`endpoints/sip/{uuid}`) |
+| Codecs | ordre au glisser-déposer ; vide = codecs du modèle `global` | `allow = !all,...` |
+| Options PJSIP | clé = valeur libres, liste blanche ; options posées dans Wazo hors liste affichées en lecture seule | idem |
+
+Jamais modifiables depuis Telora : authentification (identifiant, mot de passe),
+`context`, `set_var`, `callerid`, `contact`, groupes d'interception. Les options
+posées dans Wazo hors de la liste blanche restent telles quelles à l'enregistrement.
+
+## À vérifier sur le Wazo de démonstration avant un client réel
+
+- Clés Yealink guidées : reprises du guide d'administration Yealink, à confirmer sur
+  un T4x et un T5x (une clé inconnue est ignorée par le poste, sans casse).
+- Rendu du modèle Telora par wazo-provd après `wazo-provisioning.sh`.
+- Fanvil et Grandstream : seuls les réglages guidés communs sont gérés. Les clés
+  propres à ces marques demanderaient leur propre modèle (format XML pour
+  Grandstream).

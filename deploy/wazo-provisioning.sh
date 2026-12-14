@@ -35,3 +35,20 @@ if [ "${1:-}" = "--strict" ]; then
     https://localhost/api/provd/0.2/configure/http_auth_strategy -d '{"param":{"value":"url_key"}}'
   echo "Clé de provisioning : exigée"
 fi
+
+# 3. Modèles Yealink : les réglages des postes posés par Telora (texte
+#    X_telora_extra_client du client, puis X_telora_extra du poste) sont ajoutés en
+#    fin de fichier, donc l'emportent. Le modèle du greffon est recopié à chaque
+#    lancement : à relancer après chaque mise à jour des greffons Yealink.
+#    Un modèle personnalisé qui n'est pas de Telora est laissé tel quel.
+N=0
+for P in /var/lib/wazo-provd/plugins/wazo-yealink-*/; do
+  [ -f "${P}templates/base.tpl" ] || continue
+  T="${P}var/templates/base.tpl"
+  if [ -f "$T" ] && ! grep -q "Telora : réglages des postes" "$T"; then echo "$T : modèle personnalisé existant, laissé tel quel"; continue; fi
+  mkdir -p "${P}var/templates"
+  { cat "${P}templates/base.tpl"; printf '\n{# Telora : réglages des postes (client puis poste) #}\n{%% if X_telora_extra_client is defined %%}{{ X_telora_extra_client }}\n{%% endif %%}{%% if X_telora_extra is defined %%}{{ X_telora_extra }}\n{%% endif %%}\n'; } > "$T"
+  chown -R wazo-provd: "${P}var/templates" 2>/dev/null || true
+  N=$((N + 1))
+done
+if [ "$N" -gt 0 ]; then systemctl restart wazo-provd; echo "Modèles Yealink Telora : $N greffon(s)"; else echo "Modèles Yealink Telora : aucun greffon Yealink installé"; fi
