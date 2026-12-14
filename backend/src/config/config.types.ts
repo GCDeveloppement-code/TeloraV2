@@ -21,7 +21,8 @@ export interface Config {
   hor: Hor[];
   // Utilisateurs : la base vient de Wazo, le brouillon y superpose ses changements.
   users: UserBase[];
-  uo: Record<string, { who?: string; ext?: string; fwd?: Dest | null }>;
+  // cid : numéro présenté en sortie (« default », « anonymous » ou un numéro), email, mob : mobile.
+  uo: Record<string, { who?: string; ext?: string; fwd?: Dest | null; cid?: string; email?: string; mob?: string }>;
   xu: { key: string; who: string; ext: string }[];
   hid: string[];
 }
