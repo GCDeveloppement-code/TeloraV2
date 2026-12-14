@@ -24,6 +24,10 @@ const FPV = require(path.join(B, 'test/fake-provd.js')).createProvd();
 for (const p of FW.postes()) if (p.deviceId) FPV.devices.push({ id: p.deviceId, mac: p.mac, vendor: 'Yealink', model: p.model, template_id: 'defaultconfigdevice', tenant: 'T1' });
 FPV.lines.push(...FW.postes().map((p) => ({ id: p.lineId, tenant: 'T1', device_id: p.deviceId, extensions: [{ exten: p.ext }], users: [{ firstname: p.who, lastname: '' }] })));
 const devs = new DevicesService(FPV.wazo, auditLog, { confirmCode: async (_u, code) => { if (code !== '123456') throw Object.assign(new Error('Code incorrect'), { getStatus: () => 403 }); } }, { get: async () => ({ id: 'c1', wazoTenantUuid: 'T1' }) });
+// Heure des postes : le vrai ClockService sur le même faux provd.
+const { ClockService } = require(path.join(B, 'dist/devices/clock.service.js'));
+const crow = { id: 'c1', wazoTenantUuid: 'T1', meta: null };
+const clock = new ClockService({ client: { update: async ({ data }) => { crow.meta = data.meta; return crow; }, findMany: async () => [crow] } }, FPV.wazo, auditLog, { get: async () => crow });
 const accounts = new AccountsService(adb, auditLog); const authS = new AuthService(adb, auditLog);
 // Annuaire : le vrai DirectoryService sur une base et un Wazo en mémoire.
 const { DirectoryService } = require(path.join(B, 'dist/clients/directory.service.js'));
@@ -78,6 +82,16 @@ async function presRoute(m, parts, b, ip) {
   if (m === 'PUT' && parts[2] === 'forwards') return parts[3] ? fws.setOne(ME, 'x', parts[1], parts[3], b, ip) : fws.setAll(ME, 'x', parts[1], b, ip);
   return undefined;
 }
+// Touches programmables : le vrai FunckeysService sur le même faux Wazo.
+const { FunckeysService } = require(path.join(B, 'dist/ops/funckeys.service.js'));
+const fks = new FunckeysService(fw, auditLog, { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta }), postes: async () => FW.postes() });
+function keysRoute(req, res, m, b) {
+  const [, qs, user, a] = m; const M = req.method, ip = '127.0.0.1';
+  if (!user) return wrap(res, fks.view(ME, 'x', new URLSearchParams(qs ?? '').get('user')));
+  if (a === 'blf') return wrap(res, ops.autoBlf(ME, 'x', user, ip).then(() => fks.view(ME, 'x', user)));
+  if (a === 'move') return wrap(res, fks.move(ME, 'x', user, b.from, b.to, ip));
+  return wrap(res, M === 'DELETE' ? fks.remove(ME, 'x', user, Number(a), ip) : fks.save(ME, 'x', user, Number(a), b, ip));
+}
 async function opsRoute(req, res, u, b) {
   const q = new URL('http://x' + u); const parts = q.pathname.split('/').slice(4); const m = req.method; const ip = '127.0.0.1';
   try {
@@ -104,8 +118,15 @@ http.createServer((req, res) => {
     if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true });
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;
+    if ((rk = u.match(/^\/clients\/[\w-]+\/funckeys(?:\?(.*))?(?:\/([\w-]+)\/(\w+))?$/))) return keysRoute(req, res, rk, b);
     if ((rk = u.match(/^\/clients\/[\w-]+\/raccordement(?:\/(trunks|sorties|autorisations|test|reparer)(?:\/(\w+))?(?:\/(trunks))?)?$/))) return raccRoute(req, res, rk, b);
     let dv;
+    if ((dv = u.match(/^\/clients\/[\w-]+\/devices\/(?:clock(?:\/(apply))?|([0-9a-f]{32})\/clock)$/))) {
+      const [, apply, dev] = dv;
+      if (dev) return wrap(res, clock.device(ME, 'x', dev));
+      if (apply) return wrap(res, clock.applyClient(ME, 'x', '127.0.0.1'));
+      return wrap(res, req.method === 'PUT' ? clock.setZone(ME, 'x', b.zone, '127.0.0.1') : clock.summary(ME, 'x'));
+    }
     if ((dv = u.match(/^\/clients\/[\w-]+\/devices(?:\/(provisioning|[0-9a-f]{32})(?:\/(access|secure|reveal))?)?$/))) {
       const [, a, act] = dv;
       if (a === 'provisioning') return wrap(res, devs.provisioning(ME, 'x'));
