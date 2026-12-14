@@ -27,6 +27,18 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
 
   const load = useCallback(() => api(base).then((r) => { setD(r); setErr(''); }).catch((e) => setErr(e.message)), [base]);
   useEffect(() => { load(); }, [load]);
+  // Après l'enregistrement d'un trunk, Wazo recharge le SIP et le trunk se reconnecte
+  // à l'opérateur : on relit l'état toutes les 3 s pendant 90 s au plus.
+  const [recon, setRecon] = useState(0); // fin de la fenêtre de reconnexion
+  const down = !!d?.trunks.some((t: Tr) => t.sip && t.register && !t.status?.registered);
+  useEffect(() => {
+    if (!recon) return;
+    const i = setInterval(() => { if (Date.now() > recon) setRecon(0); else load(); }, 3000);
+    return () => clearInterval(i);
+  }, [recon, load]);
+  // Fin anticipée : tout est enregistré, et le rechargement de Wazo a eu le temps de passer (15 s).
+  useEffect(() => { if (recon && !down && Date.now() > recon - 75_000) setRecon(0); }, [recon, down, d]);
+  const waiting = recon > 0 && down;
 
   async function run(k: string, ok: string, fn: () => Promise<any>, close = false) {
     setBusy(k);
@@ -41,7 +53,8 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
 
   if (err) return <p className="err">{err}</p>;
   if (!d) return <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p>;
-  const T = new Map<number, Tr>(d.trunks.map((t: Tr) => [t.id, t]));
+  const trs: Tr[] = d.trunks.map((t: Tr) => ({ ...t, recon: waiting && t.register && !t.status?.registered }));
+  const T = new Map<number, Tr>(trs.map((t) => [t.id, t]));
 
   const newTrunk = () => setEd({ k: 'trunk', f: freshTrunk(d, 'unyc') });
   const editTrunk = (t: Tr) => setEd({ k: 'trunk', f: loadTrunk(t) });
@@ -84,7 +97,7 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
         <section>
           <h3 className="sub3" style={{ marginTop: 0 }}>Trunks</h3>
           <div className="rk-trk">
-            {d.trunks.map((t: Tr) => (
+            {trs.map((t) => (
               <button key={t.id} className={`node ${t.outcalls.length ? 't-call' : 't-ext'}`} onClick={() => editTrunk(t)}>
                 <span className="ni"><Network size={16} /></span>
                 <span className="nt"><span className="pk">{d.sip.models[t.model]?.l ?? 'Autre'}</span><b>{t.label}</b><small className="mono">{!t.sip ? 'Non SIP' : t.number ? fmt(t.number) : t.host}</small></span><Dot t={t} /></button>))}
@@ -99,8 +112,9 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
         </section>
       </div>
 
-      {ed?.k === 'trunk' && <TrunkEd f={ed.f} set={(f) => setEd({ k: 'trunk', f })} d={d} base={base} busy={busy} close={() => setEd(null)}
-        save={(b) => run('save', ed.f.id ? 'Trunk enregistré' : 'Trunk créé', () => api(ed.f.id ? `${base}/trunks/${ed.f.id}` : `${base}/trunks`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)}
+      {ed?.k === 'trunk' && <TrunkEd f={ed.f} live={ed.f.id ? T.get(ed.f.id) : undefined} set={(f) => setEd({ k: 'trunk', f })} d={d} base={base} busy={busy} close={() => setEd(null)}
+        save={(b) => run('save', ed.f.id ? 'Trunk enregistré' : 'Trunk créé', () => api(ed.f.id ? `${base}/trunks/${ed.f.id}` : `${base}/trunks`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)
+          .then((r) => { if (r) setRecon(Date.now() + 90_000); })}
         del={() => confirm(`Supprimer le trunk ${ed.f.label} ?`) && run('del', 'Trunk supprimé', () => api(`${base}/trunks/${ed.f.id}`, { method: 'DELETE' }), true)} />}
       {ed?.k === 'out' && <OutEd f={ed.f} set={(f) => setEd({ k: 'out', f })} d={d} busy={busy} close={() => setEd(null)}
         save={(b) => run('save', ed.f.id ? 'Sortie enregistrée' : 'Sortie créée', () => api(ed.f.id ? `${base}/sorties/${ed.f.id}` : `${base}/sorties`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)}

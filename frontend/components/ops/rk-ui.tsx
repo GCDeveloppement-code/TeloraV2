@@ -11,8 +11,8 @@ export function Sw({ on, set, label, disabled }: { on: boolean; set: (v: boolean
   return <button type="button" className={`swo ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => set(!on)}><i /></button>;
 }
 export function Dot({ t }: { t: Tr }) {
-  const k = !t.register ? '' : t.status === null ? '' : t.status.registered ? 'ok' : 'off';
-  const l = !t.register ? 'Sans enregistrement' : t.status === null ? 'Statut inconnu' : t.status.registered ? 'Enregistré' : 'Non enregistré';
+  const k = !t.register ? '' : t.recon ? 'wait' : t.status === null ? '' : t.status.registered ? 'ok' : 'off';
+  const l = !t.register ? 'Sans enregistrement' : t.recon ? 'Reconnexion…' : t.status === null ? 'Statut inconnu' : t.status.registered ? 'Enregistré' : 'Non enregistré';
   return <span className={`rk-dot ${k}`} title={l} aria-label={l} />;
 }
 // Liste réordonnable au glisser-déposer.

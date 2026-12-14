@@ -105,8 +105,10 @@ function bodyOf(f: any, pw: boolean) {
 }
 
 // ---------- fiche ----------
-export function TrunkEd({ f, set, d, base, busy, close, save, del }: { f: any; set: (f: any) => void; d: any; base: string; busy: string; close: () => void; save: (b: any) => void; del: () => void }) {
+export function TrunkEd({ f, live, set, d, base, busy, close, save, del }: { f: any; live?: any; set: (f: any) => void; d: any; base: string; busy: string; close: () => void; save: (b: any) => void; del: () => void }) {
   const up = (p: any) => set({ ...f, ...p });
+  // État lu en direct (relu pendant une reconnexion), pas celui figé à l'ouverture de la fiche.
+  const st = live ? live.status : f.status; const recon = !!live?.recon;
   const M = d.sip.models;
   const pick = (m: string) => { const n = freshTrunk(d, m); set({ ...n, username: f.username, password: f.password, number: f.number, callerId: f.callerId, tab: f.tab }); };
   const badKey = SECS.some((s) => (f.free[s] as Row[]).some((r) => r.k.trim() && !d.sip.keys[s].includes(r.k.trim())));
@@ -116,7 +118,7 @@ export function TrunkEd({ f, set, d, base, busy, close, save, del }: { f: any; s
   const ti = Math.max(0, tabs.findIndex(([k]) => k === f.tab));
   return (
     <Ed icon={<Network size={20} />} title={f.id ? f.label : 'Nouveau trunk'} close={close} wide={f.tab === 'adv'}
-      sub={<span className="rk-sub"><span className="pk">{M[f.model]?.l ?? 'Autre'}</span>{f.id && f.register && <span className={`edst ${f.status?.registered ? '' : 'err'}`}><i />{f.status === null ? 'Statut inconnu' : f.status.registered ? 'Enregistré' : 'Non enregistré'}</span>}</span>}
+      sub={<span className="rk-sub"><span className="pk">{M[f.model]?.l ?? 'Autre'}</span>{f.id && f.register && <span className={`edst ${recon ? 'chg' : st?.registered ? '' : 'err'}`} role="status"><i />{recon ? 'Reconnexion…' : st == null ? 'Statut inconnu' : st.registered ? 'Enregistré' : 'Non enregistré'}</span>}</span>}
       foot={<>{f.id && <button className="btn dan2" disabled={!!busy} onClick={del}><Trash2 size={15} />Supprimer</button>}<span className="xsp" />
         <button className="btn pri" disabled={!ok || !!busy} onClick={() => save(bodyOf(f, true))}>{busy === 'save' ? <Loader2 size={15} className="spin" /> : <Save size={15} />}Enregistrer</button></>}>
       <div className="rk-tabs" role="tablist" aria-label="Parties du trunk" style={{ '--i': ti } as React.CSSProperties}>
