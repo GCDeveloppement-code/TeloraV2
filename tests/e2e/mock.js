@@ -28,6 +28,9 @@ const devs = new DevicesService(FPV.wazo, auditLog, { confirmCode: async (_u, co
 const { ClockService } = require(path.join(B, 'dist/devices/clock.service.js'));
 const crow = { id: 'c1', wazoTenantUuid: 'T1', meta: null };
 const clock = new ClockService({ client: { update: async ({ data }) => { crow.meta = data.meta; return crow; }, findMany: async () => [crow] } }, FPV.wazo, auditLog, { get: async () => crow });
+// Réglages des postes : le vrai SettingsService sur le même faux provd.
+const { SettingsService } = require(path.join(B, 'dist/devices/settings.service.js'));
+const psets = new SettingsService({ client: { update: async ({ data }) => { crow.meta = data.meta; return crow; }, findMany: async () => [crow] } }, FPV.wazo, auditLog, { get: async () => crow }, clock);
 const accounts = new AccountsService(adb, auditLog); const authS = new AuthService(adb, auditLog);
 // Annuaire : le vrai DirectoryService sur une base et un Wazo en mémoire.
 const { DirectoryService } = require(path.join(B, 'dist/clients/directory.service.js'));
@@ -142,6 +145,12 @@ http.createServer((req, res) => {
       if (dev) return wrap(res, clock.device(ME, 'x', dev));
       if (apply) return wrap(res, clock.applyClient(ME, 'x', '127.0.0.1'));
       return wrap(res, req.method === 'PUT' ? clock.setZone(ME, 'x', b.zone, '127.0.0.1') : clock.summary(ME, 'x'));
+    }
+    if ((dv = u.match(/^\/clients\/[\w-]+\/devices\/(?:settings(?:\/(catalog))?|([0-9a-f]{32})\/settings)$/))) {
+      const [, cat, dev] = dv;
+      if (cat) return wrap(res, psets.catalog());
+      if (dev) return wrap(res, req.method === 'PUT' ? psets.saveDevice(ME, 'x', dev, b, '127.0.0.1') : psets.deviceSettings(ME, 'x', dev));
+      return wrap(res, req.method === 'PUT' ? psets.saveClient(ME, 'x', b, '127.0.0.1') : psets.client(ME, 'x'));
     }
     if ((dv = u.match(/^\/clients\/[\w-]+\/devices(?:\/(provisioning|[0-9a-f]{32})(?:\/(access|secure|reveal|candidates|dissociate|replace))?)?$/))) {
       const [, a, act] = dv;
