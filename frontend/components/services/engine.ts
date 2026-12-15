@@ -20,7 +20,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     const SV=J(s.draft||SV0);SV.snd=J(SV0.snd);SV.users=SV0.users;
     const put=fn=>setState(st=>{const d=J(st.draft||SV0);fn(d);d.snd=J(SV0.snd);d.users=SV0.users;env.persist(d);return {draft:d};});
     const UX=U.filter(u=>SV.hid.indexOf(u.key)<0).map(u=>{const o=SV.uo[u.key]||{};const w=o.who||u.who;return Object.assign({},u,{who:w,ini:iniOf(w),hue:hueOf(w),ext:o.ext||u.ext});})
-      .concat(SV.xu.map(x=>({key:x.key,who:x.who,ext:x.ext,ini:iniOf(x.who),hue:hueOf(x.who),model:'Sans poste pour l’instant',st:'off',rowCls:'',site:'',isNew:true})));
+      .concat(SV.xu.filter(x=>!U.some(u=>u.key===x.key)).map(x=>({key:x.key,who:x.who,ext:x.ext,ini:iniOf(x.who),hue:hueOf(x.who),model:'Sans poste pour l’instant',st:'off',rowCls:'',site:'',isNew:true})));
     const uBy=k=>UX.find(u=>u.key===k),byId=(t,id)=>(SV[t]||[]).find(x=>x.id===id);
     const DT={raw:['Réglage Wazo','t-ext'],grp:['Groupe','t-route'],files:['File d’attente','t-route'],svi:['SVI','t-svc'],user:['Utilisateur','t-user'],vm:['Boîte vocale','t-svc'],snd:['Annonce','t-svc'],ext:['Numéro externe','t-ext'],hang:['Raccrocher','t-sec'],dir:['Annuaire vocal','t-svc'],plan:['Plan d’appel','t-route']};
     const TYS=Object.keys(DT);

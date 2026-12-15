@@ -198,6 +198,17 @@ export interface Step { l: string; run: () => Promise<unknown> }
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'file';
 const splitName = (who: string) => { const p = who.trim().split(/\s+/); return { firstname: p[0] ?? who, lastname: p.slice(1).join(' ') }; };
+// GET d'un utilisateur renvoie encore call_record_enabled (obsolète) à côté des
+// call_record_*_enabled : renvoyé tel quel dans un PUT, Wazo répond 400.
+export const userBody = (cur: any, patch: Record<string, unknown>) => { const { call_record_enabled: _old, ...rest } = cur ?? {}; return { ...rest, ...patch }; };
+
+// Un utilisateur ajouté dans le brouillon puis créé dans Wazo (publication
+// interrompue après sa création) ne doit plus être un ajout : sinon il apparaît
+// deux fois et serait recréé à la publication suivante.
+export function settleDraft(D: Config, P: Config): Config {
+  const known = new Set(P.users.map((u) => u.key));
+  return { ...D, users: P.users, xu: (D.xu ?? []).filter((x) => !known.has(x.key)) };
+}
 
 function periods(h: Hor) {
   const map = new Map<string, number[]>();
@@ -305,7 +316,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     if (D.hid.includes(k)) continue;
     const a = P.uo[k] ?? {}, base = users.get(k);
     if (o.who !== undefined && o.who !== (a.who ?? base?.who) && base) steps.push({ l: `Utilisateur ${o.who} : nom`, run: async () => {
-      const cur = await w.get<any>(`/confd/1.1/users/${k}`, t); await w.put(`/confd/1.1/users/${k}`, { ...cur, ...splitName(o.who!) }, t); } });
+      const cur = await w.get<any>(`/confd/1.1/users/${k}`, t); await w.put(`/confd/1.1/users/${k}`, userBody(cur, splitName(o.who!)), t); } });
     if (o.ext !== undefined && o.ext !== (a.ext ?? base?.ext) && base) steps.push({ l: `Utilisateur ${o.who ?? base.who} : poste ${o.ext}`, run: async () => {
       const cur = await w.get<any>(`/confd/1.1/users/${k}`, t); const e = cur.lines?.[0]?.extensions?.[0]; if (e) await moveExten(w, t, { id: e.id, context: e.context ?? ctx.context }, 'user', o.ext!); } });
     if (!same(o.fwd ?? null, a.fwd ?? null)) steps.push({ l: `Utilisateur ${o.who ?? base?.who ?? ''} : renvoi`, run: async () => {
@@ -322,7 +333,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const uname = o.who ?? base?.who ?? D.xu.find((x) => x.key === k)?.who ?? '';
     if (bad.length) steps.push({ l: `Utilisateur ${uname} : ${bad.join(', ')}`, run: async () => { throw new Error(`${bad.join(', ')} invalide`); } });
     else if (chg.length && (base || D.xu.some((x) => x.key === k))) steps.push({ l: `Utilisateur ${uname} : ${chg.join(', ')}`, run: async () => {
-      const cur = await w.get<any>(`/confd/1.1/users/${uuid(k)}`, t); await w.put(`/confd/1.1/users/${uuid(k)}`, { ...cur, ...put }, t); } });
+      const cur = await w.get<any>(`/confd/1.1/users/${uuid(k)}`, t); await w.put(`/confd/1.1/users/${uuid(k)}`, userBody(cur, put), t); } });
   }
   // Une sortie réglée sur « numéro interne » ignore le numéro présenté de l'utilisateur
   // (wazo-agid) : dès qu'un utilisateur a son propre numéro, elle repasse en numéro normal.

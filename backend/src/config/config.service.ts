@@ -8,7 +8,7 @@ import type { AuthUser } from '../auth/auth.types';
 import type { Config, Meta } from './config.types';
 import { emergencyExtens } from '../common/emergency';
 import { userFieldErrors } from './user-fields';
-import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds } from './wazo-config';
+import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds, settleDraft } from './wazo-config';
 
 // Accès typé aux tables ajoutées par la migration 0002 (le client Prisma est
 // régénéré à la construction de l'image).
@@ -40,7 +40,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
       this.db.configVersion.findMany({ where: { clientId: c.id }, orderBy: { at: 'desc' }, take: 30, select: { id: true, at: true, actorName: true, changes: true } }),
       this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null }, orderBy: { startedAt: 'desc' } }),
     ]);
-    return { published: cfg, draft: draft?.data ?? null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, versions,
+    return { published: cfg, draft: draft?.data ? settleDraft(draft.data as unknown as Config, cfg) : null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, versions,
       closure: closure ? { at: closure.startedAt, untilLabel: closure.untilLabel, sound: closure.sound, actorName: closure.actorName } : null };
   }
 
@@ -66,7 +66,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     if (this.running.has(c.id)) throw new ConflictException('Une publication est déjà en cours pour ce client');
     const draft = await this.db.configDraft.findUnique({ where: { clientId: c.id } });
     if (!draft) throw new BadRequestException('Rien à publier');
-    const D = draft.data as Config;
+    const D = settleDraft(draft.data as unknown as Config, P);
     const sos = emergencyExtens(D);
     if (sos.length) throw new BadRequestException(`Numéro interne ${sos.join(', ')} : numéro d’urgence, à changer`);
     const bad = userFieldErrors(D);
@@ -83,7 +83,13 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
           const msg = (e as Error).message;
           await this.audit.log({ actorId: user.id, actorName: user.name, action: `Publication interrompue : ${s.l}`, clientId: c.id, ip, ok: false, after: { erreur: msg, faites: done } });
           // Ce qui a déjà été créé garde son identifiant Wazo dans le brouillon.
-          if (ids.size) await this.db.configDraft.update({ where: { clientId: c.id }, data: { data: remapIds(D, ids) } });
+          // Les utilisateurs déjà créés quittent les ajouts, et leurs téléphones (meta) suivent leur nouvel identifiant.
+          if (ids.size) {
+            const made = new Set(ids.values()), left = remapIds(D, ids);
+            left.xu = left.xu.filter((x) => !made.has(x.key));
+            await this.db.configDraft.update({ where: { clientId: c.id }, data: { data: left as unknown as Prisma.InputJsonValue } });
+            await this.prisma.client.update({ where: { id: c.id }, data: { meta: remapIds((c as any).meta ?? {}, ids) as Prisma.InputJsonValue } });
+          }
           return { ok: false, done, failed: s.l, error: msg };
         }
       }
