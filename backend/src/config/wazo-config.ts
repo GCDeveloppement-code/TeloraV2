@@ -56,6 +56,14 @@ export interface Ctx {
 }
 
 const items = async (w: WazoService, path: string, tenant: string) => ((await w.get<{ items: any[] }>(path, tenant))?.items ?? []);
+// Membres utilisateurs d'un groupe ou d'une file, dans l'ordre de priorité.
+// Wazo récent les rend dans members.users (uuid à plat) ; les anciennes versions
+// dans user_queue_members (user.uuid). Lire seulement l'ancien champ faisait
+// croire que le groupe était vide après chaque publication.
+const memberUuids = (o: any): string[] => {
+  const list: any[] = o?.members?.users ?? o?.user_queue_members ?? [];
+  return [...list].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0)).map((m) => m.uuid ?? m.user?.uuid).filter(Boolean);
+};
 
 // ---------- destinations ----------
 export function toDest(d: any, ctx: Ctx): Dest | null {
@@ -138,10 +146,10 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
   }));
   for (const u of users) uo[u.uuid] = { ...(uo[u.uuid] ?? {}), cid: readCid(u.outgoing_caller_id), email: u.email ?? '', mob: u.mobile_phone_number ?? '' };
   const grp: Grp[] = await Promise.all(groups.map(async (g) => {
-    const full = g.user_queue_members && g.fallbacks ? g : await w.get<any>(`/confd/1.1/groups/${g.uuid}`, tenant);
+    const full = (g.members || g.user_queue_members) && g.fallbacks ? g : await w.get<any>(`/confd/1.1/groups/${g.uuid}`, tenant);
     ctx.raw.groups.set(`g${g.id}`, full);
     return { id: `g${g.id}`, name: full.label || full.name, ext: full.extensions?.[0]?.exten ?? '', strat: GRP_STRAT_R[full.ring_strategy] ?? 'all', ring: full.timeout ?? 20,
-      members: (full.user_queue_members ?? []).sort((a: any, b: any) => (a.priority ?? 0) - (b.priority ?? 0)).map((m: any) => m.user?.uuid).filter(Boolean),
+      members: memberUuids(full),
       vm: meta.grpVm?.[`g${g.id}`] ?? '', moh: full.music_on_hold ? ctx.mohByName.get(full.music_on_hold) ?? '' : '', over: toDest(full.fallbacks?.noanswer_destination, ctx) };
   }));
   const files: Queue[] = await Promise.all(queues.map(async (q) => {
@@ -151,7 +159,7 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
     const opt = new Map<string, string>((full.options ?? []).map((o: string[]) => [o[0], o[1]]));
     return { id: `q${q.id}`, name: full.label || full.name, ext: full.extensions?.[0]?.exten ?? '', strat: Q_STRAT_R[opt.get('strategy') ?? ''] ?? 'long', max: Math.max(1, Math.round((full.timeout ?? 120) / 60)),
       pos: opt.get('announce-position') === 'yes', moh: full.music_on_hold ? ctx.mohByName.get(full.music_on_hold) ?? '' : '',
-      agents: (full.user_queue_members ?? []).map((m: any) => m.user?.uuid).filter(Boolean), over: toDest(fb?.noanswer_destination, ctx) };
+      agents: memberUuids(full), over: toDest(fb?.noanswer_destination, ctx) };
   }));
   const svi: Ivr[] = ivrs.map((i) => { ctx.raw.ivr.set(`i${i.id}`, i); return { id: `i${i.id}`, name: i.name, ext: '', greet: i.greeting_sound ? ctx.sndByPath.get(i.greeting_sound) ?? '' : '',
     keys: (i.choices ?? []).map((c: any) => ({ k: c.exten, d: toDest(c.destination, ctx) })), timeout: toDest(i.timeout_destination, ctx), invalid: toDest(i.invalid_destination, ctx) }; });
