@@ -77,8 +77,16 @@ Modèle UNYC (repris d'un trunk Wazo en service ; `<id>` = identifiant SIP du cl
 | endpoint | `allow = !all,alaw,ulaw,g722`, `contact_user = <id>`, `identify_by = header,username` |
 | aor | `contact = sip:<id>@sippbx.eqinoxe.com` |
 | identify | `match = sippbx.eqinoxe.com`, `match_header = Contact: /<sip:<num>@.*>/` |
-| registration | `line = yes`, `outbound_proxy = sip:sippbx.eqinoxe.com\;lr`, `contact_user = <num>`, `server_uri = sip:pbx.eqinoxe.com:5060`, `expiration = 600`, `client_uri = sip:<id>@pbx.eqinoxe.com:5060` |
+| registration | `line = yes`, `outbound_proxy = sip:sippbx.eqinoxe.com\;lr`, `contact_user = s`, `server_uri = sip:pbx.eqinoxe.com:5060`, `expiration = 600`, `client_uri = sip:<id>@pbx.eqinoxe.com:5060` |
 | outbound_auth, registration_outbound_auth | `username = <id>`, mot de passe |
+
+Appels entrants : UNYC envoie l'appel à l'adresse enregistrée (`INVITE sip:<contact_user>@…;line=…`)
+et met le numéro composé dans l'en-tête `To` (« Get DID From : To » sur un Yeastar).
+Avec `contact_user = s`, l'extension `s` du contexte entrant de Wazo lit le `To` et
+envoie l'appel au numéro entrant composé : chaque SDA du trunk garde sa destination,
+sans déclarer le numéro du trunk. Avec `contact_user = <num>` (ancien modèle), tout
+arrivait sur le numéro du trunk et était rejeté s'il n'était pas déclaré. Vérifié le
+14/12/2026 sur le Wazo 26.11 de démonstration.
 
 Proxy de secours (`sippbx2.eqinoxe.com`, proposé dans Avancé) : ajouté à
 `identify match`, pour reconnaître les appels qui arrivent par lui. Pour sortir

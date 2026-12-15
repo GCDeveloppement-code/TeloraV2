@@ -121,7 +121,10 @@ export function generate(p: TrunkParams, password: string | null): Sections {
     s.identify = [['match', [...new Set([p.host, p.proxy, p.proxy2].filter(Boolean))].join(',')]];
   }
   if (p.register && user) {
-    s.registration = [['line', 'yes'], ...proxy, ['contact_user', p.number || user], ['server_uri', `sip:${p.host}:${p.port}${tp}`], ['expiration', '600'], ['client_uri', `sip:${user}@${dom}:${p.port}`]];
+    // UNYC envoie l'appel à l'adresse enregistrée et met le numéro composé dans l'en-tête
+    // To (« Get DID From : To » sur Yeastar). Avec contact_user = s, l'extension « s » du
+    // contexte entrant de Wazo lit le To et route vers le bon numéro entrant (chaque SDA).
+    s.registration = [['line', 'yes'], ...proxy, ['contact_user', p.model === 'unyc' ? 's' : p.number || user], ['server_uri', `sip:${p.host}:${p.port}${tp}`], ['expiration', '600'], ['client_uri', `sip:${user}@${dom}:${p.port}`]];
     s.registration_outbound_auth = auth;
   }
   s.outbound_auth = auth;
@@ -194,7 +197,7 @@ export function readParams(ep: any, trunk: any, meta: TrunkMeta = {}): TrunkPara
   const tname = String(ep?.transport?.name ?? '').replace(/^transport-/, '');
   const transport = (['udp', 'tcp', 'tls'].includes(tname) ? tname : su?.tp || ac?.tp || 'udp') as Transport;
   const fromMatch = get(idf, 'match_header').match(/sip:([0-9+]+)@/)?.[1] ?? '';
-  const regUser = get(reg, 'contact_user');
+  const regUser = get(reg, 'contact_user').replace(/^s$/, '');
   const pw = get(secOf(ep, 'outbound_auth'), 'password') || get(secOf(ep, 'registration_outbound_auth'), 'password');
   return {
     model, label: ep?.label || trunk?.endpoint_sip?.label || '', username, authUser: authRaw && authRaw !== username ? authRaw : '',

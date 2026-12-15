@@ -87,7 +87,8 @@ test('modèle UNYC : quatre champs suffisent, le reste reprend la configuration 
   assert.deepEqual(s.endpoint_section_options, [['allow', '!all,alaw,ulaw,g722'], ['contact_user', 'SIPTEST0001'], ['identify_by', 'header,username']]);
   assert.deepEqual(s.aor_section_options, [['contact', 'sip:SIPTEST0001@sippbx.eqinoxe.com']]);
   assert.deepEqual(s.identify_section_options, [['match', 'sippbx.eqinoxe.com'], ['match_header', 'Contact: /<sip:0200000001@.*>/']]);
-  assert.deepEqual(s.registration_section_options, [['line', 'yes'], ['outbound_proxy', 'sip:sippbx.eqinoxe.com\\;lr'], ['contact_user', '0200000001'],
+  // contact_user = s : UNYC met le numéro composé dans le To, lu par l'extension « s » de Wazo.
+  assert.deepEqual(s.registration_section_options, [['line', 'yes'], ['outbound_proxy', 'sip:sippbx.eqinoxe.com\\;lr'], ['contact_user', 's'],
     ['server_uri', 'sip:pbx.eqinoxe.com:5060'], ['expiration', '600'], ['client_uri', 'sip:SIPTEST0001@pbx.eqinoxe.com:5060']]);
   assert.deepEqual(s.outbound_auth_section_options, [['username', 'SIPTEST0001'], ['password', 'Secr3t-Pass']]);
   assert.deepEqual(s.registration_outbound_auth_section_options, [['username', 'SIPTEST0001'], ['password', 'Secr3t-Pass']]);
