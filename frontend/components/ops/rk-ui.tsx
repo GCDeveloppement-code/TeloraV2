@@ -1,7 +1,8 @@
 'use client';
 // Petites pièces communes à l'écran Trunk : interrupteur, aide, fiche latérale,
 // libellé de champ, voyant d'enregistrement, glisser-déposer.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import './features.css';
 import { X } from 'lucide-react';
 import { Help } from '@/components/Help';
 
@@ -29,14 +30,20 @@ export function useDrag<T extends string | number>(list: T[], onMove: (l: T[]) =
   });
 }
 export function Ed({ icon, title, sub, close, children, foot, wide }: { icon: React.ReactNode; title: string; sub?: React.ReactNode; close: () => void; children: React.ReactNode; foot: React.ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={`edw rk-edw ${wide ? 'rk-wide' : ''}`} role="dialog" aria-label={title}>
+    <div className="ied" ref={box}><div className={`edw rk-edw ${wide ? 'rk-wide' : ''}`} role="dialog" aria-label={title}>
       <div className="edp">
         <div className="edh"><span className="ni big">{icon}</span><div className="edtt"><h2>{title}</h2>{sub}</div><button className="ib" onClick={close} aria-label="Fermer"><X size={16} /></button></div>
         <div className="edb">{children}</div>
         <div className="edf"><div className="edfr">{foot}</div></div>
       </div>
-    </div>
+    </div></div>
   );
 }
 export const Lbl = ({ l, q, children, k }: { l: string; q?: string; children: React.ReactNode; k?: string }) => (

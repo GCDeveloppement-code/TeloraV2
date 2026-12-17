@@ -1,6 +1,5 @@
 /* Écran Trunk : trunks, sorties, test. Mêmes nœuds et liens que le reste. */
 .rk{transition:padding .35s cubic-bezier(.2,.9,.25,1)}
-@media (min-width:1181px){.rk.open{padding-right:420px}}
 .rk-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:-6px 0 18px}
 .rk-bar .xsp{flex:1}
 .rk-num{height:38px;width:190px;border-radius:99px;font-size:13.5px;padding:0 14px}
@@ -56,8 +55,6 @@
 .rk-two{display:grid;grid-template-columns:1fr 110px;gap:10px}
 /* Fiche du trunk : onglets Trunk, Codecs, Avancé (fiche élargie pour Avancé) */
 .edw.rk-edw{transition:width .4s cubic-bezier(.2,.9,.25,1)}
-@media (min-width:1181px){.rk.open.wide{padding-right:640px}.edw.rk-wide{width:640px}}
-@media (max-width:1180px) and (min-width:641px){.edw.rk-wide{width:min(640px,100%)}}
 .rk-sub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:3px}.rk-sub .edst{margin-top:0}
 .rk-sub .pk{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc)}
 .rk-tabs{position:sticky;top:-6px;z-index:3;box-shadow:0 0 0 8px var(--sf);display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0 4px;padding:3px;border-radius:12px;background:var(--hov)}
