@@ -14,10 +14,21 @@ touches numérotées de part et d'autre de l'écran, par pages de 12 (6 à gauch
 - « Ajouter les collègues » met une touche de supervision par collègue sur les
   touches libres. Règle métier gardée : jamais de touche vers le poste lui-même
   (ni en automatique, ni à la main : le serveur refuse).
-- Mode simple par défaut (les types les plus courants, et « Tous les types »
-  en un clic) ; mode expert : tous les types d'office, le corps exact
-  envoyé à Wazo et le déplacement par numéro de position (alternative clavier au
-  glisser-déposer).
+- Une seule vue : tous les types de touches sont proposés d'office (plus de mode expert).
+- Le téléphone dessiné suit le modèle du poste (catalogue `MODELS` dans
+  `funckeys.catalog.ts` : Yealink T2x à T5x, Grandstream GRP et GXP, Fanvil X) :
+  touches de chaque côté de l'écran, colonne unique ou écran tactile, nombre de pages.
+  Les valeurs sont à valider sur de vrais postes.
+- Combiné sans fil Yealink (W-series, DECT) : aucune touche, le serveur refuse d'en
+  écrire. « Ajouter les collègues » met nom et numéro dans l'annuaire « Collègues »
+  (touche Annuaire des postes), sans doublon.
+- Types natifs (Yealink de bureau) : renvoi immédiat (type 2), transfert (3), ne pas
+  déranger (5), messagerie (12), parking (10), interception de groupe (23), numéro
+  rapide sans voyant (13). Telora écrit `linekey.N.*` dans `X_telora_linekeys` de la
+  configuration du poste (ajoutée en fin de fichier par `deploy/wazo-yealink-templates.sh`)
+  puis resynchronise le poste ; l'écran affiche l'état d'envoi. Les codes de fonction
+  Wazo restent pour le reste (renvoi si occupé ou sans réponse, supervision...).
+  Grandstream et Fanvil gardent les codes Wazo pour l'instant.
 - Chaque écriture part tout de suite dans Wazo (pas de brouillon) et est tracée
   dans le journal : « Touche ajoutée », « Touche modifiée », « Touche
   supprimée », « Touche déplacée », « Touches échangées », avec l'avant et

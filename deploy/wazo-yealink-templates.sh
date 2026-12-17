@@ -18,7 +18,8 @@ for P in /var/lib/wazo-provd/plugins/wazo-yealink-*/; do
   { cat "${P}templates/base.tpl"
     printf '\n{# %s (client puis poste) #}\n' "$MARK"
     printf '{%% if X_telora_extra_client is defined %%}{{ X_telora_extra_client }}\n{%% endif %%}'
-    printf '{%% if X_telora_extra is defined %%}{{ X_telora_extra }}\n{%% endif %%}\n'
+    printf '{%% if X_telora_extra is defined %%}{{ X_telora_extra }}\n{%% endif %%}'
+    printf '{%% if X_telora_linekeys is defined %%}{{ X_telora_linekeys }}\n{%% endif %%}\n'
   } > "$TMP"
   if [ -f "$T" ] && cmp -s "$TMP" "$T"; then continue; fi
   mkdir -p "${P}var/templates"

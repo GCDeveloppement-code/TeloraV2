@@ -95,3 +95,23 @@
 .fktip:hover>[role=tooltip],.fktip:focus-visible>[role=tooltip],.fktip.on>[role=tooltip]{opacity:1;transform:translate(-50%,0)}
 .fkswr{display:flex;gap:8px;align-items:center}.fkswr .fksw{flex:1}
 .fklg .fktip>[role=tooltip]{left:auto;right:-6px;transform:translateY(4px)}.fklg .fktip:hover>[role=tooltip],.fklg .fktip:focus-visible>[role=tooltip],.fklg .fktip.on>[role=tooltip]{transform:none}
+
+/* ===== Forme du téléphone selon le modèle ===== */
+.fkbody.one{grid-template-columns:minmax(220px,290px) minmax(0,1fr)}
+.fkbody.one .fkscreen{order:-1}
+.fkbody.touch{grid-template-columns:minmax(0,1fr);border-radius:22px}
+.fkbody.touch .fkscreen{min-height:0}
+.fkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.m-right .fkbody{max-width:640px}
+.s-mono .fkscreen{background:linear-gradient(170deg,#c9d3c0,#aab79f);color:#1d2318}
+.fksync{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mute,#6b7280)}
+.fksync i{width:8px;height:8px;border-radius:50%;background:#16a34a}
+.fksync.inchange i{background:#94a3b8}.fksync.echec i{background:#dc2626}
+.fknat{align-self:flex-start;display:inline-flex;gap:6px;align-items:center}
+/* Combiné sans fil : un combiné, pas de touches programmables */
+.fkdect{display:grid;place-items:center;padding:22px;border-radius:28px;border:1px solid var(--line)}
+.fkhand{width:230px;padding:22px 16px 26px;border-radius:38px 38px 46px 46px;background:linear-gradient(170deg,#2a2e38,#14161c);display:flex;flex-direction:column;gap:16px;box-shadow:0 16px 34px rgba(0,0,0,.28)}
+.fkhand .fkscreen{min-height:170px}
+.fkdsk{display:flex;justify-content:space-between;align-items:center;font-size:12px;opacity:.8;margin-top:auto}
+.fkpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 10px}
+.fkpad i{height:20px;border-radius:10px;background:rgba(255,255,255,.12)}

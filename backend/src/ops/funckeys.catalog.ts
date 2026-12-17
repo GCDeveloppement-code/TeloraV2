@@ -1,4 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import { phoneInfo, type PhoneInfo } from '../devices/models.catalog';
+
+// Les modèles de postes ont une seule source : devices/models.catalog.ts.
+export { phoneInfo, type PhoneInfo };
 
 // Catalogue des touches programmables (« func keys » de wazo-confd 1.1).
 // Tout ce qui part vers Wazo est reconstruit ici, champ par champ, à partir de
@@ -174,4 +178,39 @@ export function describe(d: any, r: Partial<FkRefs>): { title: string; sub: stri
     case 'bsfilter': { const f = r.filters?.find((m) => m.memberId === Number(d.filter_member_id)); const fb = `${d.filter_member_firstname ?? ''} ${d.filter_member_lastname ?? ''}`.trim(); return { title: f ? f.name : TYPE_FR.bsfilter, sub: f ? `Secrétaire : ${f.who}` : fb || TYPE_FR.bsfilter }; }
   }
   return { title: String(d?.type ?? 'Touche'), sub: 'Type inconnu de Telora' };
+}
+
+// ===== Types de touches natifs (Yealink : linekey.N.type) =====
+// Un type natif est géré par le poste lui-même (renvoi, ne pas déranger, transfert...)
+// au lieu d'un code de fonction Wazo (*21...) composé en coulisse. Valeurs du guide
+// d'auto-provisioning Yealink T4x/T5x ; Grandstream et Fanvil gardent les codes Wazo.
+export const YL_KEY = { forward: 2, transfer: 3, dnd: 5, voicemail: 12, speedDial: 13, park: 10, groupPickup: 23 } as const;
+export type NativeKey = { type: number; value: string };
+export function nativeKey(p: PhoneInfo, d: Record<string, unknown> | null, blf: boolean, refs: Partial<FkRefs>): NativeKey | null {
+  if (!d || !p.native || p.vendor !== 'yealink') return null;
+  switch (d.type) {
+    case 'forward': return d.forward === 'unconditional' ? { type: YL_KEY.forward, value: String(d.exten ?? '') } : null; // occupé et sans réponse : pas de touche native
+    case 'transfer': return { type: YL_KEY.transfer, value: '' };
+    case 'service':
+      if (d.service === 'enablednd') return { type: YL_KEY.dnd, value: '' };
+      if (d.service === 'vmusermsg') return { type: YL_KEY.voicemail, value: '*98' };
+      if (d.service === 'pickup') return { type: YL_KEY.groupPickup, value: '*8' };
+      return null;
+    case 'parking': { const n = refs.parkings?.find((o) => o.id === Number(d.parking_lot_id))?.num; return n ? { type: YL_KEY.park, value: n } : null; }
+    case 'custom': return blf ? null : { type: YL_KEY.speedDial, value: String(d.exten ?? '') };
+    default: return null;
+  }
+}
+// Lignes de conf Yealink qui remplacent, à la fin du fichier, celles que le greffon Wazo a écrites.
+export function nativeLines(p: PhoneInfo, keys: { pos: number; label: string | null; dest: Record<string, unknown> | null; blf: boolean }[], refs: Partial<FkRefs>): string {
+  const max = Math.max(1, (p.left + p.right) * p.pages) || 27;
+  const out: string[] = [];
+  for (const k of keys.sort((a, b) => a.pos - b.pos)) {
+    if (k.pos > max) continue;
+    const n = nativeKey(p, k.dest, k.blf, refs);
+    if (!n) continue;
+    const clean = (s: string) => s.replace(/[\r\n]/g, ' ');
+    out.push(`linekey.${k.pos}.type = ${n.type}`, `linekey.${k.pos}.line = 1`, `linekey.${k.pos}.value = ${clean(n.value)}`, `linekey.${k.pos}.label = ${clean(k.label ?? '')}`);
+  }
+  return out.join('\n');
 }
