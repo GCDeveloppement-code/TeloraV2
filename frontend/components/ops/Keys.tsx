@@ -18,7 +18,7 @@ type Refs = { me: number; users: Ref[]; groups: Ref[]; queues: Ref[]; conference
 type Key = { pos: number; inherited: boolean; blf: boolean; label: string; dest: Record<string, any> | null; known: boolean; title: string; sub: string; st: string; self: boolean; blfOk: boolean; native: boolean };
 type Phone = { name: string; vendor: string; layout: 'sides' | 'right' | 'touch' | 'dect' | 'none'; left: number; right: number; pages: number; screen: string; dect: boolean; native: boolean; known: boolean };
 type Push = { etat: 'envoye' | 'inchange' | 'sans-objet' | 'echec'; detail?: string };
-type View = { choices: { uuid: string; who: string; ext: string }[]; sel: { uuid: string; who: string; ext: string; model: string } | null; keys: Key[]; refs: Refs | null; phone: Phone | null; max: number; labelMax: number; push?: Push; annuaire?: { ajoutes: number; total: number } };
+type View = { choices: { uuid: string; who: string; ext: string }[]; sel: { uuid: string; who: string; ext: string; model: string } | null; keys: Key[]; refs: Refs | null; phone: Phone | null; noPhone?: boolean; max: number; labelMax: number; push?: Push; annuaire?: { ajoutes: number; total: number } };
 type Form = { pos: number; kind: string; target: string; action: string; exten: string; position: string; label: string; blf: boolean };
 type Kind = { k: string; type: string; l: string; d: string; icon: LucideIcon; cat: string; simple?: boolean; action?: string; blf?: boolean };
 
@@ -193,6 +193,11 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
   if (err) return <><Bar onReload={() => load()} /><p className="err">{err}</p></>;
   if (!d) return <><Bar onReload={() => load()} /><p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p></>;
   if (!sel) return <><Bar onReload={() => load()} /><p className="mute empty2">Aucun utilisateur n’a encore de poste.</p></>;
+  if (d.noPhone) return <><Bar onReload={() => load()} />
+    <div className="flow"><span className="node t-call wide"><span className="ni"><PhoneCall size={17} /></span><span className="nt"><span className="pk">Poste</span>
+      <select className="in" value={sel.uuid} onChange={(e) => setUser(e.target.value)} aria-label="Poste à afficher">{d.choices.map((c) => <option key={c.uuid} value={c.uuid}>{c.ext} · {c.who}</option>)}</select>
+      <small>Aucun téléphone associé</small></span></span></div>
+    <p className="hint warn" role="status"><Lock size={13} />Aucun téléphone associé à ce poste : les touches ne peuvent pas être programmées. Associe d’abord un téléphone.</p></>;
 
   const cur = f ? byPos.get(f.pos) ?? null : null;
   const shown = hov !== null ? byPos.get(hov) : f ? cur : null;

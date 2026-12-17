@@ -1,5 +1,5 @@
 /* Panneau de fermeture immédiate, version compacte */
-.cp2{display:grid;gap:10px;max-width:760px}
+.cp2{display:grid;gap:10px;width:100%;max-width:none}
 .cp2h{display:flex;align-items:center;gap:10px}
 .cp2h .cli{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
 .cp2r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}

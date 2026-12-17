@@ -184,7 +184,9 @@ function ClientView({ id }: { id: string }) {
     return u ? { l: u.hasFwd ? u.fwd : u.hasVm ? 'Sa messagerie' : 'Rien (l’appel s’arrête)', go: () => { setState({ tab: 'users' }); u.open(); } } : null;
   };
   const needsCfg = ['users', 'plan', 'nums', 'hor', 'grp', 'files', 'svi', 'vm', 'vmopt', 'snd', 'backup', 'ov'].includes(tab);
-  const side = SX?.edOn || (tab === 'plan' && (s.psel || s.pv === 'sim'));
+  // Les fiches posées dans la page (fente ied-slot) ne décalent pas le contenu : seul le volet latéral le fait.
+  const inlineEd = ['grp', 'files', 'svi'].includes(tab) || (tab === 'plan' && s.pv !== 'sim');
+  const side = (SX?.edOn && !inlineEd) || (tab === 'plan' && (s.psel || s.pv === 'sim'));
   const dyn = SX ? `${side ? 'insp' : ''} ${SX.pb.has ? 'haspb' : ''} ${SX.cl.on || SX.cl.panel ? 'hascl' : ''}` : '';
 
   return (

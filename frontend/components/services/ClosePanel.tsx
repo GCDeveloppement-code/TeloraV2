@@ -8,6 +8,8 @@ import './close-panel.css';
 
 export type CloseVM = {
   destL: string;
+  hasDest: boolean;
+  defDest: string;
   toggle: () => void;
   go: (until: string, sound: string, dest: { t: string; id: string } | null) => void;
   msgs: { id: string; l: string }[];
@@ -24,10 +26,13 @@ export function ClosePanel({ c }: { c: CloseVM }) {
   const [m, setM] = useState('0');
   const [at, setAt] = useState('');
   const [sound, setSound] = useState('');
-  const [dest, setDest] = useState('');
+  // Sans destination sur la branche « Fermé » du plan, on propose la messagerie s'il y en a une, sinon rien.
+  const [dest, setDest] = useState(c.hasDest ? '' : c.defDest);
   const min = useMemo(localNow, []);
   const minutes = (Number(h) || 0) * 60 + (Number(m) || 0);
-  const ok = mode === 'dur' ? minutes >= 1 && minutes <= 43200 : mode === 'date' ? !!at && at > min : true;
+  const okT = mode === 'dur' ? minutes >= 1 && minutes <= 43200 : mode === 'date' ? !!at && at > min : true;
+  const noDest = !c.hasDest && !dest;
+  const ok = okT && !noDest;
   const until = mode === 'dur' ? `m:${minutes}` : mode === 'date' ? `at:${at}` : mode;
   const groups = Array.from(new Set(c.dests.map((d) => d.g)));
   const pickDest = (): { t: string; id: string } | null => { if (!dest) return null; const [t, id] = dest.split(':'); return { t, id: id ?? '' }; };
@@ -65,7 +70,7 @@ export function ClosePanel({ c }: { c: CloseVM }) {
       <div className="cp2g">
         <label className="fl"><span>Où vont les appels</span>
           <select className="in" value={dest} onChange={(e) => setDest(e.target.value)}>
-            <option value="">Branche « Fermé » du plan : {c.destL}</option>
+            {c.hasDest ? <option value="">Branche « Fermé » du plan : {c.destL}</option> : <option value="" disabled>Choisir une destination</option>}
             {groups.map((g) => <optgroup key={g} label={g}>{c.dests.filter((d) => d.g === g).map((d) => <option key={d.v} value={d.v}>{d.l}</option>)}</optgroup>)}
           </select>
         </label>
@@ -79,6 +84,7 @@ export function ClosePanel({ c }: { c: CloseVM }) {
       {!c.msgs.length && <p className="cp2e"><Volume2 size={13} aria-hidden="true" />Aucune annonce enregistrée. Ajoute-en une dans l’onglet Sons.</p>}
 
       <div className="clf">
+        {noDest && <span className="cp2e">Choisis une destination.</span>}
         <button type="button" className="btn" onClick={c.toggle}>Annuler</button>
         <button type="button" className="btn dang" disabled={!ok} onClick={() => c.go(until, sound, pickDest())}><Lock size={14} aria-hidden="true" />Fermer maintenant</button>
       </div>

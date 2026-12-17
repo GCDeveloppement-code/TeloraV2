@@ -52,21 +52,26 @@ export class SettingsService {
   // Envoi réel au poste : provd régénère d'abord le fichier de configuration du poste
   // (reconfigure), puis Wazo envoie le SIP NOTIFY check-sync (synchronize) qui le fait
   // relire. Sans le premier temps, le poste relirait l'ancien fichier.
-  private states = new Map<string, { state: 'envoye' | 'echec'; at: number; err?: string }>();
+  // Persisté en base (DeviceSync) : l'état survit à un redémarrage du serveur.
+  private remember = async (x: Ctx, id: string, state: 'envoye' | 'echec', err?: string) => {
+    const data = { clientId: x.id, state, err: err ?? null, at: new Date() };
+    try { await (this.prisma as any).deviceSync.upsert({ where: { deviceId: id }, create: { deviceId: id, ...data }, update: data }); }
+    catch (e) { /* l'état est informatif : ne bloque jamais l'envoi */ }
+  };
   private sync = async (x: Ctx, id: string) => {
     try {
       await this.wazo.provd('POST', '/dev_mgr/reconfigure', { id });
       await this.wazo.get(`/confd/1.1/devices/${id}/synchronize`, x.t);
-      this.states.set(id, { state: 'envoye', at: Date.now() });
+      await this.remember(x, id, 'envoye');
       return true;
-    } catch (e) { this.states.set(id, { state: 'echec', at: Date.now(), err: (e as Error).message.slice(0, 160) }); return false; }
+    } catch (e) { await this.remember(x, id, 'echec', (e as Error).message.slice(0, 160)); return false; }
   };
   // État d'envoi d'un poste : en attente (cette nuit), envoyé, échec ou rien.
   async syncState(user: AuthUser, id: string, deviceId: string) {
     const x = await this.ctx(user, id);
-    const s = this.states.get(deviceId);
+    const s = await (this.prisma as any).deviceSync.findUnique({ where: { deviceId } }).catch(() => null);
     const pending = this.pendingList(x).some((p) => p === '*' || p === deviceId);
-    return { state: pending ? 'attente' : s?.state ?? 'aucun', at: s?.at ?? null, err: s?.err ?? null };
+    return { state: pending ? 'attente' : s?.state ?? 'aucun', at: s?.at ? new Date(s.at).getTime() : null, err: s?.err ?? null };
   }
 
   catalog() { return catalog(); }
@@ -95,7 +100,7 @@ export class SettingsService {
       r = await this.attachAll(x, cli, b.apply);
       if (b.apply === 'night') await this.addPending(x, ['*']);
     }, () => ({ changements: changes, ...r }));
-    return { ...(await this.client(user, id)), ...r, states: Object.fromEntries([...this.states]) };
+    return { ...(await this.client(user, id)), ...r, states: Object.fromEntries(((await (this.prisma as any).deviceSync.findMany({ where: { clientId: x.id } }).catch(() => [])) as any[]).map((d) => [d.deviceId, { state: d.state, at: new Date(d.at).getTime(), err: d.err ?? undefined }])) };
   }
 
   // Chaque poste du client hérite de la configuration du client : une configuration

@@ -15,7 +15,7 @@ function setup() {
   const f = createProvd(); const log = [];
   const rows = { c1: { id: 'c1', wazoTenantUuid: 'T1', meta: null }, c2: { id: 'c2', wazoTenantUuid: 'T2', meta: null } };
   const clients = { get: async (_u, id) => rows[id] };
-  const prisma = { client: { update: async ({ where, data }) => { rows[where.id].meta = data.meta; return rows[where.id]; }, findMany: async () => Object.values(rows) } };
+  const sync = {}; const prisma = { deviceSync: { upsert: async ({ where, create, update }) => { sync[where.deviceId] = { ...(sync[where.deviceId] ?? create), ...update }; }, findUnique: async ({ where }) => sync[where.deviceId] ?? null, findMany: async () => Object.entries(sync).map(([deviceId, v]) => ({ deviceId, ...v })) }, client: { update: async ({ where, data }) => { rows[where.id].meta = data.meta; return rows[where.id]; }, findMany: async () => Object.values(rows) } };
   const audit = { log: async (e) => log.push(e) };
   const clock = new ClockService(prisma, f.wazo, audit, clients);
   const s = new SettingsService(prisma, f.wazo, audit, clients, clock);

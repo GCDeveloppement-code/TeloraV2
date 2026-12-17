@@ -222,26 +222,32 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
 
   async vmMessages(user: AuthUser, id: string, vm: number) {
     const { c, box } = await this.vmGuard(user, id, vm);
-    const r = await this.wazo.get<any>(`/calld/1.0/voicemails/${vm}`, c.wazoTenantUuid);
+    // wazo-calld : GET /voicemails/{id} (ACL calld.voicemails.{id}.read, en-tête Wazo-Tenant du client).
+    // 404 alors que confd connaît la boîte : le répertoire de messages n'existe pas encore (aucun message reçu).
+    let note: string | null = null;
+    const r = await this.wazo.get<any>(`/calld/1.0/voicemails/${vm}`, c.wazoTenantUuid).catch((e) => {
+      if (/\(404 sur/.test((e as Error).message)) { note = 'Aucun message reçu pour l’instant'; return null; }
+      throw e;
+    });
     const messages = (r?.folders ?? []).flatMap((f: any) => (f.messages ?? []).map((m: any) => ({
       id: String(m.id), folder: String(f.id), folderName: f.name ?? '',
       from: [m.caller_id_name, m.caller_id_num].filter(Boolean).join(' ') || 'Numéro masqué',
       at: m.timestamp ? new Date(m.timestamp * 1000).toISOString() : null, duration: m.duration ?? 0,
     })));
     messages.sort((a: any, b: any) => String(b.at).localeCompare(String(a.at)));
-    return { name: box.name, number: box.number, messages };
+    return { name: box.name, number: box.number, messages, note };
   }
 
   async vmRecording(user: AuthUser, id: string, vm: number, folder: string, msg: string, ip: string) {
     const { c } = await this.vmGuard(user, id, vm);
-    const f = await this.wazo.download(`/calld/1.0/voicemails/${vm}/folders/${encodeURIComponent(folder)}/messages/${encodeURIComponent(msg)}/recording`, c.wazoTenantUuid);
+    const f = await this.wazo.download(`/calld/1.0/voicemails/${vm}/messages/${encodeURIComponent(msg)}/recording`, c.wazoTenantUuid);
     await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Message de boîte vocale écouté', target: String(vm), clientId: c.id, ip });
     return f;
   }
 
   async vmDelete(user: AuthUser, id: string, vm: number, folder: string, msg: string, ip: string) {
     const { c } = await this.vmGuard(user, id, vm);
-    await this.wazo.call('DELETE', `/calld/1.0/voicemails/${vm}/folders/${encodeURIComponent(folder)}/messages/${encodeURIComponent(msg)}`, { tenant: c.wazoTenantUuid });
+    await this.wazo.call('DELETE', `/calld/1.0/voicemails/${vm}/messages/${encodeURIComponent(msg)}`, { tenant: c.wazoTenantUuid });
     await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Message de boîte vocale supprimé', target: String(vm), clientId: c.id, ip });
     return { ok: true };
   }

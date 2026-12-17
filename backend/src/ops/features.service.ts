@@ -6,7 +6,7 @@ import { ClientsService } from '../clients/clients.service';
 import { claimExten, moveExten } from '../config/wazo-ranges';
 import { DIGITS, fmtNum } from '../config/wazo-config';
 import type { AuthUser } from '../auth/auth.types';
-import { ALL_PICKUP } from './pickup-all';
+import { isAllPickup } from './pickup-all';
 import { checkFeature, FILT_SOURCES, FILT_STRATEGIES, idOk, KIND_LABEL, PATHS, toForm, wazoBody, type FeatureInput, type Kind } from './features.rules';
 
 // Création, modification et suppression des fonctions de service d'un client,
@@ -91,7 +91,7 @@ export class FeaturesService {
     const x = await this.ctx(user, id, ip);
     const cur = await this.wazo.get<any>(`${PATHS[kind]}/${fid}`, x.t);
     if (!cur) throw new NotFoundException();
-    if (kind === 'pick' && cur.name === ALL_PICKUP) throw new BadRequestException('Le groupe « Tous » est géré automatiquement : crée un autre groupe pour une règle particulière');
+    if (kind === 'pick' && await isAllPickup(this.wazo, x.t, cur)) throw new BadRequestException('Le groupe « Tous » est géré automatiquement : crée un autre groupe pour une règle particulière');
     const before = toForm(kind, cur);
     // Codes masqués à la lecture : « •••• » veut dire « inchangé ».
     const keep = (v: string | undefined, old: string | undefined) => (v === '••••' ? old : v);
@@ -114,7 +114,7 @@ export class FeaturesService {
     const cur = await this.wazo.get<any>(`${PATHS[kind]}/${fid}`, x.t);
     if (!cur) throw new NotFoundException();
     if (kind === 'perm' && cur.mode === 'allow') this.guard(x, kind, 'allow');
-    if (kind === 'pick' && cur.name === ALL_PICKUP) throw new BadRequestException('Le groupe « Tous » est géré automatiquement et ne peut pas être supprimé');
+    if (kind === 'pick' && await isAllPickup(this.wazo, x.t, cur)) throw new BadRequestException('Le groupe « Tous » est géré automatiquement et ne peut pas être supprimé');
     if (kind === 'sb' && (cur.incalls ?? []).length) throw new BadRequestException('Un numéro entrant mène encore à ce standard : change sa destination d’abord');
     if (kind === 'conf' && (cur.incalls ?? []).length) throw new BadRequestException('Un numéro entrant mène encore à cette conférence : change sa destination d’abord');
     await this.trace(x, `${KIND_LABEL[kind]} supprimé`, cur.name ?? cur.label ?? fid, () => this.remove(x, kind, fid, cur), toForm(kind, cur));

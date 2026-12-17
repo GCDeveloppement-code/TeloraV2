@@ -174,7 +174,7 @@ function Dlg({ icon, title, sub, close, foot, children }: { icon: React.ReactNod
     document.addEventListener('keydown', k); document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; };
   }, [close]);
-  // Portail : un parent transformé (tiroir) casserait le positionnement fixe de la fenêtre.
+  // Portail dans .app : sort des parents transformés (tiroir) tout en gardant les variables et la police du thème.
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div className="pst-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
@@ -183,7 +183,7 @@ function Dlg({ icon, title, sub, close, foot, children }: { icon: React.ReactNod
         <div className="pst-db">{children}</div>
         <footer className="pst-df">{foot}</footer>
       </div>
-    </div>, document.body);
+    </div>, document.querySelector('.app') ?? document.body);
 }
 
 const STATE: Record<string, { l: string; ok?: boolean; bad?: boolean }> = {

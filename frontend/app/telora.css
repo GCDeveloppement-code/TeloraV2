@@ -579,7 +579,7 @@ button.node:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px color-
 @keyframes clstr{to{background-position:68px 0,0 0}}
 .clbar .pbt small{color:rgba(255,255,255,.85)}.clbar .btn{background:#fff;color:var(--bad);border-color:transparent}
 .cli{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.18);flex:none}
-.clp{margin:0 0 12px;padding:16px;border-radius:0 0 18px 18px;border:1px solid color-mix(in srgb,var(--bad) 40%,var(--line));border-top:0;background:var(--sf);box-shadow:0 18px 40px -26px rgba(0,0,0,.5);animation:pbin .4s cubic-bezier(.2,.9,.25,1) both}
+.clp{margin:0 0 12px;padding:16px;border-radius:18px;border:1px solid color-mix(in srgb,var(--bad) 40%,var(--line));background:var(--sf);box-shadow:0 18px 40px -26px rgba(0,0,0,.5);animation:pbin .4s cubic-bezier(.2,.9,.25,1) both}
 .clh{display:flex;gap:12px;align-items:flex-start;margin-bottom:6px}.clh .cli{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}.clh b{font-size:15px}.clh small{display:block;color:var(--mute);font-size:12.5px;max-width:640px;margin-top:2px}
 .clf{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 @media (prefers-reduced-motion:reduce){.hb,.clbar,.clp,.wr2.closed .wt2,.nowl2::before{animation:none!important}}
