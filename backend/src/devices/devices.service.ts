@@ -8,7 +8,9 @@ import type { AuthUser } from '../auth/auth.types';
 import { provisioningKey } from './tenant-net';
 import { clockRaw, withClock, zoneOf } from './clock';
 import { effectiveCreds, ensureClientCfg, withClientParent } from './provd-chain';
+import { modelById, modelLabel } from './models.catalog';
 import { EXTRA, META, STD_KEYS } from './phone-settings';
+import { RpsService } from '../rps/rps.service';
 
 // Maintenance des postes physiques.
 // - Mot de passe d'administration propre à chaque poste : une configuration
@@ -40,7 +42,7 @@ type Ctx = { id: string; t: string; user: AuthUser; ip: string; meta?: unknown }
 
 @Injectable()
 export class DevicesService {
-  constructor(private wazo: WazoService, private audit: AuditService, private auth: AuthService, private clients: ClientsService) {}
+  constructor(private wazo: WazoService, private audit: AuditService, private auth: AuthService, private clients: ClientsService, private rps: RpsService) {}
 
   private gc(u: AuthUser) { if (u.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC'); }
   private async ctx(user: AuthUser, id: string, ip = ''): Promise<Ctx> {
@@ -152,7 +154,7 @@ export class DevicesService {
     const un = (await this.wazo.get<any>('/confd/1.1/devices/unallocated', x.t).catch(() => null))?.items?.find((d: any) => d.mac === mac);
     let dev: any;
     if (un) { await this.wazo.put(`/confd/1.1/devices/unallocated/${un.id}`, undefined, x.t); dev = un; }
-    else dev = await this.wazo.post<any>('/confd/1.1/devices', { mac, ...(b.sn?.trim() ? { sn: b.sn.trim().slice(0, 64) } : {}), ...(b.model?.trim() ? { description: b.model.trim().slice(0, 80) } : {}) }, x.t);
+    else dev = await this.wazo.post<any>('/confd/1.1/devices', { mac, ...(b.sn?.trim() ? { sn: b.sn.trim().slice(0, 64) } : {}), ...(b.model?.trim() ? { description: (modelById(b.model.trim()) ? modelLabel(modelById(b.model.trim())!) : b.model.trim()).slice(0, 80) } : {}) }, x.t);
     await this.secure(user, id, dev.id, ip, true);
     let who = '';
     if (b.lineId) {
@@ -162,6 +164,8 @@ export class DevicesService {
       who = line.users?.[0] ? ` pour ${line.users[0].firstname ?? ''} ${line.users[0].lastname ?? ''}`.trimEnd() : ` sur la ligne ${line.extensions?.[0]?.exten ?? b.lineId}`;
     }
     await this.log(x, 'Poste préparé depuis le stock', `${mac}${b.sn ? ` (n° ${b.sn})` : ''}${who}`);
+    // Enregistrement au RPS en arrière-plan : ne bloque ni n'échoue la préparation.
+    void this.rps.syncDevice(x.id, dev.id, { id: user.id, name: user.name, ip });
     return { id: dev.id, mac, assigned: !!b.lineId };
   }
 
@@ -275,6 +279,8 @@ export class DevicesService {
     else await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
     if (waiting) await this.wakeAutoprov(waiting).catch(() => 0);
     await this.log(x, 'Poste remplacé', label, { motDePasse: pw, ancienPoste: removed ? 'supprimé' : 'en attente' });
+    void this.rps.syncDevice(x.id, neo.id, { id: user.id, name: user.name, ip });
+    if (removed) void this.rps.unregister(x.id, old.mac, { id: user.id, name: user.name, ip });
     return { ok: true, id: neo.id, mac: neo.mac ?? '', password: pw, oldRemoved: removed };
   }
 
@@ -295,6 +301,7 @@ export class DevicesService {
     }
     await this.dropOwn(deviceId);
     await this.log(x, 'Poste supprimé', `${this.name(d)}${lines.length ? ` (${lines.map((l) => l.label).join(' ; ')})` : ''}`);
+    void this.rps.unregister(x.id, d.mac, { id: user.id, name: user.name, ip });
     return { ok: true };
   }
 }

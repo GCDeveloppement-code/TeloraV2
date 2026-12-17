@@ -49,7 +49,25 @@ export class SettingsService {
     const next = cur.includes('*') || ids.includes('*') ? ['*'] : [...new Set([...cur, ...ids])];
     await this.prisma.client.update({ where: { id: x.id }, data: { meta: { ...x.meta, pendingSync: next } } as any });
   }
-  private sync = (x: Ctx, id: string) => this.wazo.get(`/confd/1.1/devices/${id}/synchronize`, x.t).then(() => true, () => false);
+  // Envoi réel au poste : provd régénère d'abord le fichier de configuration du poste
+  // (reconfigure), puis Wazo envoie le SIP NOTIFY check-sync (synchronize) qui le fait
+  // relire. Sans le premier temps, le poste relirait l'ancien fichier.
+  private states = new Map<string, { state: 'envoye' | 'echec'; at: number; err?: string }>();
+  private sync = async (x: Ctx, id: string) => {
+    try {
+      await this.wazo.provd('POST', '/dev_mgr/reconfigure', { id });
+      await this.wazo.get(`/confd/1.1/devices/${id}/synchronize`, x.t);
+      this.states.set(id, { state: 'envoye', at: Date.now() });
+      return true;
+    } catch (e) { this.states.set(id, { state: 'echec', at: Date.now(), err: (e as Error).message.slice(0, 160) }); return false; }
+  };
+  // État d'envoi d'un poste : en attente (cette nuit), envoyé, échec ou rien.
+  async syncState(user: AuthUser, id: string, deviceId: string) {
+    const x = await this.ctx(user, id);
+    const s = this.states.get(deviceId);
+    const pending = this.pendingList(x).some((p) => p === '*' || p === deviceId);
+    return { state: pending ? 'attente' : s?.state ?? 'aucun', at: s?.at ?? null, err: s?.err ?? null };
+  }
 
   catalog() { return catalog(); }
 
@@ -77,7 +95,7 @@ export class SettingsService {
       r = await this.attachAll(x, cli, b.apply);
       if (b.apply === 'night') await this.addPending(x, ['*']);
     }, () => ({ changements: changes, ...r }));
-    return { ...(await this.client(user, id)), ...r };
+    return { ...(await this.client(user, id)), ...r, states: Object.fromEntries([...this.states]) };
   }
 
   // Chaque poste du client hérite de la configuration du client : une configuration
@@ -140,6 +158,6 @@ export class SettingsService {
       if (b.apply === 'now') sent = await this.sync(x, deviceId);
       else await this.addPending(x, [deviceId]);
     }, { changements: diff(before, { set, raw }), application: b.apply === 'now' ? 'maintenant' : 'cette nuit' });
-    return { ...(await this.deviceSettings(user, id, deviceId)), sent };
+    return { ...(await this.deviceSettings(user, id, deviceId)), sent, sync: await this.syncState(user, id, deviceId) };
   }
 }

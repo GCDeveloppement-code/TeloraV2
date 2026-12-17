@@ -30,6 +30,13 @@ const secs = (l: string[]) => l.map((v): [string, string] => [v, Number(v) >= 36
 
 export const LOCALES: [string, string][] = [['fr_FR', 'Français'], ['fr_CA', 'Français (Canada)'], ['en_US', 'Anglais'], ['de_DE', 'Allemand'], ['es_ES', 'Espagnol'], ['it_IT', 'Italien'], ['nl_NL', 'Néerlandais']];
 export const DEFAULT_LOCALE = 'fr_FR';
+// Valeurs par défaut de tout client : posées à la création de sa configuration (ou une
+// seule fois sur les anciens clients, sans écraser ce qui a été choisi), puis modifiables.
+export const DEFAULT_SET: Record<string, string> = {
+  locale: DEFAULT_LOCALE, y_call_waiting: '1', y_call_waiting_tone: '1', y_transfer: '1',
+  y_time_format: '1', y_date_format: '3', y_web_lang: 'French', y_tones: 'France',
+};
+export const DEFAULTS_MARK = 'X_telora_defaults';
 
 export const GROUPS: Group[] = [
   { k: 'aff', l: 'Langue', f: [sel('locale', 'Langue du poste', LOCALES, 'Langue de l’écran du poste, traduite par le greffon de la marque')] },

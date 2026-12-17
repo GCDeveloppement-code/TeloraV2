@@ -36,7 +36,11 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 
   private devices = async (t: string) => ((await this.wazo.get<{ items: Dev[] }>('/confd/1.1/devices', t))?.items ?? []);
-  private sync = (t: string, id: string) => this.wazo.get(`/confd/1.1/devices/${id}/synchronize`, t);
+  // Régénère le fichier de configuration du poste (provd) avant de le faire relire.
+  private sync = async (t: string, id: string) => {
+    await this.wazo.provd('POST', '/dev_mgr/reconfigure', { id }).catch(() => undefined);
+    return this.wazo.get(`/confd/1.1/devices/${id}/synchronize`, t);
+  };
 
   // Pose le réglage d'heure d'un poste. Ne réécrit rien s'il est déjà bon.
   async applyDevice(t: string, zone: Zone, d: Dev): Promise<Result> {

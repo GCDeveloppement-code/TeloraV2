@@ -5,6 +5,7 @@ import { IsBoolean, IsInt, IsOptional, IsString, Matches, MaxLength, Min } from 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
 import { DevicesService } from './devices.service';
+import { PHONE_MODELS } from './models.catalog';
 
 class CodeDto { @Matches(/^\d{6}$/, { message: 'Code à 6 chiffres attendu' }) code: string; }
 class PrepareDto {
@@ -25,6 +26,7 @@ export class DevicesController {
   constructor(private devices: DevicesService) {}
   private ip = (r: Request) => r.ip ?? '';
 
+  @Get('models') models() { return PHONE_MODELS; }
   @Get('provisioning') provisioning(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.devices.provisioning(u, id); }
   @Post() @HttpCode(200) prepare(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: PrepareDto, @Req() r: Request) { return this.devices.prepare(u, id, b, this.ip(r)); }
   @Get(':dev/access') access(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string) { return this.devices.access(u, id, dev); }
