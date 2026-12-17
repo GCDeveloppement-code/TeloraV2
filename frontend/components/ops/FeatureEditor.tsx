@@ -1,9 +1,9 @@
 'use client';
 // Fiche d'une fonction de service (interception, conférence, parking, interphone,
 // filtrage, standard, droit d'appel) : création, modification, suppression.
+// Elle se déplie dans la page, sous la barre d'outils (plus de volet latéral).
 // Appliqué tout de suite dans Wazo, tracé dans l'historique.
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState } from 'react';
 import { Car, Check, Filter, Headphones, Loader2, Megaphone, Music, PhoneCall, Search, Shield, Trash2, Users, Video, X, Zap } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
@@ -71,11 +71,14 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
   const [pat, setPat] = useState('');
   const base = `/clients/${id}/features`;
   const Ic = ICON[kind];
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     api<Choices>(`${base}/choices`).then(setC).catch((e) => setErr(e.message));
     if (fid) api<F>(`${base}/${kind}/${fid}`).then(setF).catch((e) => setErr(e.message));
   }, [base, kind, fid]);
+  // Amène la fiche dans la vue à son ouverture.
+  useEffect(() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [kind, fid]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
 
   const up = (p: F) => { setF((x) => ({ ...x, ...p })); setErr(''); };
@@ -104,13 +107,9 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
   }
   const addPat = () => { const p = pat.trim().replace(/\s/g, ''); if (p && !(f?.patterns ?? []).includes(p)) up({ patterns: [...(f?.patterns ?? []), p] }); setPat(''); };
 
-  // Rendue à la racine de l'application (thème compris) : un parent animé
-  // enfermerait sinon le panneau dans la zone de contenu.
-  const root = typeof document !== 'undefined' ? document.querySelector('.app') : null;
   const panel = (
-    <div className="edw fedw">
-      <button className="edbg" onClick={onClose} aria-label="Fermer" />
-      <aside className="edp" role="dialog" aria-modal="true" aria-labelledby="fedt">
+    <div className="ied" ref={box}><div className="edw fedw">
+      <aside className="edp" role="region" aria-labelledby="fedt">
         <header className="edh">
           <span className="ni big"><Ic size={19} /></span>
           <div className="edtt"><span className="pk">{KIND[kind]}</span><h2 id="fedt">{title}</h2></div>
@@ -203,7 +202,7 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
           <button className="btn pri" onClick={save} disabled={!!busy || !f || !f.name?.trim()}>{busy === 'save' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={15} /></span> : <Check size={15} />}{fid ? 'Enregistrer' : 'Créer'}</button>
         </div></footer>
       </aside>
-    </div>
+    </div></div>
   );
-  return root ? createPortal(panel, root) : panel;
+  return panel;
 }
