@@ -154,3 +154,15 @@ model AuditLog {
   @@index([clientId, at])
   @@index([at])
 }
+
+// État d'enregistrement d'un poste Yealink dans le RPS (clé : MAC en majuscules sans séparateur).
+model RpsDevice {
+  mac       String   @id
+  clientId  String
+  state     String
+  lastError String?
+  syncedAt  DateTime?
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([clientId])
+}

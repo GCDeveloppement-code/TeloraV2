@@ -15,7 +15,8 @@ import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
 import { DeviceAccess, DeviceLifecycle, ProvisioningCard } from '@/components/ops/PostesTools';
-import { ClockCard, DeviceClock } from '@/components/ops/PostesClock';
+import { RpsState } from '@/components/ops/RpsState';
+import { DeviceClock } from '@/components/ops/PostesClock';
 import { DeviceSettings, PhoneSettingsCard } from '@/components/ops/PostesSettings';
 import { Help } from '@/components/Help';
 import { FilesView, GrpView, HorView, InspectorView, NumsView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
@@ -135,7 +136,7 @@ function ClientView({ id }: { id: string }) {
       closure: cfg.closure, persist, publish, say, log: () => undefined,
       discard: () => api(`/clients/${id}/draft`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Brouillon abandonné, retour à la version publiée'); }).catch((e) => say(e.message)),
       restore: (vid: string) => api(`/clients/${id}/versions/${vid}/restore`, { method: 'POST', body: {} }).then(() => { loadCfg(); loadLogs(); say('Version remise dans le brouillon, publie pour l’appliquer'); }).catch((e) => say(e.message)),
-      close: (until: string, sound: string) => api(`/clients/${id}/closure`, { method: 'POST', body: { until, sound: sound || undefined } }).then(() => { loadCfg(); loadLogs(); say('Fermé : les appels suivent la branche « Fermé »'); }).catch((e) => say(`Échec : ${e.message}`)),
+      close: (until: string, sound: string, dest?: { t: string; id: string } | null) => api(`/clients/${id}/closure`, { method: 'POST', body: { until, sound: sound || undefined, dest: dest || undefined } }).then(() => { loadCfg(); loadLogs(); say('Fermé : les appels suivent la branche « Fermé »'); }).catch((e) => say(`Échec : ${e.message}`)),
       reopen: () => api(`/clients/${id}/closure`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Rouvert : le plan d’appel suit à nouveau les horaires'); }).catch((e) => say(`Échec : ${e.message}`)),
       pickSound: (sid: string | null) => setState({ tab: 'snd', up: { kind: 'ann', name: '', replace: sid }, ed: null }),
       removeSound: (sid: string) => api(`/clients/${id}/sounds/${encodeURIComponent(sid)}`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Son supprimé'); }).catch((e) => say(`Échec : ${e.message}`)),
@@ -272,7 +273,6 @@ function ClientView({ id }: { id: string }) {
               {!postes && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de Wazo…</p>}
               {err && <p className="err">{err}</p>}
               {postes && <ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />}
-              {postes && <ClockCard id={id} say={say} />}
               {postes && me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && postes.length > 0 && (
@@ -361,6 +361,7 @@ function ClientView({ id }: { id: string }) {
             <DeviceClock id={id} deviceId={sel.deviceId} />
             {me.kind === 'GC' && <DeviceSettings id={id} deviceId={sel.deviceId} say={say} onDone={loadLogs} />}
             {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
+            {me.kind === 'GC' && <RpsState id={id} deviceId={sel.deviceId} say={say} />}
             {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
           </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
         </aside></>)}
