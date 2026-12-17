@@ -16,8 +16,20 @@ import { RpsError, YealinkRps, rpsConfig } from './yealink-rps.client';
 // - Aucun secret en base, en réponse ou en journal.
 
 // Préfixes MAC (OUI) des postes Yealink : les autres marques ne passent pas par ce RPS.
-const YEALINK_OUI = new Set(['001565', '805EC0', '805E0C', '249AD8', '44DBD2', '249AD8', '3C4A92']);
+// Yealink ouvre régulièrement de nouveaux préfixes (ex. C4FC22 sur les T7) : la liste ne suffit
+// pas seule. Un poste est concerné s'il est Yealink d'après Wazo, ou d'après son préfixe, ou si
+// sa marque est inconnue et que son préfixe n'est pas celui d'une autre marque.
+const YEALINK_OUI = new Set(['001565', '805EC0', '805E0C', '249AD8', '44DBD2', '3C4A92', 'C4FC22']);
+const OTHER_OUI = new Set(['000B82', 'C074AD', 'EC74D7', '0C383E', '00A859']); // Grandstream, Fanvil
 export const isYealinkMac = (mac: string) => YEALINK_OUI.has(YealinkRps.mac(mac).slice(0, 6));
+const concerne = (d: any): boolean => {
+  if (!d?.mac) return false;
+  const v = String(d.vendor ?? '').toLowerCase();
+  if (v.includes('yealink')) return true;
+  if (v) return false;
+  const oui = YealinkRps.mac(d.mac).slice(0, 6);
+  return YEALINK_OUI.has(oui) || !OTHER_OUI.has(oui);
+};
 
 export type RpsState = 'EN_COURS' | 'OK' | 'ERREUR' | 'NON_CONCERNE';
 export interface RpsView { state: RpsState; error: string | null; at: string | null; configured: boolean }
@@ -57,7 +69,7 @@ export class RpsService {
     const c = await this.clients.get(user, id);
     const d = await this.deviceOf(c.wazoTenantUuid, deviceId);
     const configured = !!rpsConfig();
-    if (!d.mac || !isYealinkMac(d.mac)) return { state: 'NON_CONCERNE', error: null, at: null, configured };
+    if (!concerne(d)) return { state: 'NON_CONCERNE', error: null, at: null, configured };
     const r = await this.prisma.rpsDevice.findUnique({ where: { mac: YealinkRps.mac(d.mac) } });
     if (!r) return { state: configured ? 'ERREUR' : 'ERREUR', error: configured ? 'Pas encore enregistré' : 'RPS non configuré', at: null, configured };
     return { state: r.state as RpsState, error: r.lastError, at: r.syncedAt?.toISOString() ?? null, configured };
@@ -77,7 +89,7 @@ export class RpsService {
     try {
       const c = await this.ctx(clientId);
       const d = await this.deviceOf(c.wazoTenantUuid, deviceId);
-      if (!d.mac || !isYealinkMac(d.mac)) return;
+      if (!concerne(d)) return;
       await this.register(clientId, d.mac, by);
     } catch (e) { this.log.warn(`synchronisation RPS abandonnée : ${(e as Error).message}`); }
   }
@@ -111,7 +123,7 @@ export class RpsService {
 
   // Retrait du RPS à la suppression du poste. Si le RPS échoue, la trace reste en erreur.
   async unregister(clientId: string, rawMac: string | undefined | null, by?: { id?: string; name: string; ip?: string }): Promise<void> {
-    if (!rawMac || !isYealinkMac(rawMac)) return;
+    if (!rawMac || OTHER_OUI.has(YealinkRps.mac(rawMac).slice(0, 6))) return;
     const mac = YealinkRps.mac(rawMac);
     const actor = { actorId: by?.id ?? null, actorName: by?.name ?? 'Telora', ip: by?.ip, clientId, target: mac };
     try {
