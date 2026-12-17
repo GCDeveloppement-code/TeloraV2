@@ -36,6 +36,14 @@ export const PHONE_MODELS: PhoneModel[] = [
   m('Yealink', 'T46S', 'filaire', S(5, 5, 3)), m('Yealink', 'T46U', 'filaire', S(5, 5, 3)), m('Yealink', 'T48S', 'filaire', S(5, 5, 3)), m('Yealink', 'T48U', 'filaire', S(5, 5, 3)),
   m('Yealink', 'T53', 'filaire', S(5, 5, 3)), m('Yealink', 'T53W', 'filaire', S(5, 5, 3)), m('Yealink', 'T54W', 'filaire', S(5, 5, 3)),
   m('Yealink', 'T57W', 'filaire', T()), m('Yealink', 'T58A', 'filaire', T()), m('Yealink', 'T58W', 'filaire', T()),
+  // Yealink T4U récents, puis gammes T7 et T8 (successeurs des T4 et T5)
+  m('Yealink', 'T30P', 'filaire', R(1, 1, 'mono')), m('Yealink', 'T41U', 'filaire', R(6, 2, 'mono')), m('Yealink', 'T42U', 'filaire', R(6, 2, 'mono')),
+  m('Yealink', 'T44U', 'filaire', R(8, 3)), m('Yealink', 'T44W', 'filaire', R(8, 3)),
+  m('Yealink', 'T73U', 'filaire', R(4, 3)), m('Yealink', 'T73W', 'filaire', R(4, 3)), m('Yealink', 'T74U', 'filaire', S(5, 5, 3)), m('Yealink', 'T74W', 'filaire', S(5, 5, 3)),
+  m('Yealink', 'T77U', 'filaire', T()), m('Yealink', 'T85W', 'filaire', T()), m('Yealink', 'T87W', 'filaire', T()), m('Yealink', 'T88W', 'filaire', T()), m('Yealink', 'T88V', 'filaire', T()),
+  // Yealink sans fil récents (DECT et Wi-Fi) : pas de touche programmable
+  m('Yealink', 'W73H', 'dect', D), m('Yealink', 'W74H', 'dect', D), m('Yealink', 'W76P', 'dect', D), m('Yealink', 'W78P', 'dect', D), m('Yealink', 'W79P', 'dect', D),
+  m('Yealink', 'W56H', 'dect', D), m('Yealink', 'W53H', 'dect', D), m('Yealink', 'AX83H', 'dect', D), m('Yealink', 'AX86R', 'dect', D),
   // Yealink sans fil (DECT) : base ou combiné
   m('Yealink', 'W70B', 'dect', D), m('Yealink', 'W73P', 'dect', D), m('Yealink', 'W56P', 'dect', D), m('Yealink', 'W57R', 'dect', D),
   m('Yealink', 'W59R', 'dect', D), m('Yealink', 'W53P', 'dect', D), m('Yealink', 'W80B', 'dect', D), m('Yealink', 'W90 DM', 'dect', D), m('Yealink', 'W90B', 'dect', D),
@@ -44,11 +52,17 @@ export const PHONE_MODELS: PhoneModel[] = [
   m('Grandstream', 'GRP2612P', 'filaire', R(4)), m('Grandstream', 'GRP2613', 'filaire', R(4)), m('Grandstream', 'GRP2614', 'filaire', S(4, 4, 3)), m('Grandstream', 'GRP2615', 'filaire', S(4, 4, 3)),
   m('Grandstream', 'GRP2616', 'filaire', S(4, 4, 3)), m('Grandstream', 'GXP1625', 'filaire', R(2, 1, 'mono')), m('Grandstream', 'GXP1630', 'filaire', R(3, 1, 'mono')),
   m('Grandstream', 'GXP2130', 'filaire', R(8)), m('Grandstream', 'GXP2135', 'filaire', R(8)), m('Grandstream', 'GXP2140', 'filaire', R(8)), m('Grandstream', 'GXP2160', 'filaire', R(8)),
-  m('Grandstream', 'DP750', 'dect', D), m('Grandstream', 'DP752', 'dect', D),
+  m('Grandstream', 'GRP2624', 'filaire', S(4, 4, 3)), m('Grandstream', 'GRP2634', 'filaire', S(4, 4, 3)), m('Grandstream', 'GRP2636', 'filaire', S(5, 5, 3)),
+  m('Grandstream', 'GRP2650', 'filaire', T()), m('Grandstream', 'GRP2670', 'filaire', T()), m('Grandstream', 'GXP2170', 'filaire', R(12)),
+  m('Grandstream', 'DP750', 'dect', D), m('Grandstream', 'DP752', 'dect', D), m('Grandstream', 'DP722', 'dect', D), m('Grandstream', 'DP725', 'dect', D), m('Grandstream', 'DP730', 'dect', D),
+  m('Grandstream', 'WP810', 'dect', D), m('Grandstream', 'WP816', 'dect', D), m('Grandstream', 'WP825', 'dect', D), m('Grandstream', 'WP826', 'dect', D),
   // Fanvil
   m('Fanvil', 'X1SP', 'filaire', R(3, 1, 'mono')), m('Fanvil', 'X3SP', 'filaire', R(6)), m('Fanvil', 'X3U', 'filaire', R(6)), m('Fanvil', 'X4U', 'filaire', S(5, 5, 2)),
   m('Fanvil', 'X5U', 'filaire', S(5, 5, 2)), m('Fanvil', 'X6U', 'filaire', T()), m('Fanvil', 'X7A', 'filaire', T()), m('Fanvil', 'H5W', 'filaire', R(4)),
-  m('Fanvil', 'W611W', 'dect', D), m('Fanvil', 'W710', 'dect', D),
+  m('Fanvil', 'X210', 'filaire', S(5, 5, 4)), m('Fanvil', 'X301', 'filaire', R(2, 1, 'mono')), m('Fanvil', 'X303', 'filaire', R(4, 2)), m('Fanvil', 'X305', 'filaire', S(5, 5, 2)),
+  m('Fanvil', 'X7', 'filaire', T()), m('Fanvil', 'X7C', 'filaire', T()), m('Fanvil', 'V62', 'filaire', R(2, 1, 'mono')), m('Fanvil', 'V64', 'filaire', R(6, 2)),
+  m('Fanvil', 'V65', 'filaire', S(5, 5, 3)), m('Fanvil', 'V66', 'filaire', S(5, 5, 3)), m('Fanvil', 'V67', 'filaire', T()),
+  m('Fanvil', 'W611W', 'dect', D), m('Fanvil', 'W710', 'dect', D), m('Fanvil', 'W712', 'dect', D), m('Fanvil', 'H2U', 'filaire', R(2, 1, 'mono')),
 ];
 
 export const modelById = (id: unknown) => PHONE_MODELS.find((x) => x.id === id) ?? null;
