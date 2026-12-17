@@ -6,7 +6,7 @@ import { ClientsService, type Poste } from '../clients/clients.service';
 import { DevicesService } from '../devices/devices.service';
 import type { AuthUser } from '../auth/auth.types';
 import { FILT_SOURCES, FILT_STRATEGIES, strategyKey } from './features.rules';
-import { ALL_PICKUP, syncAllPickup } from './pickup-all';
+import { syncAllPickup } from './pickup-all';
 
 // Écrans d'exploitation d'un client : postes à attribuer, touches, présence,
 // lignes, filtrage, standard, interception, services, activité, sécurité et
@@ -270,10 +270,11 @@ export class OpsService {
   // ===== Interception =====
   private async pick(x: Ctx) {
     // Le groupe « Tous » est créé et tenu à jour tout seul (jamais bloquant pour l'écran).
-    await syncAllPickup(this.wazo, x.t).catch((e) => this.log.warn(`Groupe d'interception « Tous » : ${(e as Error).message}`));
+    let autoId: number | null = null; let err: string | null = null;
+    try { autoId = await syncAllPickup(this.wazo, x.t); } catch (e) { err = `Le groupe « Tous » n’a pas pu être mis à jour : ${(e as Error).message}`; this.log.warn(err); }
     const [list, postes, feats] = await Promise.all([this.items('/confd/1.1/callpickups', x.t), this.postes(x), this.items('/confd/1.1/extensions/features', x.t).catch(() => [])]);
     const P = this.byUuid(postes); const code = feats.find((f: any) => f.feature === 'pickup')?.exten?.replace(/^_/, '').replace(/\.$/, '') || '*8';
-    return { code, pickups: list.map((p) => ({ id: p.id, name: p.name, enabled: p.enabled !== false, auto: p.name === ALL_PICKUP,
+    return { code, err, pickups: list.map((p) => ({ id: p.id, name: p.name, enabled: p.enabled !== false, auto: autoId !== null && p.id === autoId,
       who: [...(p.interceptors?.users ?? []).map((u: any) => this.person(u, P)), ...(p.interceptors?.groups ?? []).map((g: any) => ({ who: `Groupe ${g.label ?? g.name}`, ext: '', st: 'none', uuid: null }))],
       targets: [...(p.targets?.users ?? []).map((u: any) => this.person(u, P)), ...(p.targets?.groups ?? []).map((g: any) => ({ who: `Groupe ${g.label ?? g.name}`, ext: '', st: 'none', uuid: null }))] })) };
   }

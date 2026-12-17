@@ -146,7 +146,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
 
     // ===== Interception =====
     case 'pick':
-      return (<>{head}
+      return (<>{head}<Soft err={d.err} />
         {d.pickups.length === 0 ? <Empty>Aucun groupe d’interception chez ce client.</Empty> : d.pickups.map((g: any, i: number) => (
           <div className={`pk2 fw ftl ${g.auto ? 'auto' : ''}`} key={g.id} style={{ ['--i' as string]: i }}>{!g.auto && edit(g.id, g.name)}
             <div className="col2"><span className="bl">Peuvent intercepter avec {d.code}</span><div className="stg cstack">{g.auto ? <Everyone n={g.who.length} /> : g.who.length ? g.who.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Personne</span>}</div></div>

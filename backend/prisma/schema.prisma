@@ -166,3 +166,14 @@ model RpsDevice {
 
   @@index([clientId])
 }
+
+// Dernier envoi de configuration à un poste (clé : identifiant du device Wazo), pour survivre aux redémarrages.
+model DeviceSync {
+  deviceId String   @id
+  clientId String
+  state    String
+  err      String?
+  at       DateTime @default(now())
+
+  @@index([clientId])
+}

@@ -365,7 +365,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     const clv={on:!!CL,off:!CL,panel:!!s.clOpen&&!CL,toggle:()=>setState({clOpen:!s.clOpen}),
       msgs:SV.snd.filter(x=>x.kind==='ann').map(x=>({id:x.id,l:x.name})),
       dests:clDests,
-      destL:dl(SV.plan.closed),
+      destL:dl(SV.plan.closed),hasDest:!!SV.plan.closed,defDest:(()=>{const v=(PUB.vm||[]).find(x=>x.kind!=='perso');return v?'vm:'+v.id:'';})(),
       go:(until,sound,dest)=>{setState({clOpen:false});env.close(until,sound||'',dest||null);},
       reopen:()=>env.reopen(),
       bar:CL?'Fermé exceptionnellement depuis '+hm(new Date(CL.at))+', '+(CL.untilLabel||''):'',barSub:CL?(CL.dest?'Les appels vont vers : '+dl(CL.dest):'Les appels suivent la branche « Fermé » : '+dl(PUB.plan.closed))+(CL.sound?', avec l’annonce « '+((byId('snd',CL.sound)||{}).name||'')+' ».':'.'):''};
@@ -433,7 +433,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       add:{grp:()=>newEd('grp'),files:()=>newEd('files'),svi:()=>newEd('svi'),vm:()=>newEd('vm'),snd:()=>env.pickSound(null),user:()=>newEd('user')},
       n:{grp:L.grp.length,files:L.files.length,svi:L.svi.length,vm:L.vm.length,snd:L.snd.length,users:L.users.length,nums:NU.length},
       u:(()=>{const P={grp:['groupe','groupes'],files:['file','files'],svi:['SVI','SVI'],vm:['boîte','boîtes'],snd:['son','sons'],users:['personne','personnes'],nums:['numéro','numéros']};const c={grp:L.grp.length,files:L.files.length,svi:L.svi.length,vm:L.vm.length,snd:L.snd.length,users:L.users.length,nums:NU.length};const o={};Object.keys(P).forEach(k=>{o[k]=P[k][c[k]>1?1:0];});return o;})(),
-      none:{grp:!L.grp.length,files:!L.files.length,svi:!L.svi.length,vm:!L.vm.length,snd:!L.snd.length,users:!L.users.length,nums:!NU.length},
+      none:{grp:!!SQ&&!L.grp.length,files:!!SQ&&!L.files.length,svi:!!SQ&&!L.svi.length,vm:!!SQ&&!L.vm.length,snd:!!SQ&&!L.snd.length,users:!!SQ&&!L.users.length,nums:!!SQ&&!NU.length},
       pb:pbv,edOn:!!edv.on,hz:hz,cl:clv,      pal:PAL,trash:trashZ,showTrash:(!!DG&&!!DG.from&&(DG.from.t==='grp'||DG.from.t==='files'))||s.dpop==='x',vtgCls:VW==='list'?'l':'s',undoCls:((s.undo||{}).n||0)%2?'ua':'ub',wqN:(wz.q.calls||[]).length,wqHas:(wz.q.calls||[]).length>0,dgCls:DG?'dragging':'',
       hasUndo:!!s.undo&&s.undo.cid===CID,undoL:(s.undo||{}).l||'',undo:()=>{const u=s.undo;if(!u)return;env.persist(u.d);setState({draft:u.d,undo:null});env.say('Annulé : '+u.l);},noUndo:()=>setState({undo:null}),
       wq:wz.q,vmCount:SV.vm.length,edCls:ED?'edopen':''};

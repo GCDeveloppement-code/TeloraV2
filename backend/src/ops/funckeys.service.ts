@@ -36,6 +36,7 @@ export class FunckeysService {
   // Un combiné sans fil n'a pas de touches programmables : on ne touche à rien, les collègues vont dans l'annuaire.
   private async noDect(x: Ctx, uuid: string) {
     const p = (await this.clients.postes(x.user, x.c.id).catch(() => [] as Poste[])).find((q) => q.userUuid === uuid);
+    if (p && !p.deviceId) throw bad('Aucun téléphone associé à ce poste : associe d’abord un téléphone');
     if (phoneInfo(p?.model).dect) throw bad('Un combiné sans fil n’a pas de touches de supervision : ajoute les collègues à l’annuaire du combiné');
   }
 
@@ -128,16 +129,17 @@ export class FunckeysService {
     if (!me) return { choices, sel: null, keys: [], refs: null, phone: null, max: MAX_POS, labelMax: LABEL_MAX };
     const [cur, refs] = await Promise.all([this.current(x, me.uuid), this.refs(x, users, me, P)]);
     const uuidOfId = new Map(users.map((u) => [u.id, u.uuid]));
-    const phone = phoneInfo(P.get(me.uuid)?.model);
+    const noPhone = !P.get(me.uuid)?.deviceId;
+    const phone = noPhone ? null : phoneInfo(P.get(me.uuid)?.model);
     const keys = [...cur.entries()].sort((a, b) => a[0] - b[0]).map(([pos, k]) => {
       const dest = cleanDestination(k.destination);
       const { title, sub } = describe(k.destination ?? {}, refs);
       const tu = dest?.type === 'user' ? uuidOfId.get(dest.user_id as number) : undefined;
       return { pos, inherited: !!k.inherited, blf: !!k.blf, label: k.label ?? '', dest, known: !!dest, title, sub,
-        st: tu ? P.get(tu)?.st ?? 'none' : 'none', self: dest?.type === 'user' && dest.user_id === me.id, blfOk: dest ? supportsBlf(dest) : false, native: !!nativeKey(phone, dest, !!k.blf, refs) };
+        st: tu ? P.get(tu)?.st ?? 'none' : 'none', self: dest?.type === 'user' && dest.user_id === me.id, blfOk: dest ? supportsBlf(dest) : false, native: !!phone && !!nativeKey(phone, dest, !!k.blf, refs) };
     });
     const p = P.get(me.uuid);
-    return { choices, sel: { uuid: me.uuid, who: full(me), ext: p?.ext ?? '', model: p?.model || 'Sans poste' }, keys, refs, phone, max: MAX_POS, labelMax: LABEL_MAX };
+    return { choices, sel: { uuid: me.uuid, who: full(me), ext: p?.ext ?? '', model: noPhone ? 'Aucun téléphone' : p?.model || 'Poste de bureau' }, keys, refs, phone, noPhone, max: MAX_POS, labelMax: LABEL_MAX };
   }
 
   // Ajouter ou modifier la touche d'une position.

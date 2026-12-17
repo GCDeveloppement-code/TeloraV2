@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Loader2, RefreshCw, Satellite, TriangleAlert } from 'lucide-react';
 import { api } from '@/lib/api';
 
 type Rps = { state: 'EN_COURS' | 'OK' | 'ERREUR' | 'NON_CONCERNE'; error: string | null; at: string | null; configured: boolean };
@@ -24,7 +24,7 @@ export function RpsState({ id, deviceId, say }: { id: string; deviceId: string; 
   const Icon = st.state === 'OK' ? CheckCircle2 : st.state === 'EN_COURS' ? Loader2 : TriangleAlert;
   return (
     <section className="dacc">
-      <h4>RPS</h4>
+      <h4><Satellite size={15} />RPS</h4>
       <div className={`dacs ${st.state === 'OK' ? 'ok' : 'warn'}`}>
         <Icon size={14} className={st.state === 'EN_COURS' ? 'spin' : undefined} />
         {st.state === 'OK' ? 'Enregistré' : st.state === 'EN_COURS' ? 'Envoi en cours' : st.error ?? 'Erreur'}
