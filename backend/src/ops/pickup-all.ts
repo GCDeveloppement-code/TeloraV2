@@ -30,6 +30,14 @@ export async function syncAllPickup(w: WazoService, tenant: string): Promise<num
   const list = (await w.get<{ items: any[] }>('/confd/1.1/callpickups', tenant))?.items ?? [];
   const found = findAllPickup(list, uuids);
   let id = found?.id as number | undefined;
+  // Doublons du groupe automatique (même nom, ex. un « Tous » créé à côté d'un ancien « tous ») :
+  // on garde le premier et on supprime les autres, sinon tout le monde serait dans deux groupes.
+  if (id) {
+    for (const d of list.filter((p) => p.id !== id && byName(p))) {
+      await w.del(`/confd/1.1/callpickups/${d.id}`, tenant).then(() => log.log(`Doublon du groupe « ${d.name} » (${d.id}) supprimé`))
+        .catch((e) => log.warn(`Suppression du doublon « ${d.name} » : ${(e as Error).message}`));
+    }
+  }
   if (!id) {
     if (!uuids.length) return null;
     const r = await w.post<any>('/confd/1.1/callpickups', { name: ALL_PICKUP, description: 'Géré automatiquement : tout le monde peut intercepter tout le monde', enabled: true }, tenant);
