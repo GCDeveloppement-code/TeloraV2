@@ -1,0 +1,16 @@
+/* Panneau de fermeture immédiate, version compacte */
+.cp2{display:grid;gap:10px;max-width:760px}
+.cp2h{display:flex;align-items:center;gap:10px}
+.cp2h .cli{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.cp2r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cp2in{padding-left:2px}
+.cp2n{display:inline-flex;align-items:center;gap:6px}
+.cp2n .in{width:76px}
+.cp2g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.cp2g .in{width:100%}
+.cp2e{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--mute,inherit);opacity:.75}
+/* Messages de boîte vocale */
+.vmm{display:grid;gap:6px}
+.vmr{display:flex;align-items:center;gap:8px}
+.vmt{flex:1;min-width:0;display:grid}
+.vmt small{opacity:.7}

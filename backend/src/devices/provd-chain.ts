@@ -5,7 +5,7 @@
 // wazo-provd applique les parents puis l'enfant : le poste l'emporte sur le client,
 // qui l'emporte sur Wazo.
 import type { WazoService } from '../wazo/wazo.service';
-import { DEFAULT_LOCALE, META } from './phone-settings';
+import { applyLevel, DEFAULT_SET, DEFAULTS_MARK, readLevel } from './phone-settings';
 
 export const ROOT = 'defaultconfigdevice';
 export const clientCfgId = (tenant: string) => `telora-cli-${tenant}`;
@@ -18,7 +18,12 @@ export async function ensureClientCfg(w: Provd, tenant: string): Promise<string>
   const cur = await w.provd<any>('GET', `/cfg_mgr/configs/${id}`).catch(() => null);
   if (!cur?.config) {
     await w.provd('POST', '/cfg_mgr/configs', { config: { id, label: `Telora client ${tenant}`, X_type: 'internal', parent_ids: [ROOT],
-      raw_config: { locale: DEFAULT_LOCALE, [META.set]: { locale: DEFAULT_LOCALE } }, deletable: true } });
+      raw_config: { ...applyLevel({}, 'client', DEFAULT_SET, []), [DEFAULTS_MARK]: 1 }, deletable: true } });
+  } else if (!cur.config.raw_config?.[DEFAULTS_MARK]) {
+    // Ancien client : les valeurs par défaut passent sous ce qui a déjà été choisi.
+    const lv = readLevel(cur.config.raw_config);
+    const next = { ...applyLevel(cur.config.raw_config, 'client', { ...DEFAULT_SET, ...lv.set }, lv.raw), [DEFAULTS_MARK]: 1 };
+    await w.provd('PUT', `/cfg_mgr/configs/${id}`, { config: { ...cur.config, raw_config: next } }).catch(() => undefined);
   }
   return id;
 }

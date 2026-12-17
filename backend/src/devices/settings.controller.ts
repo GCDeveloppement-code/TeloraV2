@@ -26,6 +26,7 @@ export class SettingsController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Put('settings') saveClient(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: SettingsDto, @Req() r: Request) { return this.settings.saveClient(u, id, b, this.ip(r)); }
   @Get(':dev/settings') device(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string) { return this.settings.deviceSettings(u, id, dev); }
+  @Get(':dev/sync') sync(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string) { return this.settings.syncState(u, id, dev); }
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Put(':dev/settings') saveDevice(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string, @Body() b: SettingsDto, @Req() r: Request) { return this.settings.saveDevice(u, id, dev, b, this.ip(r)); }
 }

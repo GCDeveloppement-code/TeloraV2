@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ClientsModule } from '../clients/clients.module';
 import { DevicesModule } from '../devices/devices.module';
+import { PhonebookModule } from '../phonebook/phonebook.module';
 import { OpsController } from './ops.controller';
 import { OpsService } from './ops.service';
 import { FunckeysController } from './funckeys.controller';
@@ -14,5 +15,5 @@ import { FeaturesService } from './features.service';
 import { LineSipController } from './line-sip.controller';
 import { LineSipService } from './line-sip.service';
 
-@Module({ imports: [ClientsModule, DevicesModule], controllers: [OpsController, FunckeysController, RaccordementController, ForwardsController, FeaturesController, LineSipController], providers: [OpsService, FunckeysService, RaccordementService, ForwardsService, FeaturesService, LineSipService] })
+@Module({ imports: [ClientsModule, DevicesModule, PhonebookModule], controllers: [OpsController, FunckeysController, RaccordementController, ForwardsController, FeaturesController, LineSipController], providers: [OpsService, FunckeysService, RaccordementService, ForwardsService, FeaturesService, LineSipService] })
 export class OpsModule {}

@@ -8,7 +8,9 @@ RUN npx prisma generate && npm run build && npm prune --omit=dev && npx prisma g
 
 FROM node:22-alpine
 WORKDIR /app
-RUN apk add --no-cache openssl
+# ffmpeg : conversion des sons en WAV 8 kHz mono pour Asterisk. tzdata : heure de la France.
+RUN apk add --no-cache openssl ffmpeg tzdata
+ENV TZ=Europe/Paris
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma

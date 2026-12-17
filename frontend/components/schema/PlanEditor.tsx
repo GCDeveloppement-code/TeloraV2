@@ -132,6 +132,8 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
             {selOut && !ed && view === 'sch' && <p className="sx-hint" role="status"><ChevronRight size={13} />Clique un élément de la palette ou choisis à droite</p>}
           </div>
         </div>)}
+      {/* Fiche d'un groupe, d'une file, d'un SVI... : dépliée sous le schéma, plus de volet latéral */}
+      {view !== 'sim' && <div id="ied-slot" />}
 
       {view === 'sim' && sim && <Side><SimPanel g={g} sc={sc} setSc={setSc} sim={sim} onStep={(n) => ping(n)} /></Side>}
       {view !== 'sim' && s.psel && <Side><SidePanel g={g} sx={sx} nodes={nodes} sel={s.psel} set={set} onClose={() => set({ psel: null })} onLead={(id) => { ping(id); pick(id); }} /></Side>}

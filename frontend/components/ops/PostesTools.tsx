@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRightLeft, Check, Copy, Eye, EyeOff, KeyRound, Link2, Loader2, PackagePlus, Radar, RefreshCw, ShieldAlert, ShieldCheck, Trash2, Unlink, Wrench, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { Q } from './rk-ui';
+import './postes-settings.css';
 import './postes-cycle.css';
 
 function useCopy() {
@@ -15,9 +17,11 @@ function useCopy() {
 export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: string; isGc: boolean; freeLines: { lineId: number; ext: string; who: string }[]; say: (t: string) => void; onDone: () => void }) {
   const [prov, setProv] = useState<{ url: string; ready: boolean; keyed?: boolean; strict?: boolean } | null>(null);
   const [form, setForm] = useState<{ mac: string; sn: string; model: string; lineId: string } | null>(null);
+  const [models, setModels] = useState<{ id: string; brand: string; model: string; kind: 'filaire' | 'dect' }[]>([]);
   const [busy, setBusy] = useState(false);
   const { k, copy } = useCopy();
   useEffect(() => { api<{ url: string; ready: boolean; keyed: boolean; strict: boolean }>(`/clients/${id}/devices/provisioning`).then(setProv).catch(() => setProv({ url: '', ready: false })); }, [id]);
+  useEffect(() => { if (form && !models.length) api<typeof models>(`/clients/${id}/devices/models`).then(setModels).catch(() => null); }, [form, models.length, id]);
   const macOk = form && /^[0-9a-fA-F]{12}$/.test(form.mac.replace(/[^0-9a-fA-F]/g, ''));
 
   async function prepare(e: React.FormEvent) {
@@ -35,18 +39,19 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
     <div className="pvc">
       <div className="pvl">
         <span className="ni"><Link2 size={16} /></span>
-        <div className="pvlt"><b>Lien de provisioning</b>
-          {prov?.ready ? <code className="mono">{prov.url}</code> : <small className="err">{prov ? 'Adresse publique du serveur non réglée dans Wazo' : 'Lecture…'}</small>}
-          <small>À mettre dans l’option DHCP 66 du réseau du client, dans la page Auto Provision du poste, ou chez le service de redirection du fabricant (Yealink RPS, Grandstream GDMS, Fanvil FDPS).</small>
-          {prov?.keyed && <small className="pvkey"><ShieldCheck size={13} />Ce lien contient la clé de ce client{prov.strict ? ' : sans elle, le serveur ne donne aucune configuration' : ''}. Un poste qui l’utilise arrive directement dans « À attribuer » de ce client. Ne le publie pas.</small>}</div>
-        {prov?.ready && <button className={`btn sm2 ${k === 'url' ? 'ok2' : ''}`} onClick={() => copy(prov.url, 'url')}>{k === 'url' ? <><Check size={14} />Copié</> : <><Copy size={14} />Copier</>}</button>}
+        <div className="pvlt"><b>Lien de provisioning<Q t="À mettre dans l’option DHCP 66 du réseau du client, dans la page Auto Provision du poste, ou chez le service de redirection du fabricant (Yealink RPS, Grandstream GDMS, Fanvil FDPS). Un poste qui l’utilise arrive dans « À attribuer » de ce client." />{prov?.keyed && <span className="chip" title="Ce lien contient la clé du client : ne le publie pas"><ShieldCheck size={12} />Clé du client</span>}</b>
+          {prov?.ready ? <span className="pst-prov"><code className="mono" title={prov.url}>{prov.url}</code>
+            <button className={`btn sm2 ${k === 'url' ? 'ok2' : ''}`} onClick={() => copy(prov.url, 'url')}>{k === 'url' ? <><Check size={14} />Copié</> : <><Copy size={14} />Copier</>}</button></span>
+            : <small className="err">{prov ? 'Adresse publique du serveur non réglée dans Wazo' : 'Lecture…'}</small>}</div>
         {isGc && !form && <button className="btn pri sm2" onClick={() => setForm({ mac: '', sn: '', model: '', lineId: '' })}><PackagePlus size={14} />Préparer un poste</button>}
       </div>
       {form && (
         <form className="acf pvf" onSubmit={prepare}>
           <label className="fl"><span>Adresse MAC</span><input className="in mono" autoFocus value={form.mac} onChange={(e) => setForm({ ...form, mac: e.target.value })} placeholder="80:5E:C0:55:08:0D" maxLength={32} /></label>
           <label className="fl"><span>Numéro de série (facultatif)</span><input className="in mono" value={form.sn} onChange={(e) => setForm({ ...form, sn: e.target.value })} maxLength={64} /></label>
-          <label className="fl"><span>Modèle (facultatif)</span><input className="in" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="Yealink T46S" maxLength={80} /></label>
+          <label className="fl"><span>Modèle</span><select className="in" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
+            <option value="">Je ne sais pas</option>
+            {(['Yealink', 'Grandstream', 'Fanvil'] as const).map((br) => <optgroup key={br} label={br}>{models.filter((m) => m.brand === br).map((m) => <option key={m.id} value={m.id}>{m.model}{m.kind === 'dect' ? ' (sans fil)' : ''}</option>)}</optgroup>)}</select></label>
           <label className="fl"><span>Ligne</span><select className="in" value={form.lineId} onChange={(e) => setForm({ ...form, lineId: e.target.value })}>
             <option value="">Plus tard (dans « À attribuer »)</option>{freeLines.map((l) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}</select></label>
           {form.mac && !macOk && <p className="hint err" style={{ gridColumn: '1/-1', margin: 0 }}>Adresse MAC : 12 caractères hexadécimaux (0 à 9, A à F).</p>}

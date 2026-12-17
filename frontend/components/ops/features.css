@@ -1,8 +1,37 @@
 /* Fiches des fonctions de service (FeatureEditor) et boutons d'édition des écrans. */
-.fedw .edp{width:min(600px,100%);animation:fedin .34s cubic-bezier(.2,.8,.2,1) both}
-@keyframes fedin{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
-.fedw .edbg{border:0;padding:0}
+/* Fiche d'édition dépliée dans la page (écrans Features et Groupes / Files / SVI) :
+   plus de volet latéral, elle s'ouvre sous la barre d'outils ou sous le schéma. */
+.ied{margin:0 0 22px;transform-origin:top;animation:iedin .45s cubic-bezier(.2,.9,.25,1) both}
+@keyframes iedin{from{opacity:0;transform:translateY(-12px) scale(.985)}to{opacity:1;transform:none}}
+.ied>.edw{position:relative;inset:auto;width:auto;z-index:1;display:block;box-shadow:none}
+.ied>.edw .edp{width:100%;height:auto;max-height:none;border:1px solid var(--line);border-radius:20px;overflow:hidden;animation:none;box-shadow:0 24px 60px -34px rgba(0,0,0,.45)}
+.ied>.edw .edb{overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:6px 26px;align-items:start;padding:8px 24px 24px}
+.ied>.edw .edb>.hint,.ied>.edw .edb>.loading{grid-column:1/-1}
+.ied>.edw .edf{position:sticky;bottom:0;z-index:2}
+.ied>.edw.out .edp{animation:iedout .26s cubic-bezier(.4,0,1,1) forwards}
+@keyframes iedout{to{opacity:0;transform:translateY(-10px)}}
 .fedw .edh .ico{position:static}
+/* Durée d'attente libre d'une file */
+.maxfree{display:inline-flex;align-items:center;gap:6px;margin-left:8px;color:var(--mute);font-size:13px}
+.edp .maxfree .in{width:68px;height:36px;text-align:center;padding:0 6px}
+/* Schémas des fonctions de service : cartes homogènes, connecteurs nets */
+.gcols>.flow.fw,.ftl{position:relative;padding:20px 18px 18px;border:1px solid var(--line);border-radius:20px;background:var(--sf);
+  transition:transform .28s cubic-bezier(.2,.9,.25,1),box-shadow .28s,border-color .28s;animation:ftlin .55s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(var(--i,0)*70ms)}
+.gcols>.flow.fw:nth-child(2){--i:1}.gcols>.flow.fw:nth-child(3){--i:2}.gcols>.flow.fw:nth-child(4){--i:3}.gcols>.flow.fw:nth-child(5){--i:4}.gcols>.flow.fw:nth-child(n+6){--i:5}
+.gcols>.flow.fw:hover,.ftl:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:0 22px 44px -30px color-mix(in srgb,var(--acc) 70%,transparent)}
+@keyframes ftlin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.ftl{margin-bottom:20px}
+.ftl.auto{border-style:dashed;background:color-mix(in srgb,var(--acc) 4%,var(--sf))}
+.gcols>.flow.fw{align-items:stretch}
+.gcols>.flow.fw>.node{width:100%;box-sizing:border-box}
+/* Connecteur vertical : trait plein dégradé, pointe de flèche, aligné sous l'icône */
+.fw .vw{width:2px;height:26px;margin-left:31px;background:linear-gradient(var(--acc),color-mix(in srgb,var(--acc) 30%,transparent));animation:none;position:relative;border-radius:2px}
+.fw .vw::after{content:"";position:absolute;left:-4px;bottom:-5px;border:5px solid transparent;border-top:7px solid color-mix(in srgb,var(--acc) 55%,transparent);border-bottom:0}
+.fw .fork{margin:20px 0 0 31px;gap:14px}
+.fw .fork>.branch{flex:1 1 210px;min-width:0}
+.fw .fork>.branch>.node,.fw .fork>.branch>span.node{width:100%;box-sizing:border-box}
+.fw .room{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 0 4px}
+.ftl .stg.cstack{gap:8px}
 .frow{margin-top:12px}
 .fpeople{display:flex;flex-direction:column;gap:10px}
 .fsearch{position:relative;display:block}
@@ -34,5 +63,5 @@
 .fw>.permN{width:100%;padding-right:44px}
 .addb{display:inline-flex;gap:6px;align-items:center}
 .opsbar .oright{display:flex;gap:8px;align-items:center}
-@media (max-width:640px){.fpadd{flex-wrap:wrap}.fedw .edg{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){.fedw .edp,.fopt,.btn.danger{animation:none;transition:none}}
+@media (max-width:640px){.fpadd{flex-wrap:wrap}.fedw .edg{grid-template-columns:1fr}.ied>.edw .edb{grid-template-columns:1fr;padding:8px 16px 20px}}
+@media (prefers-reduced-motion:reduce){.ied,.ied>.edw.out .edp,.gcols>.flow.fw,.ftl,.fopt,.btn.danger{animation:none;transition:none}}

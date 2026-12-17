@@ -6,8 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowRightLeft, BellOff, Braces, Car, Check, ChevronLeft, ChevronRight, CircleDot, CircleHelp, Filter, GripVertical, Hash, Headset, ListOrdered, Loader2, Lock, Megaphone,
-  MoveRight, PhoneCall, PhoneForwarded, Plus, RefreshCw, Save, Settings2, Sparkles, SquareParking, Trash2, UserPlus, UserRound, Users, Video, Voicemail, Wrench, X,
+  ArrowRightLeft, BellOff, BookUser, Car, Check, ChevronLeft, ChevronRight, CircleDot, CircleHelp, Filter, GripVertical, Hash, Headset, ListOrdered, Loader2, Lock, Megaphone,
+  PhoneCall, PhoneForwarded, Plus, RefreshCw, Save, Settings2, Sparkles, SquareParking, Trash2, UserPlus, UserRound, Users, Video, Voicemail, Wrench, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
@@ -15,12 +15,13 @@ import './keys.css';
 
 type Ref = { id: number; name?: string; who?: string; num?: string; ext?: string; start?: number | null; end?: number | null };
 type Refs = { me: number; users: Ref[]; groups: Ref[]; queues: Ref[]; conferences: Ref[]; pagings: Ref[]; parkings: Ref[]; agents: Ref[]; filters: { memberId: number; name: string; who: string }[] };
-type Key = { pos: number; inherited: boolean; blf: boolean; label: string; dest: Record<string, any> | null; known: boolean; title: string; sub: string; st: string; self: boolean; blfOk: boolean };
-type View = { choices: { uuid: string; who: string; ext: string }[]; sel: { uuid: string; who: string; ext: string; model: string } | null; keys: Key[]; refs: Refs | null; max: number; labelMax: number };
+type Key = { pos: number; inherited: boolean; blf: boolean; label: string; dest: Record<string, any> | null; known: boolean; title: string; sub: string; st: string; self: boolean; blfOk: boolean; native: boolean };
+type Phone = { name: string; vendor: string; layout: 'sides' | 'right' | 'touch' | 'dect' | 'none'; left: number; right: number; pages: number; screen: string; dect: boolean; native: boolean; known: boolean };
+type Push = { etat: 'envoye' | 'inchange' | 'sans-objet' | 'echec'; detail?: string };
+type View = { choices: { uuid: string; who: string; ext: string }[]; sel: { uuid: string; who: string; ext: string; model: string } | null; keys: Key[]; refs: Refs | null; phone: Phone | null; max: number; labelMax: number; push?: Push; annuaire?: { ajoutes: number; total: number } };
 type Form = { pos: number; kind: string; target: string; action: string; exten: string; position: string; label: string; blf: boolean };
 type Kind = { k: string; type: string; l: string; d: string; icon: LucideIcon; cat: string; simple?: boolean; action?: string; blf?: boolean };
 
-const PAGE = 12;
 const CATS = ['Appeler', 'Présence et renvois', 'Pendant un appel', 'Équipe et files', 'Services'];
 // Une tuile par usage ; plusieurs tuiles peuvent viser le même type Wazo (service).
 const KINDS: Kind[] = [
@@ -132,15 +133,13 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
   const [f, setF] = useState<Form | null>(null);
   const [page, setPage] = useState(0);
   const [extra, setExtra] = useState(0);
-  const [expert, setExpert] = useState(false);
-  const [all, setAll] = useState(false);
+  const [sent, setSent] = useState<Push | null>(null);
   const [chg, setChg] = useState(false);
   const [drag, setDrag] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const [hov, setHov] = useState<number | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
   const [del, setDel] = useState(false);
-  const [mv, setMv] = useState('');
   const base = `/clients/${id}/funckeys`;
 
   const load = useCallback((quiet = false) => {
@@ -148,23 +147,25 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
     return api<View>(`${base}${user ? `?user=${user}` : ''}`).then((r) => { setD(r); setErr(''); }).catch((e) => setErr(e.message));
   }, [base, user]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setF(null); setPage(0); setExtra(0); }, [user]);
+  useEffect(() => { setF(null); setPage(0); setExtra(0); setSent(null); }, [user]);
 
   const byPos = useMemo(() => new Map((d?.keys ?? []).map((k) => [k.pos, k])), [d]);
+  const ph = d?.phone ?? null;
+  // Touches par page : colonnes de part et d'autre de l'écran, ou grille tactile (3 x 4).
+  const PAGE = ph ? (ph.layout === 'touch' ? 12 : Math.max(1, ph.left + ph.right)) : 12;
   const maxUsed = Math.max(0, ...(d?.keys ?? []).map((k) => k.pos));
-  const pages = Math.min(Math.ceil((d?.max ?? 120) / PAGE), Math.max(1, Math.ceil(maxUsed / PAGE)) + extra);
+  const pages = Math.min(Math.ceil((d?.max ?? 120) / PAGE), Math.max(ph?.pages ?? 1, Math.ceil(maxUsed / PAGE), 1) + extra);
   const sel = d?.sel; const refs = d?.refs ?? null;
 
   async function run(label: string, ok: string, fn: () => Promise<View>, after?: (v: View) => void) {
     setBusy(label);
-    try { const r = await fn(); setD(r); after?.(r); say(ok); }
+    try { const r = await fn(); setD(r); setSent(r.push ?? null); after?.(r); say(r.push?.etat === 'envoye' ? `${ok} et envoyée au poste` : r.push?.etat === 'echec' ? `${ok}, mais le poste n’a pas été mis à jour` : r.annuaire ? `${r.annuaire.ajoutes} collègue${r.annuaire.ajoutes > 1 ? 's' : ''} ajouté${r.annuaire.ajoutes > 1 ? 's' : ''} à l’annuaire` : ok); }
     catch (e: any) { say(`Échec : ${e.message}`); }
     setBusy('');
   }
   function open(pos: number) {
     const k = byPos.get(pos) ?? null;
-    setF(formOf(k, pos)); setDel(false); setChg(false); setMv('');
-    setAll(expert || (!!k?.dest && !KIND[kindOf(k.dest)]?.simple));
+    setF(formOf(k, pos)); setDel(false); setChg(false);
   }
   function upd(p: Partial<Form>) { setF((x) => (x ? { ...x, ...p } : x)); setChg(true); }
   function choose(kind: string) {
@@ -221,49 +222,62 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
       </button>);
   };
 
-  const left = Array.from({ length: PAGE / 2 }, (_, i) => page * PAGE + 1 + i);
-  const right = Array.from({ length: PAGE / 2 }, (_, i) => page * PAGE + 1 + PAGE / 2 + i);
-  const visible = KINDS.filter((k) => all || k.simple || k.k === f?.kind);
+  const nl = ph?.layout === 'touch' ? 0 : ph?.left ?? PAGE / 2; const nr = ph?.layout === 'touch' ? 0 : ph?.right ?? PAGE / 2;
+  const base0 = page * PAGE + 1;
+  const left = Array.from({ length: nl }, (_, i) => base0 + i);
+  const right = Array.from({ length: nr }, (_, i) => base0 + nl + i);
+  const grid = Array.from({ length: PAGE }, (_, i) => base0 + i);
+  const dect = !!ph?.dect;
+  const visible = KINDS;
 
   return (<>
     <Bar onReload={() => load(true)}>
-      <div className="seg" role="radiogroup" aria-label="Mode d’affichage">
-        <button type="button" role="radio" aria-checked={!expert} className={!expert ? 'on' : ''} onClick={() => setExpert(false)}>Simple</button>
-        <button type="button" role="radio" aria-checked={expert} className={expert ? 'on' : ''} onClick={() => { setExpert(true); setAll(true); }}><Wrench size={12} /> Expert</button>
-      </div>
+      {sent && sent.etat !== 'sans-objet' && <span className={`fksync ${sent.etat}`} role="status"><i />{sent.etat === 'envoye' ? 'Envoyé au poste, rechargement demandé' : sent.etat === 'inchange' ? 'Poste déjà à jour' : 'Poste non mis à jour'}
+        {sent.detail && <Tip t={sent.detail} />}</span>}
     </Bar>
     <div className="flow">
       <span className="node t-call wide"><span className="ni"><PhoneCall size={17} /></span><span className="nt"><span className="pk">Poste</span>
         <select className="in" value={sel.uuid} onChange={(e) => setUser(e.target.value)} aria-label="Poste à afficher">{d.choices.map((c) => <option key={c.uuid} value={c.uuid}>{c.ext} · {c.who}</option>)}</select>
-        <small>{sel.model} · {d.keys.length} touche{d.keys.length > 1 ? 's' : ''} programmée{d.keys.length > 1 ? 's' : ''}</small></span>
-        <button className="btn sm2" disabled={!!busy} onClick={() => run('blf', 'Touches de supervision mises à jour', () => api(`${base}/${sel.uuid}/blf`, { method: 'POST', body: {} }))}>{busy === 'blf' ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}Ajouter les collègues</button>
-        <Tip t="Une touche de supervision par collègue sur les touches libres. Jamais de touche vers le poste lui-même." />
+        <small>{ph?.name ?? sel.model}{dect ? '' : ` · ${d.keys.length} touche${d.keys.length > 1 ? 's' : ''} programmée${d.keys.length > 1 ? 's' : ''}`}</small></span>
+        <button className="btn sm2" disabled={!!busy} onClick={() => run('blf', 'Touches de supervision mises à jour', () => api(`${base}/${sel.uuid}/blf`, { method: 'POST', body: {} }))}>{busy === 'blf' ? <Loader2 size={14} className="spin" /> : dect ? <BookUser size={14} /> : <Sparkles size={14} />}Ajouter les collègues</button>
+        <Tip t={dect ? 'Combiné sans fil : pas de touches de supervision. Les collègues sont ajoutés à l’annuaire du combiné.' : 'Une touche de supervision par collègue sur les touches libres. Jamais de touche vers le poste lui-même.'} />
       </span>
     </div>
 
-    <div className={`fkw ${f ? 'open' : ''}`}>
-      <div className="fkphone">
-        <div className="fkbody">
-          <div className="fkcol">{left.map(slot)}</div>
+    <div className={`fkw ${f && !dect ? 'open' : ''}`}>
+      <div className={`fkphone m-${ph?.layout ?? 'sides'} s-${ph?.screen ?? 'color'}`}>
+        {dect ? (
+          <div className="fkdect">
+            <div className="fkhand"><div className="fkscreen" aria-live="polite">
+              <div className="fkst"><span className="mono">{sel.ext}</span><span>{ph?.name}</span></div>
+              <div className="fkprev idle"><Av who={sel.who} /><b>{sel.who}</b><small className="mono">{sel.ext}</small></div>
+              <div className="fkdsk"><span>Annuaire</span><BookUser size={14} /></div>
+            </div><div className="fkpad" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} />)}</div></div>
+          </div>
+        ) : (<>
+        <div className={`fkbody ${ph?.layout === 'touch' ? 'touch' : ''} ${nl === 0 && ph?.layout !== 'touch' ? 'one' : ''}`}>
+          {nl > 0 && <div className="fkcol">{left.map(slot)}</div>}
           <div className="fkscreen" aria-live="polite">
             <div className="fkst"><span className="mono">{sel.ext}</span><span>Page {page + 1}/{pages}</span></div>
             {shown ? (<div className="fkprev" key={shown.pos}>
               <span className="mono fkpp">Touche {shown.pos}</span><b>{shown.label || shown.title}</b><small>{shown.sub}</small>
               {shown.blf && <span className="chip">Supervision</span>}
             </div>) : (<div className="fkprev idle"><Av who={sel.who} /><b>{sel.who}</b><small className="mono">{sel.ext}</small></div>)}
+            {ph?.layout === 'touch' && <div className="fkgrid">{grid.map(slot)}</div>}
             <div className="fkpg">
               <button type="button" className="ico" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Page précédente"><ChevronLeft size={16} /></button>
               {Array.from({ length: pages }, (_, i) => <button type="button" key={i} className={`pgd ${i === page ? 'on' : ''}`} onClick={() => setPage(i)} onDragEnter={() => drag !== null && setPage(i)} aria-label={`Page ${i + 1}`} />)}
-              <button type="button" className="ico" onClick={() => { if (page + 1 >= pages) setExtra(extra + 1); setPage(page + 1); }} disabled={(page + 1) * PAGE >= d.max} aria-label={page + 1 >= pages ? 'Ajouter une page de touches' : 'Page suivante'}>{page + 1 >= pages ? <Plus size={16} /> : <ChevronRight size={16} />}</button>
+              <button type="button" className="ico" onClick={() => setPage(page + 1)} disabled={page + 1 >= pages} aria-label="Page suivante"><ChevronRight size={16} /></button>
             </div>
           </div>
-          <div className="fkcol">{right.map(slot)}</div>
+          {nr > 0 && <div className="fkcol">{right.map(slot)}</div>}
         </div>
         <p className="fklg"><span><i className="led ok" />Collègue joignable</span><span><i className="led off" />Hors ligne</span><span><i className="led fail" />À vérifier</span><span><i className="led lit" />Supervision</span><span><Lock size={12} />Modèle partagé</span>
           <Tip t="Clique une touche pour la programmer, glisse-la pour la déplacer. Sur le vrai téléphone, le voyant suit les appels en direct." /></p>
+        </>)}
       </div>
 
-      {f && (<aside className="fkinsp" key={f.pos}>
+      {f && !dect && (<aside className="fkinsp" key={f.pos}>
         <div className="fkih">
           <span className="mono fkpos">{f.pos}</span>
           <div><b>{cur ? 'Modifier la touche' : 'Programmer la touche'}</b><small className={`edst ${chg ? 'chg' : ''}`}><i />{chg ? 'Modifications non enregistrées' : cur ? 'Enregistrée dans Wazo' : 'Touche libre'}</small></div>
@@ -277,7 +291,6 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
           <div key={c} className="fkcat"><span className="bl">{c}</span><div className="fktiles">{ks.map((k) => { const I = k.icon; return (
             <button type="button" key={k.k} className={`fktile ${f.kind === k.k ? 'on' : ''}`} onClick={() => choose(k.k)} aria-pressed={f.kind === k.k} title={k.d}>
               <I size={16} /><span>{k.l}</span></button>); })}</div></div>) : null; })}
-        {!all && <button type="button" className="chip add" onClick={() => setAll(true)}><Plus size={13} />Tous les types</button>}
 
         {f.kind && (<div className="fkopts" key={f.kind}>
           {f.kind === 'user' && <Pick list={(refs?.users ?? []).filter((u) => u.id !== refs?.me)} v={f.target} set={(t) => upd({ target: t })} label="Collègue" empty="Aucun collègue" />}
@@ -305,13 +318,7 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
               <span className="sw3"><i /></span><b>Supervision</b></button><Tip t={f.kind === 'user' ? 'Le voyant de la touche suit le collègue : libre, sonne, en ligne.' : 'Le voyant de la touche s’allume quand la fonction est active.'} /></div>
           ) : null}
 
-          {expert && (<div className="fkexp">
-            <span className="bl"><Braces size={12} /> PUT /users/{'{uuid}'}/funckeys/{f.pos}</span>
-            <pre className="mono">{JSON.stringify(body(f), null, 1)}</pre>
-            {cur && !ro && <div className="fkmv"><span>Position</span>
-              <input className="in mono" type="number" min={1} max={d.max} value={mv} onChange={(e) => setMv(e.target.value)} placeholder={String(f.pos)} aria-label="Nouvelle position" />
-              <button type="button" className="btn sm2" disabled={!!busy || !(Number(mv) >= 1 && Number(mv) <= d.max && Number(mv) !== f.pos)} onClick={() => { move(f.pos, Number(mv)); setMv(''); }}><MoveRight size={14} />Déplacer</button></div>}
-          </div>)}
+          {cur?.native && <span className="chip fknat">Touche native du poste<Tip t="Le poste gère cette fonction lui-même, sans code de fonction composé en coulisse." /></span>}
         </div>)}
 
         {miss && f.kind && (/Numéro|Libellé/.test(miss) && (f.exten || f.label)) && <p className="fkd warn">{miss}</p>}

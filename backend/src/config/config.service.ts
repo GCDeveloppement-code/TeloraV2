@@ -5,8 +5,9 @@ import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
 import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
-import type { Config, Meta } from './config.types';
+import type { Config, Dest, Meta } from './config.types';
 import { emergencyExtens } from '../common/emergency';
+import { toAsteriskWav } from './audio';
 import { userFieldErrors } from './user-fields';
 import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds, settleDraft } from './wazo-config';
 
@@ -41,7 +42,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
       this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null }, orderBy: { startedAt: 'desc' } }),
     ]);
     return { published: cfg, draft: draft?.data ? settleDraft(draft.data as unknown as Config, cfg) : null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, versions,
-      closure: closure ? { at: closure.startedAt, untilLabel: closure.untilLabel, sound: closure.sound, actorName: closure.actorName } : null };
+      closure: closure ? { at: closure.startedAt, untilLabel: closure.untilLabel, sound: closure.sound, actorName: closure.actorName, dest: ((closure.previous as any)?.dest ?? null) as Dest | null } : null };
   }
 
   async saveDraft(user: AuthUser, id: string, data: Config) {
@@ -112,22 +113,24 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ---------- fermeture immédiate ----------
-  async close(user: AuthUser, id: string, until: string, sound: string | null, ip: string) {
-    if (!UNTIL[until]) throw new BadRequestException('Durée inconnue');
+  async close(user: AuthUser, id: string, until: string, sound: string | null, ip: string, dest?: Dest | null) {
     const { c, cfg, ctx } = await this.published(user, id);
+    const label = this.untilLabel(until);
     if (await this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null } })) throw new ConflictException('Le client est déjà fermé');
     if (!/^h\d+$/.test(cfg.plan.hor)) throw new BadRequestException('Publie d’abord les horaires du plan d’appel');
     const sid = Number(cfg.plan.hor.slice(1));
     const sch = await this.wazo.get<any>(`/confd/1.1/schedules/${sid}`, ctx.tenant);
     const now = new Date(Date.now()), end = this.untilDate(until, now, cfg);
-    const added = this.dayPeriods(now, end, sch.closed_destination);
+    // Destination choisie pour la fermeture, sinon celle de la branche « Fermé » du plan.
+    const target = dest ? fromDest(dest, ctx, new Map()) : sch.closed_destination;
+    const added = this.dayPeriods(now, end, target);
     const path = sound ? ctx.sndPath.get(sound) ?? null : null;
     const planNums = cfg.nums.filter((n) => n.d?.t === 'plan').map((n) => n.id.slice(1));
     const greetings: Record<string, string | null> = {};
     await this.wazo.put(`/confd/1.1/schedules/${sid}`, { ...sch, exceptional_periods: [...(sch.exceptional_periods ?? []), ...added] }, ctx.tenant);
     if (path) for (const n of planNums) { const inc = await this.wazo.get<any>(`/confd/1.1/incalls/${n}`, ctx.tenant); greetings[n] = inc.greeting_sound ?? null; await this.wazo.put(`/confd/1.1/incalls/${n}`, { ...inc, greeting_sound: path }, ctx.tenant); }
-    await this.db.closure.create({ data: { clientId: c.id, until: until === 'man' ? null : end, untilLabel: UNTIL[until], sound, actorName: user.name, scheduleId: sid, previous: { periods: sch.exceptional_periods ?? [], added, greetings } } });
-    await this.audit.log({ actorId: user.id, actorName: user.name, action: `Fermeture immédiate, ${UNTIL[until]}`, clientId: c.id, ip });
+    await this.db.closure.create({ data: { clientId: c.id, until: until === 'man' ? null : end, untilLabel: label, sound, actorName: user.name, scheduleId: sid, previous: { periods: sch.exceptional_periods ?? [], added, greetings, dest: dest ?? null } } });
+    await this.audit.log({ actorId: user.id, actorName: user.name, action: `Fermeture immédiate, ${label}`, clientId: c.id, ip });
     return { ok: true };
   }
 
@@ -151,8 +154,29 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     for (const d of due) await this.reopen(null, d.clientId);
   }
 
+  // Durées libres : « m:90 » (minutes, 1 min à 30 jours) ou « at:2026-12-24T18:00 » (date et heure précises, heure de Paris).
+  private untilLabel(u: string) {
+    if (UNTIL[u]) return UNTIL[u];
+    const fr = (d: Date) => d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' à');
+    const m = /^m:(\d{1,5})$/.exec(u);
+    if (m && +m[1] >= 1 && +m[1] <= 43200) { const n = +m[1], h = Math.floor(n / 60), mn = n % 60; return 'pendant ' + [h ? `${h} h` : '', mn ? `${mn} min` : ''].filter(Boolean).join(' '); }
+    if (/^at:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(u)) { const d = this.parisDate(u.slice(3)); if (!isNaN(d.getTime())) return 'jusqu’au ' + fr(d); }
+    throw new BadRequestException('Durée inconnue');
+  }
+
+  // Interprète une date locale « AAAA-MM-JJTHH:MM » en heure de France métropolitaine, quel que soit le fuseau du serveur.
+  private parisDate(local: string) {
+    const guess = new Date(local + ':00Z');
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Paris', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(guess);
+    const g = (t: string) => +(p.find((x) => x.type === t)?.value ?? 0);
+    const asParis = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'));
+    return new Date(guess.getTime() - (asParis - guess.getTime()));
+  }
+
   private untilDate(u: string, now: Date, cfg: Config) {
     const d = new Date(now);
+    if (u.startsWith('m:')) return new Date(now.getTime() + +u.slice(2) * 60_000);
+    if (u.startsWith('at:')) { const e = this.parisDate(u.slice(3)); if (e <= now) throw new BadRequestException('La date de fin est déjà passée'); if (e.getTime() - now.getTime() > 90 * 86400_000) throw new BadRequestException('Fermeture limitée à 90 jours'); return e; }
     if (u === '1h') return new Date(now.getTime() + 3600_000);
     if (u === '14') { d.setHours(14, 0, 0, 0); return d <= now ? new Date(now.getTime() + 3600_000) : d; }
     if (u === 'dem') { const h = cfg.hor.find((x) => x.id === cfg.plan.hor); d.setDate(d.getDate() + 1); const wd = (d.getDay() + 6) % 7; const first = h?.days[wd]?.[0]?.[0] ?? 9; d.setHours(Math.floor(first), Math.round((first % 1) * 60), 0, 0); return d; }
@@ -176,6 +200,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     const c = await this.clients.get(user, id);
     const clean = name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'son';
     if (!file?.length) throw new BadRequestException('Fichier vide');
+    file = await toAsteriskWav(file);
     if (kind === 'moh') {
       const m = await this.wazo.post<any>('/confd/1.1/moh', { label: name.slice(0, 120), mode: 'files' }, c.wazoTenantUuid);
       await this.wazo.raw('PUT', `/confd/1.1/moh/${m.uuid}/files/${clean}.wav`, file, c.wazoTenantUuid);
@@ -184,6 +209,40 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
       await this.wazo.raw('PUT', `/confd/1.1/sounds/telora/files/${clean}.wav`, file, c.wazoTenantUuid);
     }
     await this.audit.log({ actorId: user.id, actorName: user.name, action: `Son ajouté : ${name}`, clientId: c.id, ip });
+    return { ok: true };
+  }
+
+  // ---------- messages des boîtes vocales (personnelles et de groupe), via wazo-calld ----------
+  private async vmGuard(user: AuthUser, id: string, vm: number) {
+    const c = await this.clients.get(user, id);
+    // Relue avec l'en-tête du client : une boîte d'un autre client donne une erreur.
+    const box = await this.wazo.get<any>(`/confd/1.1/voicemails/${vm}`, c.wazoTenantUuid);
+    return { c, box };
+  }
+
+  async vmMessages(user: AuthUser, id: string, vm: number) {
+    const { c, box } = await this.vmGuard(user, id, vm);
+    const r = await this.wazo.get<any>(`/calld/1.0/voicemails/${vm}`, c.wazoTenantUuid);
+    const messages = (r?.folders ?? []).flatMap((f: any) => (f.messages ?? []).map((m: any) => ({
+      id: String(m.id), folder: String(f.id), folderName: f.name ?? '',
+      from: [m.caller_id_name, m.caller_id_num].filter(Boolean).join(' ') || 'Numéro masqué',
+      at: m.timestamp ? new Date(m.timestamp * 1000).toISOString() : null, duration: m.duration ?? 0,
+    })));
+    messages.sort((a: any, b: any) => String(b.at).localeCompare(String(a.at)));
+    return { name: box.name, number: box.number, messages };
+  }
+
+  async vmRecording(user: AuthUser, id: string, vm: number, folder: string, msg: string, ip: string) {
+    const { c } = await this.vmGuard(user, id, vm);
+    const f = await this.wazo.download(`/calld/1.0/voicemails/${vm}/folders/${encodeURIComponent(folder)}/messages/${encodeURIComponent(msg)}/recording`, c.wazoTenantUuid);
+    await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Message de boîte vocale écouté', target: String(vm), clientId: c.id, ip });
+    return f;
+  }
+
+  async vmDelete(user: AuthUser, id: string, vm: number, folder: string, msg: string, ip: string) {
+    const { c } = await this.vmGuard(user, id, vm);
+    await this.wazo.call('DELETE', `/calld/1.0/voicemails/${vm}/folders/${encodeURIComponent(folder)}/messages/${encodeURIComponent(msg)}`, { tenant: c.wazoTenantUuid });
+    await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Message de boîte vocale supprimé', target: String(vm), clientId: c.id, ip });
     return { ok: true };
   }
 

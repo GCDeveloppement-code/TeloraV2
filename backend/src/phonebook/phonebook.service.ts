@@ -144,6 +144,32 @@ export class PhonebookService {
     await this.wazo.del(this.D(`/backends/phonebook/sources/${src.uuid}`), x.t);
   }
 
+  // Combinés sans fil : les collègues (nom et numéro de poste) rejoignent l'annuaire « Collègues »,
+  // visible sur les postes par la touche Annuaire. Ne recrée pas un contact déjà présent.
+  async addColleagues(user: AuthUser, id: string, ip: string) {
+    const x = await this.ctx(user, id, ip);
+    const NAME = 'Collègues';
+    let book = (await this.wazo.get<any>(this.D('/phonebooks?recurse=false'), x.t).then((r) => r?.items ?? [])).find((b: any) => b.name === NAME);
+    if (!book) { await this.create(user, id, { name: NAME, description: 'Collègues du site, ajoutés depuis les touches du poste' }, ip); book = (await this.wazo.get<any>(this.D('/phonebooks?recurse=false'), x.t).then((r) => r?.items ?? [])).find((b: any) => b.name === NAME); }
+    if (!book) throw new BadRequestException('Annuaire des collègues introuvable');
+    const have = new Set<string>();
+    for (let off = 0; off < 2000; off += 200) {
+      const r = await this.contacts(user, id, book.uuid, { limit: 200, offset: off });
+      for (const c of r.items) have.add(String(c.number).replace(/\D/g, ''));
+      if (off + 200 >= r.total) break;
+    }
+    const seen = new Set<string>(); const added: string[] = [];
+    for (const p of await this.clients.postes(user, id)) {
+      const ext = String(p.ext ?? '').replace(/\D/g, '');
+      if (!ext || !p.who || have.has(ext) || seen.has(ext)) continue;
+      seen.add(ext);
+      const [firstname, ...rest] = p.who.split(' ');
+      await this.addContact(user, id, book.uuid, { firstname, lastname: rest.join(' '), number: ext }, ip);
+      added.push(p.who);
+    }
+    return { ajoutes: added.length, total: have.size + added.length };
+  }
+
   async create(user: AuthUser, id: string, b: { name: string; description?: string }, ip: string) {
     const x = await this.ctx(user, id, ip);
     const name = b.name.trim();

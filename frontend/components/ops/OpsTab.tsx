@@ -22,6 +22,9 @@ function Av({ who, cls = '' }: { who: string; cls?: string }) { return <span cla
 function Rule({ children }: { children: React.ReactNode }) { return <p className="rule"><Sparkles size={14} />{children}</p>; }
 function Soft({ err }: { err?: string | null }) { return err ? <p className="hint warn2" role="status">{err}</p> : null; }
 function Empty({ children }: { children: React.ReactNode }) { return <p className="mute empty2">{children}</p>; }
+function Everyone({ n }: { n: number }) {
+  return <span className="node t-user"><span className="ni"><Users size={16} /></span><span className="nt"><b>Tout le monde</b><small>{n} personne{n > 1 ? 's' : ''}</small></span></span>;
+}
 function Person({ p, pk }: { p: P; pk?: string }) {
   return <span className="node t-user"><Av who={p.who} /><span className="nt">{pk && <span className="pk">{pk}</span>}<b>{p.who}</b>{p.ext && <small className="mono">{p.ext}</small>}</span>{p.st !== 'none' && <span className={`dot ${p.st}`} />}</span>;
 }
@@ -66,23 +69,24 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     a.play().catch(() => setPlay(null));
   }
 
+  // La fiche d'édition se déplie juste sous la barre d'outils, dans la page.
+  const edEl = ed && <FeatureEditor id={id} kind={ed.kind} fid={ed.fid} onClose={() => setEd(null)} onDone={() => load(true)} say={say} />;
   const head = (
-    <div className="opsbar">
+    <><div className="opsbar">
       {LIVE.includes(tab) ? <span className="livep"><i />En direct</span> : <span />}
       <span className="oright">
         <button className="btn ghost sm2" onClick={() => load(true)} aria-label="Relire dans Wazo"><RefreshCw size={14} />Relire</button>
         {tab === 'fax' && <button className="btn pri sm2 addb" onClick={() => { setFxDel(null); setFx({ id: null, num: '', email: '' }); }}><Plus size={14} />Nouveau fax</button>}
         {FEATURE_TAB[tab] && <button className="btn pri sm2 addb" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: null })}><Plus size={14} />{FEATURE_ADD[FEATURE_TAB[tab]]}</button>}
       </span>
-    </div>
+    </div>{edEl}</>
   );
   // Bouton « Modifier » d'un élément, et fiche d'édition ouverte.
   const edit = (fid: string | number, name: string) => FEATURE_TAB[tab] && <button className="ib fedit" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: String(fid) })} aria-label={`Modifier ${name}`}><Pencil size={15} /></button>;
-  const edEl = ed && <FeatureEditor id={id} kind={ed.kind} fid={ed.fid} onClose={() => setEd(null)} onDone={() => load(true)} say={say} />;
   if (tab === 'keys') return <Keys id={id} say={say} />;
   if (tab === 'pres') return <Presence id={id} say={say} />;
-  if (err) return <>{head}<p className="err">{err}</p>{edEl}</>;
-  if (!d) return <>{head}{edEl}<p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p></>;
+  if (err) return <>{head}<p className="err">{err}</p></>;
+  if (!d) return <>{head}<p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p></>;
 
   const view = (() => { switch (tab) {
     // ===== À attribuer =====
@@ -143,11 +147,11 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     // ===== Interception =====
     case 'pick':
       return (<>{head}
-        {d.pickups.length === 0 ? <Empty>Aucun groupe d’interception chez ce client.</Empty> : d.pickups.map((g: any) => (
-          <div className="pk2 fw" key={g.id} style={{ marginBottom: 28 }}>{edit(g.id, g.name)}
-            <div className="col2"><span className="bl">Peuvent intercepter avec {d.code}</span><div className="stg cstack">{g.who.length ? g.who.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Personne</span>}</div></div>
-            <div className="mid2"><span className="hw long" /><span className="node t-route"><span className="ni"><PhoneCall size={16} /></span><span className="nt"><b>{g.name}</b><small>Code {d.code}</small></span></span><span className="hw long" /></div>
-            <div className="col2"><span className="bl">Postes interceptables</span><div className="stg cstack">{g.targets.length ? g.targets.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Aucun</span>}</div></div>
+        {d.pickups.length === 0 ? <Empty>Aucun groupe d’interception chez ce client.</Empty> : d.pickups.map((g: any, i: number) => (
+          <div className={`pk2 fw ftl ${g.auto ? 'auto' : ''}`} key={g.id} style={{ ['--i' as string]: i }}>{!g.auto && edit(g.id, g.name)}
+            <div className="col2"><span className="bl">Peuvent intercepter avec {d.code}</span><div className="stg cstack">{g.auto ? <Everyone n={g.who.length} /> : g.who.length ? g.who.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Personne</span>}</div></div>
+            <div className="mid2"><span className="hw long" /><span className="node t-route"><span className="ni"><PhoneCall size={16} /></span><span className="nt"><span className="pk">{g.auto ? 'Automatique' : 'Groupe'}{g.auto && <Help align="start" size={13} label="Groupe Tous" text="Créé et tenu à jour tout seul : chaque personne du client peut intercepter l’appel d’un collègue. Pour une règle particulière, crée un autre groupe." />}</span><b>{g.name}</b><small>Code {d.code}</small></span></span><span className="hw long" /></div>
+            <div className="col2"><span className="bl">Postes interceptables</span><div className="stg cstack">{g.auto ? <Everyone n={g.targets.length} /> : g.targets.length ? g.targets.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Aucun</span>}</div></div>
           </div>))}
       </>);
 
@@ -165,7 +169,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     case 'park':
       return (<>{head}<Soft err={d.err} />
         {d.lots.length === 0 ? <Empty>Pas de parking d’appels chez ce client.</Empty> : d.lots.map((l: any) => (
-          <div className="fw" key={l.id} style={{ marginBottom: 26 }}>{edit(l.id, l.name)}<h3 className="sub3">{l.name}{l.num ? ` · ${l.num}` : ''}{l.timeout ? ` · revient après ${l.timeout} s` : ''}</h3>
+          <div className="fw ftl" key={l.id}>{edit(l.id, l.name)}<h3 className="sub3">{l.name}{l.num ? ` · ${l.num}` : ''}{l.timeout ? ` · revient après ${l.timeout} s` : ''}</h3>
             <div className="lots stg">{l.slots.map((p: any) => (
               <div className={`lot ${p.busy ? 'busy' : ''}`} key={p.n}><span className="mono ln2">{p.n}</span>
                 {p.busy && <span className="car"><Car size={16} /><span className="mono">{p.caller}</span><small>{p.by ? `Garé par ${p.by}` : 'Garé'}{p.since && <> · <b className="mono">{p.since}</b></>}</small></span>}</div>))}</div></div>))}
@@ -295,7 +299,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
           <div className="tle" key={i}><span className="ni" style={{ ['--tc' as any]: 'var(--warn)' }}><ShieldAlert size={15} /></span><div><b>{a.l}</b><small><span className="mono">{a.t}</span>{a.who ? ` · depuis ${a.who}` : ''}</small></div></div>))}</div>}
       </>);
   } return null; })();
-  return <>{view}{edEl}</>;
+  return <>{view}</>;
 }
 
 export const OPS_TABS = ['prov', 'keys', 'pres', 'filt', 'sb', 'pick', 'conf', 'park', 'page', 'dir', 'fax', 'codes', 'live', 'cdr', 'rec', 'stats', 'perm', 'block', 'alerts'];

@@ -4,9 +4,10 @@
 // Guidé (toutes marques, puis Yealink) et paramètres bruts Yealink. Une valeur
 // vide reprend celle du niveau au-dessus. Les explications sont derrière « ? ».
 import { useEffect, useState } from 'react';
-import { Braces, ChevronDown, Cpu, Languages, Loader2, Lock, MonitorSmartphone, Moon, Network, PhoneCall, Plus, Save, ScrollText, Search, ShieldCheck, SlidersHorizontal, Trash2, Volume2, Zap } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Braces, CheckCircle2, ChevronDown, Cpu, Languages, Loader2, Lock, MonitorSmartphone, Moon, Network, PhoneCall, Plus, Save, ScrollText, Search, ShieldCheck, SlidersHorizontal, Trash2, Volume2, X, XCircle, Zap } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Ed, Lbl, Q } from './rk-ui';
+import { Lbl, Q } from './rk-ui';
 import './raccordement.css';
 import './postes-settings.css';
 
@@ -68,8 +69,10 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
   const [d, setD] = useState<any>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sy, setSy] = useState<{ state: string; err?: string | null } | null>(null);
   const base = `/clients/${id}/devices/${deviceId}/settings`;
-  useEffect(() => { setD(null); setOpen(false); loadCat(id).then(setCat).catch(() => null); api(base).then(setD).catch(() => setD(null)); }, [base, id]);
+  useEffect(() => { setD(null); setSy(null); setOpen(false); loadCat(id).then(setCat).catch(() => null); api(base).then(setD).catch(() => setD(null)); }, [base, id]);
+  useEffect(() => { const f = () => api<any>(`/clients/${id}/devices/${deviceId}/sync`).then(setSy).catch(() => null); f(); const t = setInterval(f, 8000); return () => clearInterval(t); }, [id, deviceId]);
   if (!cat || !d) return null;
   const n = count(d.own);
 
@@ -77,8 +80,8 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
     setBusy(true);
     try {
       const r = await api<any>(base, { method: 'PUT', body: { ...l, apply } });
-      setD(r); setOpen(false); onDone?.();
-      say(apply === 'now' ? (r.sent ? 'Réglages envoyés au poste' : 'Réglages enregistrés, poste injoignable : il les prendra à son prochain démarrage') : 'Réglages enregistrés : le poste les recevra cette nuit');
+      setD(r); setSy(r.sync ?? null); setOpen(false); onDone?.();
+      say(apply === 'now' ? (r.sent ? 'Réglages envoyés au poste' : 'Enregistré, mais l’envoi au poste a échoué : redémarre-le ou relance son autoprovisioning') : 'Réglages enregistrés : le poste les recevra cette nuit');
     } catch (e: any) { say(e.message); }
     setBusy(false);
   }
@@ -86,7 +89,8 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
   return (
     <section className="dacc pst-dev">
       <h4><Cpu size={15} />Réglages du poste</h4>
-      <dl className="dl2"><dt>Propres au poste</dt><dd>{n === 0 ? <span className="mute">Aucun, réglages du client</span> : `${n} réglage${n > 1 ? 's' : ''}`}{d.pending && <span className="chip pst-night"><Moon size={12} />cette nuit</span>}</dd></dl>
+      <dl className="dl2"><dt>Propres au poste</dt><dd>{n === 0 ? <span className="mute">Aucun, réglages du client</span> : `${n} réglage${n > 1 ? 's' : ''}`}</dd>
+        {sy && sy.state !== 'aucun' && <><dt>Envoi</dt><dd><SyncState s={sy} /></dd></>}</dl>
       <div className="dacb"><button className="btn sm2" disabled={d.waiting} onClick={() => setOpen(true)}><SlidersHorizontal size={14} />Régler ce poste</button></div>
       {open && <SettingsEd cat={cat} title={`Réglages du poste ${d.mac}`} sub={<span className="rk-sub"><span className="pk">{d.model || 'Poste'}</span>{d.version && <span className="mute mono">{d.version}</span>}</span>}
         mine={d.own} up={d.client} brand={d.brand} busy={busy} close={() => setOpen(false)} save={save} />}
@@ -100,7 +104,7 @@ function SettingsEd({ cat, title, sub, mine, up, brand, busy, close, save }: { c
   const [set, setSet] = useState<Record<string, string>>({ ...mine.set });
   const [raw, setRaw] = useState<Row[]>(mine.raw.map((r) => ({ ...r })));
   const [tab, setTab] = useState<'g' | 'r'>('g');
-  const [apply, setApply] = useState<Apply>('night');
+  const [apply, setApply] = useState<Apply>('now');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Set<string>>(() => new Set(['aff']));
   const groups = cat.groups.filter((g) => !g.brand || yea);
@@ -121,7 +125,7 @@ function SettingsEd({ cat, title, sub, mine, up, brand, busy, close, save }: { c
   const ti = Math.max(0, tabs.findIndex(([k]) => k === tab));
 
   return (
-    <Ed icon={<SlidersHorizontal size={20} />} title={title} sub={sub} close={close} wide
+    <Dlg icon={<SlidersHorizontal size={20} />} title={title} sub={sub} close={close}
       foot={<>
         {errs[0] && <small className="err pst-err">{errs[0]}</small>}<span className="xsp" />
         <span className="seg pst-apply" role="radiogroup" aria-label="Application">
@@ -159,8 +163,35 @@ function SettingsEd({ cat, title, sub, mine, up, brand, busy, close, save }: { c
             <p className="pst-legend"><Braces size={13} />Fin du fichier Yealink<Q t="Ajoutées en fin de fichier .cfg Yealink : elles l’emportent sur le reste. Clés du guide d’administration du modèle. Interdites : compte SIP, provisioning, firmware, certificats, heure, Action URL." /></p>
           </div>)}
       </div>
-    </Ed>
+    </Dlg>
   );
+}
+
+// Fenêtre centrée : en-tête lisible, contenu qui défile, actions en pied fixe.
+function Dlg({ icon, title, sub, close, foot, children }: { icon: React.ReactNode; title: string; sub?: React.ReactNode; close: () => void; foot: React.ReactNode; children: React.ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', k); document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; };
+  }, [close]);
+  // Portail : un parent transformé (tiroir) casserait le positionnement fixe de la fenêtre.
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="pst-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="pst-dlg" role="dialog" aria-modal="true" aria-label={title}>
+        <header className="pst-dh"><span className="ni">{icon}</span><div className="pst-dt"><h2>{title}</h2>{sub}</div><button className="ib" onClick={close} aria-label="Fermer"><X size={16} /></button></header>
+        <div className="pst-db">{children}</div>
+        <footer className="pst-df">{foot}</footer>
+      </div>
+    </div>, document.body);
+}
+
+const STATE: Record<string, { l: string; ok?: boolean; bad?: boolean }> = {
+  attente: { l: 'En attente (cette nuit)' }, envoye: { l: 'Envoyé au poste', ok: true }, echec: { l: 'Échec de l’envoi', bad: true },
+};
+export function SyncState({ s }: { s: { state: string; err?: string | null } | null }) {
+  const m = s && STATE[s.state]; if (!m) return null;
+  return <span className={`chip pst-st ${m.ok ? 'ok' : m.bad ? 'bad' : ''}`} title={s?.err ?? undefined}>{m.ok ? <CheckCircle2 size={12} /> : m.bad ? <XCircle size={12} /> : <Moon size={12} />}{m.l}</span>;
 }
 
 function FieldS({ f, v, upv, put }: { f: F; v: string; upv?: string; put: (k: string, v: string) => void }) {

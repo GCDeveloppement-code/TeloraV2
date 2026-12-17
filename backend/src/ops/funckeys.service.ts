@@ -3,7 +3,8 @@ import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
 import { ClientsService, type Poste } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
-import { buildDestination, cleanDestination, cleanLabel, describe, destKey, type FkInput, type FkRefs, LABEL_MAX, MAX_POS, supportsBlf, TYPE_FR } from './funckeys.catalog';
+import { cfgId } from '../devices/devices.service';
+import { buildDestination, cleanDestination, cleanLabel, describe, destKey, type FkInput, type FkRefs, LABEL_MAX, MAX_POS, nativeKey, nativeLines, phoneInfo, supportsBlf, TYPE_FR } from './funckeys.catalog';
 
 // Touches programmables d'un poste (CRUD complet et réorganisation) au-dessus
 // de wazo-confd : GET /users/{uuid}/funckeys, PUT et DELETE /users/{uuid}/funckeys/{position},
@@ -32,6 +33,47 @@ export class FunckeysService {
     try { await fn(); await this.audit.log({ actorId: x.user.id, actorName: x.user.name, action, target, clientId: x.c.id, ip: x.ip, before, after }); }
     catch (e) { await this.audit.log({ actorId: x.user.id, actorName: x.user.name, action, target, clientId: x.c.id, ip: x.ip, ok: false, before, after: { erreur: (e as Error).message } }); throw e; }
   }
+  // Un combiné sans fil n'a pas de touches programmables : on ne touche à rien, les collègues vont dans l'annuaire.
+  private async noDect(x: Ctx, uuid: string) {
+    const p = (await this.clients.postes(x.user, x.c.id).catch(() => [] as Poste[])).find((q) => q.userUuid === uuid);
+    if (phoneInfo(p?.model).dect) throw bad('Un combiné sans fil n’a pas de touches de supervision : ajoute les collègues à l’annuaire du combiné');
+  }
+
+  // Types de touches natifs : écrit les lignes linekey.N du poste (Yealink) dans sa configuration
+  // wazo-provd (X_telora_linekeys), puis le resynchronise pour qu'il recharge tout de suite.
+  // Retourne l'état de l'envoi pour l'écran : 'envoye', 'inchange', 'sans-objet' ou 'echec'.
+  private async pushNative(x: Ctx, uuid: string): Promise<{ etat: string; detail?: string }> {
+    try {
+      const [users, postes] = await Promise.all([this.items('/confd/1.1/users?recurse=false', x.t), this.clients.postes(x.user, x.c.id).catch(() => [] as Poste[])]);
+      const me = users.find((u) => u.uuid === uuid); const p = postes.find((q) => q.userUuid === uuid);
+      if (!me || !p?.deviceId) return { etat: 'sans-objet', detail: 'Aucun poste physique' };
+      const info = phoneInfo(p.model);
+      if (!info.native) return { etat: 'sans-objet' };
+      const P = new Map<string, Poste>(); for (const q of postes) if (q.userUuid && !P.has(q.userUuid)) P.set(q.userUuid, q);
+      const [cur, refs] = await Promise.all([this.current(x, uuid), this.refs(x, users, me, P)]);
+    const keys = [...cur.entries()].filter(([, k]) => !k.inherited).map(([pos, k]) => ({ pos, label: k.label ?? null, dest: cleanDestination(k.destination), blf: !!k.blf }));
+      const want = nativeLines(info, keys, refs);
+      const id = cfgId(p.deviceId);
+      const cfg = (await this.wazo.provd<any>('GET', `/cfg_mgr/configs/${id}`).catch(() => null))?.config;
+      if (!cfg) return { etat: want ? 'echec' : 'sans-objet', detail: want ? 'Le poste n’a pas encore sa configuration Telora' : undefined };
+      if (String(cfg.raw_config?.X_telora_linekeys ?? '') === want) return { etat: 'inchange' };
+      const raw = { ...(cfg.raw_config ?? {}) };
+      if (want) raw.X_telora_linekeys = want; else delete raw.X_telora_linekeys;
+      await this.wazo.provd('PUT', `/cfg_mgr/configs/${id}`, { config: { ...cfg, raw_config: raw } });
+      await this.wazo.get(`/confd/1.1/devices/${p.deviceId}/synchronize`, x.t);
+      return { etat: 'envoye' };
+    } catch (e) {
+      this.log.warn(`Touches natives : ${(e as Error).message}`);
+      return { etat: 'echec', detail: (e as Error).message };
+    }
+  }
+  private async done(x: Ctx, uuid: string) { const v = await this.render(x, uuid); return { ...v, push: await this.pushNative(x, uuid) }; }
+
+  async isDect(user: AuthUser, id: string, uuid: string) {
+    const postes = await this.clients.postes(user, id).catch(() => [] as Poste[]);
+    return phoneInfo(postes.find((q) => q.userUuid === uuid)?.model).dect;
+  }
+
   private checkPos(pos: number) { if (!Number.isInteger(pos) || pos < 1 || pos > MAX_POS) throw bad(`Position de touche entre 1 et ${MAX_POS}`); }
 
   // L'utilisateur visé doit appartenir à ce client (lecture avec l'en-tête du client).
@@ -83,18 +125,19 @@ export class FunckeysService {
     const withLine = users.filter((u) => P.has(u.uuid)).sort((a, b) => P.get(a.uuid)!.ext.localeCompare(P.get(b.uuid)!.ext, 'fr', { numeric: true }));
     const choices = withLine.map((u) => ({ uuid: u.uuid, who: full(u), ext: P.get(u.uuid)!.ext }));
     const me = (uuid && users.find((u) => u.uuid === uuid)) || withLine[0];
-    if (!me) return { choices, sel: null, keys: [], refs: null, max: MAX_POS, labelMax: LABEL_MAX };
+    if (!me) return { choices, sel: null, keys: [], refs: null, phone: null, max: MAX_POS, labelMax: LABEL_MAX };
     const [cur, refs] = await Promise.all([this.current(x, me.uuid), this.refs(x, users, me, P)]);
     const uuidOfId = new Map(users.map((u) => [u.id, u.uuid]));
+    const phone = phoneInfo(P.get(me.uuid)?.model);
     const keys = [...cur.entries()].sort((a, b) => a[0] - b[0]).map(([pos, k]) => {
       const dest = cleanDestination(k.destination);
       const { title, sub } = describe(k.destination ?? {}, refs);
       const tu = dest?.type === 'user' ? uuidOfId.get(dest.user_id as number) : undefined;
       return { pos, inherited: !!k.inherited, blf: !!k.blf, label: k.label ?? '', dest, known: !!dest, title, sub,
-        st: tu ? P.get(tu)?.st ?? 'none' : 'none', self: dest?.type === 'user' && dest.user_id === me.id, blfOk: dest ? supportsBlf(dest) : false };
+        st: tu ? P.get(tu)?.st ?? 'none' : 'none', self: dest?.type === 'user' && dest.user_id === me.id, blfOk: dest ? supportsBlf(dest) : false, native: !!nativeKey(phone, dest, !!k.blf, refs) };
     });
     const p = P.get(me.uuid);
-    return { choices, sel: { uuid: me.uuid, who: full(me), ext: p?.ext ?? '', model: p?.model || 'Sans poste' }, keys, refs, max: MAX_POS, labelMax: LABEL_MAX };
+    return { choices, sel: { uuid: me.uuid, who: full(me), ext: p?.ext ?? '', model: p?.model || 'Sans poste' }, keys, refs, phone, max: MAX_POS, labelMax: LABEL_MAX };
   }
 
   // Ajouter ou modifier la touche d'une position.
@@ -102,6 +145,7 @@ export class FunckeysService {
     this.checkPos(pos);
     const x = await this.ctx(user, id, ip);
     const { me, users } = await this.target(x, uuid);
+    await this.noDect(x, uuid);
     const postes = await this.clients.postes(user, id).catch(() => [] as Poste[]);
     const P = new Map<string, Poste>(); for (const p of postes) if (p.userUuid && !P.has(p.userUuid)) P.set(p.userUuid, p);
     const refs = await this.refs(x, users, me, P);
@@ -116,7 +160,7 @@ export class FunckeysService {
     await this.trace(x, old && !old.inherited ? 'Touche modifiée' : 'Touche ajoutée', `${full(me)} · touche ${pos}`,
       () => this.wazo.put(`/confd/1.1/users/${uuid}/funckeys/${pos}`, { blf, label, destination: dest }, x.t),
       old ? sum(old.destination, old.label, !!old.blf) : undefined, sum(dest, label, blf));
-    return this.render(x, uuid);
+    return this.done(x, uuid);
   }
 
   async remove(user: AuthUser, id: string, uuid: string, pos: number, ip: string) {
@@ -130,7 +174,7 @@ export class FunckeysService {
     const refs = { users: users.map((u) => ({ id: u.id, who: full(u) })) };
     await this.trace(x, 'Touche supprimée', `${full(me)} · touche ${pos}`, () => this.wazo.call('DELETE', `/confd/1.1/users/${uuid}/funckeys/${pos}`, { tenant: x.t }),
       { ...describe(old.destination ?? {}, refs), libelle: old.label ?? '' });
-    return this.render(x, uuid);
+    return this.done(x, uuid);
   }
 
   // Glisser-déposer : la touche part sur une position libre, ou échange sa place avec celle qui l'occupe.
@@ -139,6 +183,7 @@ export class FunckeysService {
     if (from === to) throw bad('La touche est déjà à cette position');
     const x = await this.ctx(user, id, ip);
     const { me } = await this.target(x, uuid);
+    await this.noDect(x, uuid);
     const cur = await this.current(x, uuid);
     const a = cur.get(from), b = cur.get(to);
     if (!a) throw new NotFoundException('Aucune touche à déplacer');
@@ -154,6 +199,6 @@ export class FunckeysService {
     }
     await this.trace(x, b ? 'Touches échangées' : 'Touche déplacée', `${full(me)} · touche ${from} vers ${to}`,
       () => this.wazo.put(`/confd/1.1/users/${uuid}/funckeys`, { keys }, x.t), { de: from, vers: to }, { echange: !!b });
-    return this.render(x, uuid);
+    return this.done(x, uuid);
   }
 }

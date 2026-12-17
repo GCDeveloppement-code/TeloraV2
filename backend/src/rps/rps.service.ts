@@ -1,0 +1,131 @@
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { WazoService } from '../wazo/wazo.service';
+import { AuditService } from '../audit/audit.service';
+import { ClientsService } from '../clients/clients.service';
+import { provisioningKey } from '../devices/tenant-net';
+import type { AuthUser } from '../auth/auth.types';
+import { RpsError, YealinkRps, rpsConfig } from './yealink-rps.client';
+
+// Enregistrement automatique des postes Yealink dans le RPS (redirection au premier
+// démarrage vers le serveur de provisioning du client).
+// - Idempotent : rejouer l'enregistrement donne le même résultat (déjà chez nous : on
+//   remplace l'entrée ; chez un autre compte Yealink : erreur, jamais écrasé).
+// - Ne bloque jamais l'appelant : aucune méthode « sync » ne lève d'exception, l'état
+//   (ok / erreur) est gardé en base et l'échec part dans l'historique.
+// - Aucun secret en base, en réponse ou en journal.
+
+// Préfixes MAC (OUI) des postes Yealink : les autres marques ne passent pas par ce RPS.
+const YEALINK_OUI = new Set(['001565', '805EC0', '805E0C', '249AD8', '44DBD2', '249AD8', '3C4A92']);
+export const isYealinkMac = (mac: string) => YEALINK_OUI.has(YealinkRps.mac(mac).slice(0, 6));
+
+export type RpsState = 'EN_COURS' | 'OK' | 'ERREUR' | 'NON_CONCERNE';
+export interface RpsView { state: RpsState; error: string | null; at: string | null; configured: boolean }
+
+@Injectable()
+export class RpsService {
+  private log = new Logger('Rps');
+  private busy = new Set<string>();
+  constructor(private prisma: PrismaService, private wazo: WazoService, private audit: AuditService, private clients: ClientsService) {}
+
+  private async ctx(clientId: string) {
+    const c = await this.prisma.client.findUnique({ where: { id: clientId } });
+    if (!c) throw new NotFoundException();
+    return c;
+  }
+  private async deviceOf(t: string, deviceId: string) {
+    if (!/^[0-9a-f]{32}$/.test(deviceId)) throw new NotFoundException();
+    return this.wazo.get<any>(`/confd/1.1/devices/${deviceId}`, t).catch(() => { throw new NotFoundException('Poste introuvable'); });
+  }
+  // Adresse de provisioning du client : celle affichée dans Postes (serveur + clé du client).
+  private async provUrl(t: string): Promise<string> {
+    const n = await this.wazo.get<any>('/confd/1.1/provisioning/networking', t);
+    const host = (n?.provision_http_base_url || (n?.provision_host ? `http://${n.provision_host}:${n.provision_http_port ?? 8667}` : '')).replace(/\/+$/, '');
+    if (!host) throw new RpsError('Adresse de provisioning du client introuvable');
+    const key = await provisioningKey(this.wazo, t);
+    if (!key) throw new RpsError('Clé de provisioning du client introuvable');
+    return `${host}/${key}/`;
+  }
+  private async save(mac: string, clientId: string, state: RpsState, error: string | null) {
+    const data = { clientId, state, lastError: error, syncedAt: new Date() };
+    await this.prisma.rpsDevice.upsert({ where: { mac }, create: { mac, ...data }, update: data }).catch((e) => this.log.warn(`état RPS non sauvegardé : ${(e as Error).message}`));
+  }
+
+  // ===== Lecture (comptes GC, dans le périmètre du client) =====
+  async view(user: AuthUser, id: string, deviceId: string): Promise<RpsView> {
+    if (user.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC');
+    const c = await this.clients.get(user, id);
+    const d = await this.deviceOf(c.wazoTenantUuid, deviceId);
+    const configured = !!rpsConfig();
+    if (!d.mac || !isYealinkMac(d.mac)) return { state: 'NON_CONCERNE', error: null, at: null, configured };
+    const r = await this.prisma.rpsDevice.findUnique({ where: { mac: YealinkRps.mac(d.mac) } });
+    if (!r) return { state: configured ? 'ERREUR' : 'ERREUR', error: configured ? 'Pas encore enregistré' : 'RPS non configuré', at: null, configured };
+    return { state: r.state as RpsState, error: r.lastError, at: r.syncedAt?.toISOString() ?? null, configured };
+  }
+
+  // Bouton « Renvoyer au RPS ».
+  async resend(user: AuthUser, id: string, deviceId: string, ip: string): Promise<RpsView> {
+    if (user.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC');
+    const c = await this.clients.get(user, id);
+    const d = await this.deviceOf(c.wazoTenantUuid, deviceId);
+    await this.register(c.id, d.mac, { id: user.id, name: user.name, ip });
+    return this.view(user, id, deviceId);
+  }
+
+  // ===== Appels internes (création, préparation, suppression d'un poste) : ne lèvent jamais =====
+  async syncDevice(clientId: string, deviceId: string, by?: { id?: string; name: string; ip?: string }): Promise<void> {
+    try {
+      const c = await this.ctx(clientId);
+      const d = await this.deviceOf(c.wazoTenantUuid, deviceId);
+      if (!d.mac || !isYealinkMac(d.mac)) return;
+      await this.register(clientId, d.mac, by);
+    } catch (e) { this.log.warn(`synchronisation RPS abandonnée : ${(e as Error).message}`); }
+  }
+
+  private async register(clientId: string, rawMac: string, by?: { id?: string; name: string; ip?: string }): Promise<void> {
+    const mac = YealinkRps.mac(rawMac);
+    if (this.busy.has(mac)) return;
+    this.busy.add(mac);
+    const actor = { actorId: by?.id ?? null, actorName: by?.name ?? 'Telora', ip: by?.ip, clientId, target: mac };
+    try {
+      const cfg = rpsConfig();
+      if (!cfg) throw new RpsError('RPS non configuré');
+      await this.save(mac, clientId, 'EN_COURS', null);
+      const c = await this.ctx(clientId);
+      const url = await this.provUrl(c.wazoTenantUuid);
+      const api = new YealinkRps(cfg);
+      const chk = await api.checkMac(mac);
+      if (chk.existed && chk.self === false) throw new RpsError('Adresse MAC déjà enregistrée dans un autre compte RPS');
+      // Déjà chez nous : on remplace l'entrée pour qu'elle pointe vers l'adresse actuelle du client.
+      if (chk.existed) await api.remove(mac);
+      await api.add(mac, url, `Telora ${c.name}`);
+      await this.save(mac, clientId, 'OK', null);
+      await this.audit.log({ ...actor, action: 'Poste enregistré dans le RPS Yealink', ok: true }).catch(() => undefined);
+    } catch (e) {
+      const m = e instanceof RpsError ? e.message : 'Erreur interne lors de l’enregistrement RPS';
+      if (!(e instanceof RpsError)) this.log.warn(`RPS ${mac} : ${(e as Error).message}`);
+      await this.save(mac, clientId, 'ERREUR', m);
+      await this.audit.log({ ...actor, action: 'Poste enregistré dans le RPS Yealink', ok: false, after: { erreur: m } }).catch(() => undefined);
+    } finally { this.busy.delete(mac); }
+  }
+
+  // Retrait du RPS à la suppression du poste. Si le RPS échoue, la trace reste en erreur.
+  async unregister(clientId: string, rawMac: string | undefined | null, by?: { id?: string; name: string; ip?: string }): Promise<void> {
+    if (!rawMac || !isYealinkMac(rawMac)) return;
+    const mac = YealinkRps.mac(rawMac);
+    const actor = { actorId: by?.id ?? null, actorName: by?.name ?? 'Telora', ip: by?.ip, clientId, target: mac };
+    try {
+      const cfg = rpsConfig();
+      if (!cfg) { await this.prisma.rpsDevice.deleteMany({ where: { mac } }); return; }
+      const api = new YealinkRps(cfg);
+      const chk = await api.checkMac(mac);
+      if (chk.existed && chk.self) await api.remove(mac);
+      await this.prisma.rpsDevice.deleteMany({ where: { mac } });
+      await this.audit.log({ ...actor, action: 'Poste retiré du RPS Yealink', ok: true }).catch(() => undefined);
+    } catch (e) {
+      const m = e instanceof RpsError ? e.message : 'Erreur interne lors du retrait RPS';
+      await this.save(mac, clientId, 'ERREUR', `Retrait à refaire : ${m}`);
+      await this.audit.log({ ...actor, action: 'Poste retiré du RPS Yealink', ok: false, after: { erreur: m } }).catch(() => undefined);
+    }
+  }
+}

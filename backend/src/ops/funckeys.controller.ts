@@ -5,6 +5,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
 import { FK_ACTIONS, FK_TYPES, LABEL, LABEL_MAX, MAX_POS } from './funckeys.catalog';
 import { FunckeysService } from './funckeys.service';
+import { PhonebookService } from '../phonebook/phonebook.service';
 import { OpsService } from './ops.service';
 
 // Formulaire d'une touche. Volontairement à plat et fermé : le service reconstruit
@@ -22,7 +23,7 @@ export class MoveDto { @IsInt() @Min(1) @Max(MAX_POS) from: number; @IsInt() @Mi
 
 @Controller('clients/:id/funckeys')
 export class FunckeysController {
-  constructor(private keys: FunckeysService, private ops: OpsService) {}
+  constructor(private keys: FunckeysService, private ops: OpsService, private book: PhonebookService) {}
 
   @Get()
   view(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Query('user') user?: string) {
@@ -46,8 +47,13 @@ export class FunckeysController {
   }
 
   // Supervision automatique des collègues (règle existante : jamais vers le poste lui-même).
+  // Combiné sans fil : pas de touches, les collègues sont ajoutés à l'annuaire provisionné.
   @Post(':user/blf') @HttpCode(200)
   async blf(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('user', ParseUUIDPipe) user: string, @Req() r: Request) {
+    if (await this.keys.isDect(u, id, user)) {
+      const added = await this.book.addColleagues(u, id, r.ip ?? '');
+      return { ...(await this.keys.view(u, id, user)), annuaire: added };
+    }
     await this.ops.autoBlf(u, id, user, r.ip ?? '');
     return this.keys.view(u, id, user);
   }
