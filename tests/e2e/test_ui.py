@@ -275,7 +275,7 @@ with sync_playwright() as p:
     pg.wait_for_selector('.pvl'); pg.wait_for_timeout(500)
     pvt = pg.locator('.pvl', has_text='Lien de provisioning').inner_text()
     check(re.search(r'http://51\.210\.247\.63:8667/[A-Za-z0-9_-]{32}/', pvt) is not None, 'lien de provisioning avec la clé du client')
-    check('clé de ce client' in pvt, 'avertissement sur la clé affiché')
+    check('Clé du client' in pvt, 'avertissement sur la clé affiché')
     pg.get_by_role('button', name='Préparer un poste').click()
     pg.get_by_label('Adresse MAC').fill('80-5E-C0-AA-BB-CC'); pg.get_by_label('Numéro de série (facultatif)').fill('SN1234')
     pg.locator('.pvf').get_by_role('button', name='Préparer').click(); pg.wait_for_timeout(900)
