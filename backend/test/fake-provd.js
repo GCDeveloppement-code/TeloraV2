@@ -61,6 +61,7 @@ function createProvd() {
     async provd(method, path, body, tenant) {
       let m;
       if (path === '/configure/provisioning_key') { if (method === 'PUT') { keys[tenant] = body.param.value; return; } return { param: { value: keys[tenant] ?? null } }; }
+      if (path === '/dev_mgr/reconfigure' && method === 'POST') return;
       if (path === '/configure/http_auth_strategy') return { param: { value: strategy.value } };
       if ((m = path.match(/^\/dev_mgr\/devices\/(\w+)$/))) { if (!provdDevices[m[1]]) throw nf(); return { device: provdDevices[m[1]] }; }
       if (path === '/cfg_mgr/configs' && method === 'POST') { configs[body.config.id] = body.config; return { id: body.config.id }; }

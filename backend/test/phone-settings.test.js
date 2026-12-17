@@ -66,7 +66,7 @@ test('réglages du client : GC seulement, configuration commune et rattachement 
   const { s, f, rows, log } = setup();
   await assert.rejects(s.client(PART, 'c1'), /Réservé/);
   const r0 = await s.client(GC, 'c1');
-  assert.deepEqual(r0.set, { locale: 'fr_FR' }, 'français par défaut'); assert.equal(f.configs['telora-cli-T1'].parent_ids[0], 'defaultconfigdevice');
+  assert.deepEqual(r0.set, S.DEFAULT_SET, 'valeurs par défaut (français, France)'); assert.equal(f.configs['telora-cli-T1'].parent_ids[0], 'defaultconfigdevice');
   // Ancien poste : configuration propre avec la langue posée par l'ancienne version.
   f.configs[cfgId(A)] = { id: cfgId(A), X_type: 'device', parent_ids: ['defaultconfigdevice'], raw_config: { admin_password: 'AAAAbbbbCCCCdddd', locale: 'fr_FR' } };
   f.devices[0].template_id = cfgId(A);

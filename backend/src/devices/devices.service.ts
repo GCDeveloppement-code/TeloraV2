@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
@@ -42,7 +42,7 @@ type Ctx = { id: string; t: string; user: AuthUser; ip: string; meta?: unknown }
 
 @Injectable()
 export class DevicesService {
-  constructor(private wazo: WazoService, private audit: AuditService, private auth: AuthService, private clients: ClientsService, private rps: RpsService) {}
+  constructor(private wazo: WazoService, private audit: AuditService, private auth: AuthService, private clients: ClientsService, @Optional() private rps?: RpsService) {}
 
   private gc(u: AuthUser) { if (u.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC'); }
   private async ctx(user: AuthUser, id: string, ip = ''): Promise<Ctx> {
@@ -165,7 +165,7 @@ export class DevicesService {
     }
     await this.log(x, 'Poste préparé depuis le stock', `${mac}${b.sn ? ` (n° ${b.sn})` : ''}${who}`);
     // Enregistrement au RPS en arrière-plan : ne bloque ni n'échoue la préparation.
-    void this.rps.syncDevice(x.id, dev.id, { id: user.id, name: user.name, ip });
+    void this.rps?.syncDevice(x.id, dev.id, { id: user.id, name: user.name, ip });
     return { id: dev.id, mac, assigned: !!b.lineId };
   }
 
@@ -279,8 +279,8 @@ export class DevicesService {
     else await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
     if (waiting) await this.wakeAutoprov(waiting).catch(() => 0);
     await this.log(x, 'Poste remplacé', label, { motDePasse: pw, ancienPoste: removed ? 'supprimé' : 'en attente' });
-    void this.rps.syncDevice(x.id, neo.id, { id: user.id, name: user.name, ip });
-    if (removed) void this.rps.unregister(x.id, old.mac, { id: user.id, name: user.name, ip });
+    void this.rps?.syncDevice(x.id, neo.id, { id: user.id, name: user.name, ip });
+    if (removed) void this.rps?.unregister(x.id, old.mac, { id: user.id, name: user.name, ip });
     return { ok: true, id: neo.id, mac: neo.mac ?? '', password: pw, oldRemoved: removed };
   }
 
@@ -301,7 +301,7 @@ export class DevicesService {
     }
     await this.dropOwn(deviceId);
     await this.log(x, 'Poste supprimé', `${this.name(d)}${lines.length ? ` (${lines.map((l) => l.label).join(' ; ')})` : ''}`);
-    void this.rps.unregister(x.id, d.mac, { id: user.id, name: user.name, ip });
+    void this.rps?.unregister(x.id, d.mac, { id: user.id, name: user.name, ip });
     return { ok: true };
   }
 }

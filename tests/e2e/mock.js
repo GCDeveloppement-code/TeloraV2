@@ -140,6 +140,9 @@ http.createServer((req, res) => {
     if ((rk = u.match(/^\/clients\/[\w-]+\/funckeys(?:\?(.*))?(?:\/([\w-]+)\/(\w+))?$/))) return keysRoute(req, res, rk, b);
     if ((rk = u.match(/^\/clients\/[\w-]+\/raccordement(?:\/(trunks|sorties|autorisations|test|reparer)(?:\/(\w+))?(?:\/(trunks))?)?$/))) return raccRoute(req, res, rk, b);
     let dv;
+    if (/^\/clients\/[\w-]+\/devices\/models$/.test(u)) return wrap(res, require(path.join(B, 'dist/devices/models.catalog.js')).PHONE_MODELS);
+    if ((dv = u.match(/^\/clients\/[\w-]+\/devices\/([0-9a-f]{32})\/sync$/))) return wrap(res, psets.syncState(ME, 'x', dv[1]));
+    if (/^\/clients\/[\w-]+\/rps\/[0-9a-f]{32}(?:\/resend)?$/.test(u)) return wrap(res, Promise.resolve({ state: 'NON_CONCERNE', error: null, at: null, configured: false }));
     if ((dv = u.match(/^\/clients\/[\w-]+\/devices\/(?:clock(?:\/(apply))?|([0-9a-f]{32})\/clock)$/))) {
       const [, apply, dev] = dv;
       if (dev) return wrap(res, clock.device(ME, 'x', dev));
