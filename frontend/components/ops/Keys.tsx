@@ -233,6 +233,8 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
   const right = Array.from({ length: nr }, (_, i) => base0 + nl + i);
   const grid = Array.from({ length: PAGE }, (_, i) => base0 + i);
   const dect = !!ph?.dect;
+  // Famille visuelle : compact (peu de touches), colonne à droite, touches des deux côtés, tactile.
+  const fam = ph?.layout === 'touch' ? 'touch' : ph?.layout === 'sides' || !ph ? 'sides' : ph.right <= 3 ? 'mini' : 'right';
   const visible = KINDS;
 
   return (<>
@@ -253,17 +255,19 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
       <div className={`fkphone m-${ph?.layout ?? 'sides'} s-${ph?.screen ?? 'color'}`}>
         {dect ? (
           <div className="fkdect">
-            <div className="fkhand"><div className="fkscreen" aria-live="polite">
+            <div className="fkhand" key={sel.uuid}><i className="fkspk" /><div className="fkscreen" aria-live="polite">
               <div className="fkst"><span className="mono">{sel.ext}</span><span>{ph?.name}</span></div>
               <div className="fkprev idle"><Av who={sel.who} /><b>{sel.who}</b><small className="mono">{sel.ext}</small></div>
               <div className="fkdsk"><span>Annuaire</span><BookUser size={14} /></div>
-            </div><div className="fkpad" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} />)}</div></div>
+            </div><div className="fkdn" aria-hidden="true"><i className="g" /><span className="fknav"><i /><i /><i /><i /><b /></span><i className="r" /></div><div className="fkpad" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} />)}</div></div>
+          <i className="fkcrad" aria-hidden="true" />
           </div>
         ) : (<>
+        <div className={`fkchassis fam-${fam}`} key={sel.uuid}>
         <div className={`fkbody ${ph?.layout === 'touch' ? 'touch' : ''} ${nl === 0 && ph?.layout !== 'touch' ? 'one' : ''}`}>
           {nl > 0 && <div className="fkcol">{left.map(slot)}</div>}
           <div className="fkscreen" aria-live="polite">
-            <div className="fkst"><span className="mono">{sel.ext}</span><span>Page {page + 1}/{pages}</span></div>
+            <div className="fkst"><span>{sel.who}</span><span className="mono">{sel.ext}</span></div>
             {shown ? (<div className="fkprev" key={shown.pos}>
               <span className="mono fkpp">Touche {shown.pos}</span><b>{shown.label || shown.title}</b><small>{shown.sub}</small>
               {shown.blf && <span className="chip">Supervision</span>}
@@ -276,6 +280,14 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
             </div>
           </div>
           {nr > 0 && <div className="fkcol">{right.map(slot)}</div>}
+        </div>
+        <div className="fkdeck" aria-hidden="true">
+          {fam === 'touch' ? <i className="fkhome" /> : <>
+            <svg className="fkhs" viewBox="0 0 120 34"><path d="M6 10c0-5 6-8 14-8h80c8 0 14 3 14 8v4c0 3-3 4-6 4h-14c-3 0-5-2-5-5H31c0 3-2 5-5 5H12c-3 0-6-1-6-4z" /></svg>
+            <span className="fkkp">{Array.from({ length: 12 }, (_, i) => <i key={i} />)}</span>
+            <span className="fknav"><i /><i /><i /><i /><b /></span></>}
+        </div>
+        {(fam === 'sides' || fam === 'touch') && <i className="fkstand" aria-hidden="true" />}
         </div>
         <p className="fklg"><span><i className="led ok" />Collègue joignable</span><span><i className="led off" />Hors ligne</span><span><i className="led fail" />À vérifier</span><span><i className="led lit" />Supervision</span><span><Lock size={12} />Modèle partagé</span>
           <Tip t="Clique une touche pour la programmer, glisse-la pour la déplacer. Sur le vrai téléphone, le voyant suit les appels en direct." /></p>

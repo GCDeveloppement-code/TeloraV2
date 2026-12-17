@@ -115,3 +115,47 @@
 .fkdsk{display:flex;justify-content:space-between;align-items:center;font-size:12px;opacity:.8;margin-top:auto}
 .fkpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 10px}
 .fkpad i{height:20px;border-radius:10px;background:rgba(255,255,255,.12)}
+
+/* ===== Châssis du téléphone (silhouette par famille) ===== */
+.fkchassis{position:relative;margin:0 auto;padding:16px 16px 12px;border-radius:30px 30px 20px 20px;border:1px solid color-mix(in srgb,#fff 10%,transparent);
+  background:linear-gradient(165deg,#323744,#1b1e27 55%,#12141a);box-shadow:0 30px 60px -34px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.4);
+  animation:fkdev .5s cubic-bezier(.2,.9,.25,1) both;transition:max-width .35s,border-radius .35s}
+@keyframes fkdev{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+.fkchassis.fam-mini{max-width:460px}.fkchassis.fam-right{max-width:640px}.fkchassis.fam-sides{max-width:900px}.fkchassis.fam-touch{max-width:780px;border-radius:26px;padding:20px 20px 14px}
+.fkchassis .fkbody{background:none;border:0;box-shadow:none;padding:0;animation:none;border-radius:0}
+.fkchassis .fkbody.touch{border-radius:0}
+.fkchassis .fkscreen{border-radius:12px;box-shadow:0 0 0 5px #05060a,0 0 0 6px rgba(255,255,255,.1),inset 0 10px 30px -12px rgba(0,0,0,.8)}
+.fam-sides .fkscreen{min-height:300px}.fam-mini .fkscreen{min-height:150px}
+.fam-sides .fkbody{grid-template-columns:minmax(0,1fr) minmax(260px,340px) minmax(0,1fr);gap:18px}
+.fam-touch .fkscreen{border-radius:16px;box-shadow:0 0 0 7px #05060a,0 0 0 8px rgba(255,255,255,.1),inset 0 10px 30px -12px rgba(0,0,0,.8);margin:6px}
+.fkdeck{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;margin-top:14px;padding:12px 6px 4px;border-top:1px solid rgba(255,255,255,.08)}
+.fam-mini .fkdeck{grid-template-columns:auto 1fr}.fam-mini .fknav{display:none}
+.fkhs{width:100%;max-width:150px;height:30px;fill:#0b0c11;stroke:rgba(255,255,255,.14);stroke-width:1}
+.fkkp{display:grid;grid-template-columns:repeat(3,22px);gap:6px}
+.fkkp i{height:14px;border-radius:5px;background:linear-gradient(#4a4f5c,#2b2f39);box-shadow:0 1px 0 rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.14)}
+.fknav{position:relative;justify-self:end;width:56px;height:56px;border-radius:50%;background:#0b0c11;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.fknav i{position:absolute;width:6px;height:6px;border-radius:50%;background:#59606f}
+.fknav i:nth-child(1){top:6px;left:25px}.fknav i:nth-child(2){bottom:6px;left:25px}.fknav i:nth-child(3){left:6px;top:25px}.fknav i:nth-child(4){right:6px;top:25px}
+.fknav b{position:absolute;inset:19px;border-radius:50%;background:var(--grad,var(--acc));opacity:.85}
+.fkhome{grid-column:1/-1;justify-self:center;width:44px;height:6px;border-radius:99px;background:rgba(255,255,255,.18)}
+.fkstand{display:block;width:44%;height:14px;margin:12px auto -12px;border-radius:0 0 14px 14px;background:linear-gradient(#1b1e27,#0b0c11);box-shadow:0 16px 20px -14px rgba(0,0,0,.6)}
+.fkchassis .fklg{color:#9aa1b2}
+.fkchassis .fkst{font-weight:600}
+.fkchassis .fkprev{animation:up .3s cubic-bezier(.2,.8,.2,1)}
+.fkchassis .fk.free{background:rgba(255,255,255,.04);color:#9aa1b2;border-color:rgba(255,255,255,.14)}
+.fkchassis .fk.free:hover{color:#fff}
+.fkchassis .fk.on{background:color-mix(in srgb,#fff 94%,var(--sf));color:#12141a}
+.night .fkchassis .fk.on{background:#222633;color:#E9EBF1}
+.fkchassis .fk.on .fkt small{color:color-mix(in srgb,currentColor 55%,transparent)}
+@media (max-width:760px){.fam-sides .fkbody{grid-template-columns:minmax(0,1fr)}.fkdeck{grid-template-columns:1fr auto}.fknav{display:none}}
+@media (prefers-reduced-motion:reduce){.fkchassis{animation:none}}
+
+/* Combiné DECT : haut-parleur, navigation, touches décrocher/raccrocher, socle de charge */
+.fkdect{position:relative;padding:22px 22px 0;animation:fkdev .5s cubic-bezier(.2,.9,.25,1) both}
+.fkhand{position:relative;width:250px;padding:26px 18px 24px;border-radius:44px 44px 54px 54px;border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 40px -18px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14);animation:fkdev .5s cubic-bezier(.2,.9,.25,1) both}
+.fkhand::before{content:"";position:absolute;top:-16px;right:30px;width:9px;height:22px;border-radius:5px 5px 0 0;background:#14161c}
+.fkspk{display:block;width:46px;height:5px;margin:-10px auto 0;border-radius:99px;background:#07080b;box-shadow:0 1px 0 rgba(255,255,255,.12)}
+.fkdn{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.fkdn>i{height:18px;border-radius:99px}.fkdn .g{background:#2f9e5b}.fkdn .r{background:#c0392b}
+.fkcrad{display:block;width:150px;height:14px;margin:-6px auto 0;border-radius:0 0 18px 18px;background:linear-gradient(#1b1e27,#0b0c11);box-shadow:0 14px 20px -14px rgba(0,0,0,.6)}
+@media (prefers-reduced-motion:reduce){.fkdect,.fkhand{animation:none}}

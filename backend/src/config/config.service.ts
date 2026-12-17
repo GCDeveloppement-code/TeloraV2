@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WazoService } from '../wazo/wazo.service';
@@ -223,12 +223,23 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
   async vmMessages(user: AuthUser, id: string, vm: number) {
     const { c, box } = await this.vmGuard(user, id, vm);
     // wazo-calld : GET /voicemails/{id} (ACL calld.voicemails.{id}.read, en-tête Wazo-Tenant du client).
-    // 404 alors que confd connaît la boîte : le répertoire de messages n'existe pas encore (aucun message reçu).
-    let note: string | null = null;
-    const r = await this.wazo.get<any>(`/calld/1.0/voicemails/${vm}`, c.wazoTenantUuid).catch((e) => {
-      if (/\(404 sur/.test((e as Error).message)) { note = 'Aucun message reçu pour l’instant'; return null; }
-      throw e;
-    });
+    // Un 404 n'est pas une boîte vide (calld renvoie des dossiers vides) : on remonte l'erreur de calld,
+    // après un repli diagnostic sur la liste admin filtrée par boîte.
+    const note: string | null = null;
+    let r: any;
+    try {
+      r = await this.wazo.get<any>(`/calld/1.0/voicemails/${vm}`, c.wazoTenantUuid);
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (!/\(404 sur/.test(msg)) throw e;
+      const l = await this.wazo.get<any>(`/calld/1.0/voicemails/messages?voicemail_id=${vm}&voicemail_type=global`, c.wazoTenantUuid).catch(() => null);
+      const items: any[] = l?.items ?? [];
+      if (!items.length) throw new BadGatewayException(`Boîte vocale introuvable côté Wazo : ${msg}`);
+      this.log.warn(`calld GET /voicemails/${vm} en 404, repli sur /voicemails/messages (${items.length} message(s))`);
+      r = { folders: Object.values(items.reduce((a: any, m: any) => {
+        const k = String(m.folder?.id ?? m.folder_id ?? ''); (a[k] ??= { id: k, name: m.folder?.name ?? '', messages: [] }).messages.push(m); return a;
+      }, {})) };
+    }
     const messages = (r?.folders ?? []).flatMap((f: any) => (f.messages ?? []).map((m: any) => ({
       id: String(m.id), folder: String(f.id), folderName: f.name ?? '',
       from: [m.caller_id_name, m.caller_id_num].filter(Boolean).join(' ') || 'Numéro masqué',

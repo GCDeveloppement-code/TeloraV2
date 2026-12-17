@@ -56,8 +56,13 @@ Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
    et `/root/telora-secrets/`.
 4. `sudo bash deploy/install.sh`, puis remettre la base :
    `docker compose exec -T db psql -U telora telora < telora.sql`.
-5. nginx : `deploy/nginx-telora.conf`, `deploy/nginx-prov.conf`,
-   `deploy/telora-proxy.conf`, puis `certbot --nginx` pour les deux noms.
+5. nginx : `certbot certonly` pour les deux noms (les confs du dépôt pointent déjà
+   vers les certificats). Les confs `deploy/nginx-telora.conf`, `nginx-prov.conf` et
+   `telora-proxy.conf` ne se copient plus à la main : `telora-deploy` les installe,
+   fait `nginx -t` puis recharge nginx (anciennes confs rétablies si le test échoue).
+   Il crée aussi `PROV_HIT_SECRET` dans `.env` et `/etc/nginx/telora-prov-hit.conf` :
+   c'est ce qui permet de voir qu'un poste a rechargé sa configuration (état « Rechargé »).
+   Lancer `telora-deploy develop` une fois après l'étape 4.
 6. `sudo bash deploy/wazo-nat.sh --install` (ensuite, les déploiements s'en chargent).
 7. Dans le conteneur : `incus file push -r deploy wazo/root/` puis
    `incus exec wazo -- bash /root/deploy/wazo-provisioning.sh` (avec `--strict` si

@@ -9,6 +9,8 @@ export class OriginMiddleware implements NestMiddleware {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     // Synapse (serveur à serveur) : pas de cookie, donc pas de CSRF possible ; sa clé est vérifiée par SyncKeyGuard.
     if (req.originalUrl.startsWith('/api/sync/')) return next();
+    // Appel interne du nginx de l'hôte : sans cookie, protégé par un secret (prov-hit.controller.ts).
+    if (req.originalUrl.startsWith('/api/internal/')) return next();
     const expected = process.env.APP_ORIGIN;
     const origin = req.headers.origin;
     if (!expected || origin !== expected) throw new ForbiddenException('Origine refusée');

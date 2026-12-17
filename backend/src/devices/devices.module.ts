@@ -8,6 +8,8 @@ import { ClockController } from './clock.controller';
 import { ClockService } from './clock.service';
 import { SettingsController } from './settings.controller';
 import { SettingsService } from './settings.service';
+import { ProvHitController } from './prov-hit.controller';
+import { ProvHitService } from './prov-hit.service';
 
-@Module({ imports: [ClientsModule, AuthModule, RpsModule], controllers: [SettingsController, DevicesController, ClockController], providers: [DevicesService, ClockService, SettingsService], exports: [DevicesService] })
+@Module({ imports: [ClientsModule, AuthModule, RpsModule], controllers: [SettingsController, DevicesController, ClockController, ProvHitController], providers: [DevicesService, ClockService, SettingsService, ProvHitService], exports: [DevicesService] })
 export class DevicesModule {}

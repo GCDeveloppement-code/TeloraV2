@@ -44,3 +44,9 @@
 @keyframes pstup{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
 @media (max-width:560px){.pst-ov{padding:0;align-items:flex-end}.pst-dlg{max-height:94vh;border-radius:18px 18px 0 0}}
 @media (prefers-reduced-motion:reduce){.pst-ov,.pst-dlg{animation:none}}
+
+/* Contenu collé aux onglets : pas de hauteur de base héritée de la barre de recherche */
+.pst-dlg .rk-tabs{margin:0 0 8px}
+.pst-dlg .rk-adv{padding:4px 0 2px;gap:6px}
+.pst-dlg .rk-find{flex:none;width:100%;margin:0 0 2px}
+.pst-dlg .rk-raw,.pst-dlg .pst-raw{padding-top:4px}

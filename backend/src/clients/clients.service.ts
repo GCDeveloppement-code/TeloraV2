@@ -5,7 +5,8 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { assertInScope, scopeWhere } from '../common/scope';
 
-export interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; }
+export interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; reload?: string; }
+import { reloadView } from '../devices/reload-state';
 
 @Injectable()
 export class ClientsService {
@@ -33,7 +34,11 @@ export class ClientsService {
 
   async postes(user: AuthUser, id: string) {
     const c = await this.get(user, id);
-    return this.postesOf(c.wazoTenantUuid, await this.wazo.endpointStates());
+    const list = await this.postesOf(c.wazoTenantUuid, await this.wazo.endpointStates());
+    // Rechargement après le dernier envoi de réglages (voir devices/reload-state.ts).
+    const rows: any[] = await (this.prisma as any).deviceSync?.findMany({ where: { clientId: c.id } }).catch(() => []) ?? [];
+    const by = new Map(rows.map((r) => [r.deviceId, r]));
+    return list.map((p) => (p.deviceId && by.has(p.deviceId) ? { ...p, reload: reloadView(by.get(p.deviceId)) } : p));
   }
 
   private async postesOf(tenant: string, states: Map<string, string>): Promise<Poste[]> {
