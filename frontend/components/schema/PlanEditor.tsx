@@ -133,16 +133,20 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
           </div>
         </div>)}
       {/* Fiche d'un groupe, d'une file, d'un SVI... : dépliée sous le schéma, plus de volet latéral */}
-      {view !== 'sim' && <div id="ied-slot" />}
+      {view !== 'sim' && <div id="ied-slot">{s.psel && <PlanSlot><SidePanel g={g} sx={sx} nodes={nodes} sel={s.psel} set={set} onClose={() => set({ psel: null })} onLead={(id) => { ping(id); pick(id); }} /></PlanSlot>}</div>}
 
       {view === 'sim' && sim && <Side><SimPanel g={g} sc={sc} setSc={setSc} sim={sim} onStep={(n) => ping(n)} /></Side>}
-      {view !== 'sim' && s.psel && <Side><SidePanel g={g} sx={sx} nodes={nodes} sel={s.psel} set={set} onClose={() => set({ psel: null })} onLead={(id) => { ping(id); pick(id); }} /></Side>}
     </div>
   );
 }
 
 // Panneau fixe à droite, comme l'inspecteur des fiches : hors des blocs animés
 // (une transformation ferait suivre la page à un élément en position fixe).
+function PlanSlot({ children }: { children: React.ReactNode }) {
+  const r = useRef<HTMLDivElement>(null);
+  useEffect(() => { r.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, []);
+  return <div className="ied" ref={r}>{children}</div>;
+}
 function Side({ children }: { children: React.ReactNode }) {
   const [el, setEl] = useState<Element | null>(null);
   useEffect(() => setEl(document.querySelector('.app') ?? document.body), []);
