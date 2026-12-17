@@ -3,12 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, RefreshCw, Satellite, TriangleAlert } from 'lucide-react';
 import { api } from '@/lib/api';
 
-type Rps = { state: 'EN_COURS' | 'OK' | 'ERREUR' | 'NON_CONCERNE'; error: string | null; at: string | null; configured: boolean };
+type Rps = { state: 'EN_COURS' | 'OK' | 'ERREUR' | 'NON_CONCERNE'; error: string | null; at: string | null; configured: boolean; sn: string | null };
 
 // État d'enregistrement du poste dans le RPS Yealink, et renvoi manuel.
 export function RpsState({ id, deviceId, say }: { id: string; deviceId: string; say: (t: string) => void }) {
   const [st, setSt] = useState<Rps | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sn, setSn] = useState('');
   const base = `/clients/${id}/rps/${deviceId}`;
   const load = useCallback(() => api<Rps>(base).then(setSt).catch(() => setSt(null)), [base]);
   useEffect(() => { setSt(null); load(); }, [load]);
@@ -16,7 +17,7 @@ export function RpsState({ id, deviceId, say }: { id: string; deviceId: string; 
   useEffect(() => { if (st?.state !== 'EN_COURS') return; const t = setTimeout(load, 2500); return () => clearTimeout(t); }, [st, load]);
   async function resend() {
     setBusy(true);
-    try { const r = await api<Rps>(`${base}/resend`, { method: 'POST', body: {} }); setSt(r); say(r.state === 'OK' ? 'Poste renvoyé au RPS' : r.error ?? 'Échec de l’envoi au RPS'); }
+    try { const r = await api<Rps>(`${base}/resend`, { method: 'POST', body: sn.trim() ? { sn: sn.trim() } : {} }); setSt(r); if (r.sn) setSn(''); say(r.state === 'OK' ? 'Poste renvoyé au RPS' : r.error ?? 'Échec de l’envoi au RPS'); }
     catch (e: any) { say(e.message); }
     setBusy(false);
   }
@@ -29,9 +30,12 @@ export function RpsState({ id, deviceId, say }: { id: string; deviceId: string; 
         <Icon size={14} className={st.state === 'EN_COURS' ? 'spin' : undefined} />
         {st.state === 'OK' ? 'Enregistré' : st.state === 'EN_COURS' ? 'Envoi en cours' : st.error ?? 'Erreur'}
       </div>
+      {!st.sn && st.configured && (
+        <label className="fl"><span>Numéro de série</span><input className="in mono" value={sn} onChange={(e) => setSn(e.target.value)} maxLength={64} /></label>
+      )}
       <div className="dacb">
         <button className="btn ghost sm2" disabled={busy || st.state === 'EN_COURS' || !st.configured} onClick={resend}>
-          {busy ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}Renvoyer au RPS
+          {busy ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}{!st.sn && sn.trim() ? 'Enregistrer et renvoyer' : 'Renvoyer au RPS'}
         </button>
       </div>
     </section>

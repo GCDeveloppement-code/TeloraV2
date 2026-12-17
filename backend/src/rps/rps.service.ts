@@ -32,7 +32,7 @@ const concerne = (d: any): boolean => {
 };
 
 export type RpsState = 'EN_COURS' | 'OK' | 'ERREUR' | 'NON_CONCERNE';
-export interface RpsView { state: RpsState; error: string | null; at: string | null; configured: boolean }
+export interface RpsView { state: RpsState; error: string | null; at: string | null; configured: boolean; sn: string | null }
 
 @Injectable()
 export class RpsService {
@@ -69,18 +69,27 @@ export class RpsService {
     const c = await this.clients.get(user, id);
     const d = await this.deviceOf(c.wazoTenantUuid, deviceId);
     const configured = !!rpsConfig();
-    if (!concerne(d)) return { state: 'NON_CONCERNE', error: null, at: null, configured };
+    const sn: string | null = d.sn ? String(d.sn) : null;
+    if (!concerne(d)) return { state: 'NON_CONCERNE', error: null, at: null, configured, sn };
     const r = await this.prisma.rpsDevice.findUnique({ where: { mac: YealinkRps.mac(d.mac) } });
-    if (!r) return { state: configured ? 'ERREUR' : 'ERREUR', error: configured ? 'Pas encore enregistré' : 'RPS non configuré', at: null, configured };
-    return { state: r.state as RpsState, error: r.lastError, at: r.syncedAt?.toISOString() ?? null, configured };
+    if (!r) return { state: 'ERREUR', error: configured ? 'Pas encore enregistré' : 'RPS non configuré', at: null, configured, sn };
+    return { state: r.state as RpsState, error: r.lastError, at: r.syncedAt?.toISOString() ?? null, configured, sn };
   }
 
-  // Bouton « Renvoyer au RPS ».
-  async resend(user: AuthUser, id: string, deviceId: string, ip: string): Promise<RpsView> {
+  // Bouton « Renvoyer au RPS ». Un numéro de série saisi est d'abord enregistré sur le poste (Wazo).
+  async resend(user: AuthUser, id: string, deviceId: string, ip: string, sn?: string): Promise<RpsView> {
     if (user.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC');
     const c = await this.clients.get(user, id);
-    const d = await this.deviceOf(c.wazoTenantUuid, deviceId);
-    await this.register(c.id, d.mac, { id: user.id, name: user.name, ip });
+    let d = await this.deviceOf(c.wazoTenantUuid, deviceId);
+    const num = sn?.trim().slice(0, 64);
+    if (num && num !== d.sn) {
+      const keep: Record<string, unknown> = {};
+      for (const k of ['ip', 'mac', 'plugin', 'vendor', 'model', 'version', 'description', 'options', 'template_id']) if (d[k] !== undefined && d[k] !== null) keep[k] = d[k];
+      await this.wazo.put(`/confd/1.1/devices/${deviceId}`, { ...keep, sn: num }, c.wazoTenantUuid);
+      d = { ...d, sn: num };
+      await this.audit.log({ actorId: user.id, actorName: user.name, ip, clientId: c.id, target: YealinkRps.mac(d.mac), action: 'Numéro de série du poste renseigné', ok: true }).catch(() => undefined);
+    }
+    await this.register(c.id, d.mac, { id: user.id, name: user.name, ip }, d.sn);
     return this.view(user, id, deviceId);
   }
 
@@ -90,11 +99,12 @@ export class RpsService {
       const c = await this.ctx(clientId);
       const d = await this.deviceOf(c.wazoTenantUuid, deviceId);
       if (!concerne(d)) return;
-      await this.register(clientId, d.mac, by);
+      await this.register(clientId, d.mac, by, d.sn);
     } catch (e) { this.log.warn(`synchronisation RPS abandonnée : ${(e as Error).message}`); }
   }
 
-  private async register(clientId: string, rawMac: string, by?: { id?: string; name: string; ip?: string }): Promise<void> {
+  private async register(clientId: string, rawMac: string, by?: { id?: string; name: string; ip?: string }, rawSn?: string | null): Promise<void> {
+    const sn = rawSn ? String(rawSn).trim() : '';
     const mac = YealinkRps.mac(rawMac);
     if (this.busy.has(mac)) return;
     this.busy.add(mac);
@@ -106,11 +116,22 @@ export class RpsService {
       const c = await this.ctx(clientId);
       const url = await this.provUrl(c.wazoTenantUuid);
       const api = new YealinkRps(cfg);
-      const chk = await api.checkMac(mac);
-      if (chk.existed && chk.self === false) throw new RpsError('Adresse MAC déjà enregistrée dans un autre compte RPS');
-      // Déjà chez nous : on remplace l'entrée pour qu'elle pointe vers l'adresse actuelle du client.
-      if (chk.existed) await api.remove(mac);
-      await api.add(mac, url, `Telora ${c.name}`);
+      const remark = `Telora ${c.name}`;
+      const found = await api.find(mac);
+      if (found) {
+        // Déjà chez nous : on met à jour l'adresse du client.
+        await api.patch(found.id, { uniqueServerUrl: url, remark });
+      } else if (sn) {
+        await api.add(mac, sn, url, remark);
+      } else {
+        // Sans numéro de série : possible seulement si Yealink a ouvert cette permission au compte.
+        try { await api.addByMac(mac, url, remark); }
+        catch (e) {
+          // Les erreurs « propres » (autre compte, MAC invalide, réseau, quota) restent telles quelles.
+          if (!(e instanceof RpsError) || !e.code || ['800004', '800001', '800003', '900429', '429'].includes(e.code)) throw e;
+          throw new RpsError('Numéro de série requis pour le RPS');
+        }
+      }
       await this.save(mac, clientId, 'OK', null);
       await this.audit.log({ ...actor, action: 'Poste enregistré dans le RPS Yealink', ok: true }).catch(() => undefined);
     } catch (e) {
@@ -130,8 +151,7 @@ export class RpsService {
       const cfg = rpsConfig();
       if (!cfg) { await this.prisma.rpsDevice.deleteMany({ where: { mac } }); return; }
       const api = new YealinkRps(cfg);
-      const chk = await api.checkMac(mac);
-      if (chk.existed && chk.self) await api.remove(mac);
+      if (await api.find(mac)) await api.remove(mac);
       await this.prisma.rpsDevice.deleteMany({ where: { mac } });
       await this.audit.log({ ...actor, action: 'Poste retiré du RPS Yealink', ok: true }).catch(() => undefined);
     } catch (e) {
