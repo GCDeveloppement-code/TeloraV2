@@ -1,5 +1,5 @@
 'use client';
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle, ArrowLeft, BarChart3, Building2, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, MapPin, Pencil, Phone,
@@ -245,23 +245,6 @@ function ClientView({ id }: { id: string }) {
 
         <div className="cb2">
           {SX && <TopBarsView V={V} />}
-          {sel && (<>
-        <aside className="drawer pcard" aria-label="Détail du poste" ref={pcard}>
-          <div className="dwh"><div><span className="big">{sel.ext}</span><h3>{sel.who}</h3><span className="st" style={{ marginTop: 6 }}><span className={`dot ${sel.st}`} />{sel.detail}</span></div>
-            <button className="ico" onClick={() => setSel(null)} aria-label="Fermer"><X size={18} /></button></div>
-          {sel.deviceId ? (<>
-            <button className="bigbtn" disabled={!!busy} onClick={() => act(sel, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={17} /></span> : <RefreshCw size={17} />}Resynchroniser le poste</button>
-            <button className="btn" disabled={!!busy} onClick={() => act(sel, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
-            <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{sel.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
-            {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision</p>
-              <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
-            <DeviceClock id={id} deviceId={sel.deviceId} />
-            {me.kind === 'GC' && <DeviceSettings id={id} deviceId={sel.deviceId} say={say} onDone={loadLogs} />}
-            {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
-            {me.kind === 'GC' && <RpsState id={id} deviceId={sel.deviceId} say={say} />}
-            {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
-          </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
-        </aside></>)}
           <div className="gh"><span className="ni big"><GI size={19} /></span><h2>{G[1]}</h2>{sub[2] && <Mode k={sub[2]} />}</div>
           {G[3].length > 1 && <nav className="sbn" aria-label="Sous-parties">{G[3].map(([t, l, m]) => <button key={t} className={tab === t ? 'on' : ''} aria-current={tab === t ? 'page' : 'false'} onClick={() => go(t)}>{l}{m && <Mode k={m} short />}</button>)}</nav>}
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
@@ -308,11 +291,27 @@ function ClientView({ id }: { id: string }) {
                   <div className="brs stg"><div className="br3">
                     <div className="node t-route site"><span className="ni"><MapPin size={17} /></span><span className="nt"><span className="pk">Site</span><b>Site principal</b><small>{reg} / {total} enregistrés</small></span></div>
                     <div className="leaves">{postes.map((p) => (
-                      <button key={p.lineId} className={`node leaf r-${p.st} ${sel?.lineId === p.lineId ? 'sel' : ''}`} onClick={() => setSel(p)}>
+                      <Fragment key={p.lineId}><button className={`node leaf r-${p.st} ${sel?.lineId === p.lineId ? 'sel' : ''}`} onClick={() => setSel(p)}>
                         <span className={`dot ${p.st === 'none' ? '' : p.st}`} /><span className="mono lx">{p.ext}</span>
                         <span className="lw"><b>{p.who}</b><small>{p.model || p.detail}</small></span>
                         {(p.st === 'off' || p.st === 'fail') && <span className="flag"><AlertTriangle size={14} /></span>}
-                      </button>))}</div>
+                      </button>
+                      {sel?.lineId === p.lineId && <aside className="drawer pcard" aria-label="Détail du poste" ref={pcard}>
+          <div className="dwh"><div><span className="big">{sel.ext}</span><h3>{sel.who}</h3><span className="st" style={{ marginTop: 6 }}><span className={`dot ${sel.st}`} />{sel.detail}</span></div>
+            <button className="ico" onClick={() => setSel(null)} aria-label="Fermer"><X size={18} /></button></div>
+          {sel.deviceId ? (<>
+            <button className="bigbtn" disabled={!!busy} onClick={() => act(sel, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={17} /></span> : <RefreshCw size={17} />}Resynchroniser le poste</button>
+            <button className="btn" disabled={!!busy} onClick={() => act(sel, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
+            <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{sel.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
+            {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision</p>
+              <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
+            <DeviceClock id={id} deviceId={sel.deviceId} />
+            {me.kind === 'GC' && <DeviceSettings id={id} deviceId={sel.deviceId} say={say} onDone={loadLogs} />}
+            {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
+            {me.kind === 'GC' && <RpsState id={id} deviceId={sel.deviceId} say={say} />}
+            {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
+          </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
+        </aside>}</Fragment>))}</div>
                   </div></div>
                 </div>)}
             </>)}
