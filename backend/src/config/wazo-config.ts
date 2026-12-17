@@ -4,6 +4,7 @@ import type { Config, Dest, Grp, Hor, Ivr, Meta, Num, Queue, Snd, UserBase, Vm }
 import { isTemp } from './config.types';
 import { randomInt } from 'node:crypto';
 import { claimExten, ensureRange, moveExten } from './wazo-ranges';
+import { syncAllPickup } from '../ops/pickup-all';
 import { CID_DEFAULT, cidLabel, normCidValue, normEmail, normMobile, readCid } from './user-fields';
 
 // Ligne SIP complète : identifiants générés (sinon le poste ne peut pas
@@ -239,7 +240,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
 
   // 1. Créations (sans les liens, qui peuvent viser des éléments pas encore créés)
   for (const v of D.vm) if (isTemp(v.id) && v.kind === 'grp') steps.push({ l: `Création de la boîte vocale ${v.name}`, run: async () => {
-    const r = await w.post<any>('/confd/1.1/voicemails', { name: v.name, number: DIGITS(v.ext) || String(8000 + Math.floor(Math.random() * 999)), context: ctx.context, email: v.mail && v.email ? v.email : null, attach_audio: v.mail && !!v.email }, t); ids.set(v.id, `v${r.id}`); } });
+    const r = await w.post<any>('/confd/1.1/voicemails', { name: v.name, number: DIGITS(v.ext) || String(8000 + Math.floor(Math.random() * 999)), context: ctx.context, language: 'fr_FR', email: v.mail && v.email ? v.email : null, attach_audio: v.mail && !!v.email }, t); ids.set(v.id, `v${r.id}`); } });
   for (const g of D.grp) if (isTemp(g.id)) steps.push({ l: `Création du groupe ${g.name}`, run: async () => {
     const r = await w.post<any>('/confd/1.1/groups', { label: g.name, ring_strategy: GRP_STRAT[g.strat] ?? 'all', timeout: g.ring }, t); ids.set(g.id, `g${r.id}`);
     if (g.ext) { const e = await claimExten(w, t, ctx.context, 'group', g.ext); await w.put(`/confd/1.1/groups/${r.uuid}/extensions/${e.id}`, {}, t); } } });
@@ -250,7 +251,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const r = await w.post<any>('/confd/1.1/ivr', { name: i.name, menu_sound: ctx.sndPath.get(i.greet) ?? 'silence/1', timeout: 5, max_tries: 3, choices: [] }, t); ids.set(i.id, `i${r.id}`); } });
   for (const x of D.xu) steps.push({ l: `Création de l’utilisateur ${x.who}`, run: async () => {
     if (x.ext) await ensureRange(w, t, ctx.context, 'user', x.ext);
-    const r = await w.post<any>('/confd/1.1/users', { ...splitName(x.who), lines: [{ context: ctx.context, extensions: [{ exten: x.ext, context: ctx.context }], endpoint_sip: await sipEndpoint(w, t, x.who) }] }, t);
+    const r = await w.post<any>('/confd/1.1/users', { ...splitName(x.who), language: 'fr_FR', lines: [{ context: ctx.context, extensions: [{ exten: x.ext, context: ctx.context }], endpoint_sip: await sipEndpoint(w, t, x.who) }] }, t);
     ids.set(x.key, r.uuid); ctx.userIdByUuid.set(r.uuid, r.id); ctx.userUuidById.set(r.id, r.uuid); } });
   for (const h of D.hor) if (isTemp(h.id)) steps.push({ l: `Création des horaires ${h.name}`, run: async () => {
     const closed = F(D.plan.closed); const r = await w.post<any>('/confd/1.1/schedules', { name: h.name, timezone: 'Europe/Paris', closed_destination: closed, open_periods: periods(h), exceptional_periods: exceptions(h, closed), enabled: true }, t); ids.set(h.id, `h${r.id}`); } });
@@ -271,7 +272,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     if (D.hid.includes(u)) continue;
     const a = persoOf(P, u), b = persoOf(D, u);
     if (!a && b) steps.push({ l: `Messagerie de ${b.name}`, run: () => w.post(`/confd/1.1/users/${uuid(u)}/voicemails`, { name: b.name, number: DIGITS(b.ext) || DIGITS(users.get(u)?.ext ?? '') || '0', context: ctx.context }, t).catch(async () => {
-      const r = await w.post<any>('/confd/1.1/voicemails', { name: b.name, number: DIGITS(b.ext), context: ctx.context }, t); await w.put(`/confd/1.1/users/${uuid(u)}/voicemails/${r.id}`, {}, t); }) });
+      const r = await w.post<any>('/confd/1.1/voicemails', { name: b.name, number: DIGITS(b.ext), context: ctx.context, language: 'fr_FR' }, t); await w.put(`/confd/1.1/users/${uuid(u)}/voicemails/${r.id}`, {}, t); }) });
     if (a && !b) steps.push({ l: `Messagerie de ${a.name} retirée`, run: async () => { await w.call('DELETE', `/confd/1.1/users/${uuid(u)}/voicemails`, { tenant: t }); await w.call('DELETE', `/confd/1.1/voicemails/${a.id.slice(1)}`, { tenant: t }).catch(() => null); } });
   }
 
@@ -407,6 +408,8 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
   for (const v of P.vm) if (v.kind === 'grp' && !byId(D.vm, v.id)) steps.push({ l: `Boîte vocale ${v.name} supprimée`, run: () => w.call('DELETE', `/confd/1.1/voicemails/${v.id.slice(1)}`, { tenant: t }) });
   for (const h of P.hor) if (!byId(D.hor, h.id)) steps.push({ l: `Horaires ${h.name} supprimés`, run: () => w.call('DELETE', `/confd/1.1/schedules/${h.id.slice(1)}`, { tenant: t }) });
   for (const k of D.hid) if (!P.hid.includes(k) && users.has(k)) steps.push({ l: `Utilisateur ${users.get(k)!.who} retiré`, run: () => w.call('DELETE', `/confd/1.1/users/${k}?recursive=true`, { tenant: t }) });
+  // Interception : le groupe « Tous » suit les arrivées et départs d'utilisateurs.
+  if (D.xu.length || D.hid.some((k) => !P.hid.includes(k))) steps.push({ l: 'Interception : groupe « Tous » à jour', run: () => syncAllPickup(w, t) });
   log.log(`${steps.length} opération(s) prévues`);
   return { steps, ids, meta: newMeta };
 }

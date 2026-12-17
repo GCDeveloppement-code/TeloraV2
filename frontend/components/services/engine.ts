@@ -223,13 +223,14 @@ export function buildServices(env: any, s: any, setState: any): any {
       const dpv=ED.dpf?PK(getF(d,ED.dpf),v=>setF(ED.dpf,v),ALLOW[ctx],(dests.find(x=>x.f===ED.dpf)||{}).l||''):null;
       const vmsG=SV.vm.filter(v=>v.kind==='grp');
       edv={on:true,t:t,isNew:!!ED.nw,af:!!ED.nw,selAll:e=>{if(ED.nw){try{e.target.select();}catch(x){}setX({nw:0});}},title:d[nm]||'Sans nom',chg:!!CHG[(t==='user'?'user':t)+':'+ED.id],
-        kind:NAMES[t],isGrp:t==='grp',isFiles:t==='files',isSvi:t==='svi',isVm:t==='vm',isSnd:t==='snd',isUser:t==='user',uline:t==='user'?userLineVM(ED.id,SV.uo[ED.id],SV.nums,cv.num,p=>setD(p)):null,hasExt:t!=='snd'&&t!=='svi',email:d.email||'',setEmail:e=>setD({email:e.target.value}),noEmail:t==='vm'&&!!d.mail&&!/@/.test(d.email||''),hasMem:!!memK,
+        kind:NAMES[t],isGrp:t==='grp',isFiles:t==='files',isSvi:t==='svi',isVm:t==='vm',isSnd:t==='snd',isUser:t==='user',vmBox:t==='vm'&&/^v\d+$/.test(ED.id)?{cid:cv.id,vm:Number(ED.id.slice(1))}:null,uline:t==='user'?userLineVM(ED.id,SV.uo[ED.id],SV.nums,cv.num,p=>setD(p)):null,hasExt:t!=='snd'&&t!=='svi',email:d.email||'',setEmail:e=>setD({email:e.target.value}),noEmail:t==='vm'&&!!d.mail&&!/@/.test(d.email||''),hasMem:!!memK,
         memL:t==='grp'?'Membres du groupe':t==='files'?'Agents qui prennent les appels':'Personnes qui consultent la boîte',memHint:t==='vm'?'Le voyant de message s’allume sur leur poste.':t==='files'?'Ils peuvent se mettre en pause depuis leur poste avec *50.':'Leurs postes sonnent selon la stratégie choisie.',
         nameL:t==='user'?'Nom et prénom':'Nom',name:d[nm]||'',setName:e=>{if(t!=='snd')setD({[nm]:e.target.value});},extL:t==='vm'?'Numéro de la boîte':'Numéro interne',ext:d.ext||'',setExt:e=>setD({ext:e.target.value}),
         err:errs.join(' '),hasErr:errs.length>0,
         strat:seg(d.strat,t==='files'?[['long','Le plus libre'],['all','Tous'],['rr','Chacun son tour'],['few','Le moins sollicité']]:[['all','Tous en même temps'],['rr','Chacun son tour'],['seq','Dans l’ordre'],['rand','Au hasard']],v=>setD({strat:v})),
         ring:seg(d.ring,[[10,'10 s'],[15,'15 s'],[20,'20 s'],[30,'30 s'],[45,'45 s']],v=>setD({ring:v})),
-        max:seg(d.max,[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min']],v=>setD({max:v})),
+        max:seg(d.max,[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min']],v=>setD({max:v})),
+        maxV:String(d.max||''),setMaxV:e=>{const v=String(e.target.value).replace(/\D/g,'');if(v==='')return;setD({max:Math.max(1,Math.min(120,parseInt(v,10)))});},
         pos:sw(!!d.pos,()=>setD({pos:!d.pos})),mail:sw(!!d.mail,()=>setD({mail:!d.mail})),uvm:sw(!!d.vm,()=>setD({vm:!d.vm})),
         mem:mem,memOut:memOut,ezIn:ezIn,ezOut:ezOut,noMem:mem.length===0,allIn:memOut.length===0,
         gvm:sw(!!d.vm,()=>setD({vm:d.vm?'':(vmsG[0]||{}).id||''})),hasGvm:t==='grp'&&!!d.vm,gvmOpts:vmsG.map(v=>({l:v.name,cls:d.vm===v.id?'on':'',cur:d.vm===v.id?'true':'false',pick:()=>setD({vm:v.id})})),
@@ -358,16 +359,16 @@ export function buildServices(env: any, s: any, setState: any): any {
       addExc:()=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s.exD||'');if(!m){env.say('Choisis la date de la fermeture');return;}const id='x'+(Date.now()%1000000).toString(36);
         putH(h=>{h.exc.push({id:id,d:m[3]+'/'+m[2],l:(s.exL||'').trim()||'Fermeture exceptionnelle',mode:s.exM||'closed'});},'ex:'+id);setState({exD:'',exL:''});}};
     /* fermeture immédiate : s'applique tout de suite, hors brouillon */
-    const CLP=s.clp||{u:'14',m:((SV.snd.find(x=>x.kind==='ann'&&/ferm/i.test(x.name))||SV.snd.find(x=>x.kind==='ann')||{}).id||'')};
-    const UNT=[['1h','Pendant 1 heure'],['14','Jusqu’à 14 h'],['dem','Jusqu’à demain matin'],['man','Jusqu’à réouverture manuelle']];
-    const untilL=u=>({'1h':'jusqu’à '+fh(Math.min(24,Math.round((hNow+1)*4)/4)),'14':'jusqu’à 14 h','dem':'jusqu’à demain à l’ouverture','man':'jusqu’à réouverture manuelle'})[u];
+    /* le choix de la durée, de la destination et de l'annonce se fait dans ClosePanel */
+    const GR=[['grp','Groupes'],['files','Files d’attente'],['svi','Menus vocaux'],['vm','Boîtes vocales']];
+    const clDests=GR.flatMap(g=>(PUB[g[0]]||[]).map(x=>({v:g[0]+':'+x.id,l:x.name+(x.ext?' ('+x.ext+')':''),g:g[1]}))).concat([{v:'hang:',l:'Raccrocher',g:'Autre'}]);
     const clv={on:!!CL,off:!CL,panel:!!s.clOpen&&!CL,toggle:()=>setState({clOpen:!s.clOpen}),
-      untils:UNT.map(o=>({l:o[1],cls:CLP.u===o[0]?'on':'',cur:CLP.u===o[0]?'true':'false',pick:()=>setState({clp:Object.assign({},CLP,{u:o[0]})})})),
-      msgs:SV.snd.filter(x=>x.kind==='ann').map(x=>({l:x.name,cls:CLP.m===x.id?'on':'',cur:CLP.m===x.id?'true':'false',pick:()=>setState({clp:Object.assign({},CLP,{m:x.id})})})),
+      msgs:SV.snd.filter(x=>x.kind==='ann').map(x=>({id:x.id,l:x.name})),
+      dests:clDests,
       destL:dl(SV.plan.closed),
-      go:()=>{setState({clOpen:false});env.close(CLP.u,CLP.m);},
+      go:(until,sound,dest)=>{setState({clOpen:false});env.close(until,sound||'',dest||null);},
       reopen:()=>env.reopen(),
-      bar:CL?'Fermé exceptionnellement depuis '+hm(new Date(CL.at))+', '+(CL.untilLabel||''):'',barSub:CL?'Les appels suivent la branche « Fermé » : '+dl(PUB.plan.closed)+(CL.sound?', avec l’annonce « '+((byId('snd',CL.sound)||{}).name||'')+' ».':'.'):''};
+      bar:CL?'Fermé exceptionnellement depuis '+hm(new Date(CL.at))+', '+(CL.untilLabel||''):'',barSub:CL?(CL.dest?'Les appels vont vers : '+dl(CL.dest):'Les appels suivent la branche « Fermé » : '+dl(PUB.plan.closed))+(CL.sound?', avec l’annonce « '+((byId('snd',CL.sound)||{}).name||'')+' ».':'.'):''};
     const NXT=d=>{if(!d)return null;const x=d.t==='user'?null:byId(d.t,d.id);if(d.t==='grp'&&x)return {d:x.over,wl:'Personne ne répond en '+x.ring+' s'};if(d.t==='files'&&x)return {d:x.over,wl:'Personne ne prend en '+x.max+' min'};
       if(d.t==='user'){const f=(SV.uo[d.id]||{}).fwd;if(f)return {d:f,wl:'Pas de réponse en 20 s'};if(byId('vm','vu'+d.id))return {d:{t:'vm',id:'vu'+d.id},wl:'Pas de réponse en 20 s'};}return null;};
     const subOf=d=>{if(!d)return 'Choisis une destination';const x=d.t==='user'?uBy(d.id):byId(d.t,d.id);
