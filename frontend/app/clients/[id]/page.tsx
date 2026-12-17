@@ -28,7 +28,7 @@ import { RiskAllow } from '@/components/ops/RiskAllow';
 import { UserForwards } from '@/components/ops/UserForwards';
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
-interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string }
+interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; borne?: { pos: number | null; used: number; max: number } }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
 interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null }
 type Ic = React.ComponentType<{ size?: number }>;
@@ -293,7 +293,7 @@ function ClientView({ id }: { id: string }) {
                     <div className="leaves">{postes.map((p) => (
                       <Fragment key={p.lineId}><button className={`node leaf r-${p.st} ${sel?.lineId === p.lineId ? 'sel' : ''}`} onClick={() => setSel(p)}>
                         <span className={`dot ${p.st === 'none' ? '' : p.st}`} /><span className="mono lx">{p.ext}</span>
-                        <span className="lw"><b>{p.who}</b><small>{p.model || p.detail}</small></span>
+                        <span className="lw"><b>{p.who}</b><small>{p.model || p.detail}{p.borne?.pos ? ` · compte ${p.borne.pos}` : ''}</small></span>
                         {(p.st === 'off' || p.st === 'fail') && <span className="flag"><AlertTriangle size={14} /></span>}
                       </button>
                       {sel?.lineId === p.lineId && <aside className="drawer pcard" aria-label="Détail du poste" ref={pcard}>
@@ -302,14 +302,15 @@ function ClientView({ id }: { id: string }) {
           {sel.deviceId ? (<>
             <button className="bigbtn" disabled={!!busy} onClick={() => act(sel, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={17} /></span> : <RefreshCw size={17} />}Resynchroniser le poste</button>
             <button className="btn" disabled={!!busy} onClick={() => act(sel, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
-            <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{sel.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
+            <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{sel.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd>
+              {sel.borne && <><dt>Borne DECT</dt><dd>{sel.borne.pos ? `Compte ${sel.borne.pos}, ` : ''}{sel.borne.used} / {sel.borne.max} lignes</dd></>}</dl>
             {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision</p>
               <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
             <DeviceClock id={id} deviceId={sel.deviceId} />
             {me.kind === 'GC' && <DeviceSettings id={id} deviceId={sel.deviceId} say={say} onDone={loadLogs} />}
             {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
             {me.kind === 'GC' && <RpsState id={id} deviceId={sel.deviceId} say={say} />}
-            {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
+            {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} lineId={sel.lineId} borne={sel.borne} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
           </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
         </aside>}</Fragment>))}</div>
                   </div></div>

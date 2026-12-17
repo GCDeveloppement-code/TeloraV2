@@ -8,7 +8,8 @@ import type { AuthUser } from '../auth/auth.types';
 import { provisioningKey } from './tenant-net';
 import { clockRaw, withClock, zoneOf } from './clock';
 import { effectiveCreds, ensureClientCfg, withClientParent } from './provd-chain';
-import { modelById, modelLabel } from './models.catalog';
+import { deviceInfo, modelById, modelLabel } from './models.catalog';
+import { applySlot, capacity, planSlot, refuseRole } from './line-slots';
 import { EXTRA, META, STD_KEYS } from './phone-settings';
 import { RpsService } from '../rps/rps.service';
 
@@ -148,6 +149,10 @@ export class DevicesService {
   // Préparation depuis le stock : MAC (+ numéro de série), et la ligne si on la connaît déjà.
   async prepare(user: AuthUser, id: string, b: { mac: string; sn?: string; model?: string; lineId?: number }, ip: string) {
     this.gc(user);
+    // Une base radio dépend de son DM, un combiné de sa borne : ni l'un ni l'autre ne se prépare.
+    const known = b.model?.trim() ? modelById(b.model.trim()) : null;
+    if (known?.role === 'base') throw new BadRequestException(`${modelLabel(known)} est une base radio : prépare le DECT Manager, il la gère`);
+    if (known?.role === 'combine') throw new BadRequestException(`${modelLabel(known)} est un combiné : prépare la borne, il s’y appaire`);
     const x = await this.ctx(user, id, ip); const mac = normMac(b.mac);
     const exist = (await this.wazo.get<any>(`/confd/1.1/devices?search=${encodeURIComponent(mac)}&recurse=true`, x.t).catch(() => null))?.items?.find((d: any) => d.mac === mac);
     if (exist) throw new ConflictException('Ce poste est déjà déclaré dans Wazo');
@@ -160,7 +165,7 @@ export class DevicesService {
     if (b.lineId) {
       const line = await this.wazo.get<any>(`/confd/1.1/lines/${b.lineId}`, x.t).catch(() => { throw new NotFoundException('Ligne introuvable'); });
       if (line.device_id) throw new BadRequestException('Cette ligne a déjà un poste');
-      await this.wazo.put(`/confd/1.1/lines/${b.lineId}/devices/${dev.id}`, undefined, x.t);
+      await applySlot(this.wazo, x.t, line, dev.id, await planSlot(this.wazo, x.t, dev, line.id));
       who = line.users?.[0] ? ` pour ${line.users[0].firstname ?? ''} ${line.users[0].lastname ?? ''}`.trimEnd() : ` sur la ligne ${line.extensions?.[0]?.exten ?? b.lineId}`;
     }
     await this.log(x, 'Poste préparé depuis le stock', `${mac}${b.sn ? ` (n° ${b.sn})` : ''}${who}`);
@@ -177,7 +182,7 @@ export class DevicesService {
     return Promise.all(ids.map(async (lineId) => {
       const l = await this.wazo.get<any>(`/confd/1.1/lines/${lineId}`, x.t).catch(() => null);
       const u = l?.users?.[0];
-      return { lineId, label: `ligne ${l?.extensions?.[0]?.exten ?? lineId}${u ? `, ${`${u.firstname ?? ''} ${u.lastname ?? ''}`.trim()}` : ''}` };
+      return { lineId, position: (l?.position ?? null) as number | null, label: `ligne ${l?.extensions?.[0]?.exten ?? lineId}${u ? `, ${`${u.firstname ?? ''} ${u.lastname ?? ''}`.trim()}` : ''}` };
     }));
   }
   private name = (d: any) => `${`${d.vendor ?? ''} ${d.model ?? ''}`.trim() || d.description || 'Poste'} ${d.mac ?? d.id}`;
@@ -199,22 +204,27 @@ export class DevicesService {
   }
 
   // Dissocier : la ligne et l'utilisateur restent, le poste repart en attente (autoprovision).
-  async dissociate(user: AuthUser, id: string, deviceId: string, ip: string) {
+  // Sur une borne, lineId retire une seule ligne : les autres comptes restent en place.
+  async dissociate(user: AuthUser, id: string, deviceId: string, ip: string, lineId?: number) {
     this.gc(user);
     const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
-    const lines = await this.linesOf(x, deviceId);
-    if (!lines.length) throw new BadRequestException('Ce poste n’est attribué à aucune ligne');
+    const all = await this.linesOf(x, deviceId);
+    if (!all.length) throw new BadRequestException('Ce poste n’est attribué à aucune ligne');
+    const lines = lineId ? all.filter((l) => l.lineId === lineId) : all;
+    if (!lines.length) throw new BadRequestException('Cette ligne n’est pas sur ce poste');
+    const rest = all.length - lines.length;
+    const action = rest ? 'Ligne retirée de la borne' : 'Poste dissocié de sa ligne';
     try {
       for (const l of lines) await this.wazo.del(`/confd/1.1/lines/${l.lineId}/devices/${deviceId}`, x.t);
     } catch (e) {
-      await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Poste dissocié de sa ligne', target: this.name(d), clientId: x.id, ip, ok: false, after: { erreur: (e as Error).message } });
+      await this.audit.log({ actorId: user.id, actorName: user.name, action, target: this.name(d), clientId: x.id, ip, ok: false, after: { erreur: (e as Error).message } });
       throw e;
     }
-    await this.dropOwn(deviceId);
-    // Le poste relit sa configuration : il repasse sur le compte d'attente.
+    if (!rest) await this.dropOwn(deviceId);
+    // Le poste relit sa configuration : sans ligne, il repasse sur le compte d'attente.
     await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
-    await this.log(x, 'Poste dissocié de sa ligne', `${this.name(d)} (${lines.map((l) => l.label).join(' ; ')})`);
-    return { ok: true, lines: lines.length };
+    await this.log(x, action, `${this.name(d)} (${lines.map((l) => l.label).join(' ; ')})`);
+    return { ok: true, lines: lines.length, rest };
   }
 
   // Remplacer un poste en panne : le nouveau reprend les lignes (donc les touches de fonction,
@@ -244,6 +254,14 @@ export class DevicesService {
     } else throw new BadRequestException('Choisis le poste de remplacement ou saisis son adresse MAC');
     if (neo.id === deviceId) throw new BadRequestException('Le poste de remplacement est le même que l’ancien');
     if (!fromNet && (await this.linesOf(x, neo.id)).length) throw new BadRequestException('Le poste de remplacement est déjà attribué à une ligne');
+    // Une borne se remplace par une borne qui porte au moins autant de lignes. Modèle encore
+    // inconnu (déclaré par sa seule MAC) : on fait confiance au technicien.
+    refuseRole(neo);
+    const room = capacity(neo);
+    if (lines.length > room && deviceInfo(neo).known)
+      throw new BadRequestException(`Le remplaçant porte ${room} ligne${room > 1 ? 's' : ''}, l’ancien en a ${lines.length}`);
+    // Un poste simple prend sa ligne en position 1, même si elle venait d'une borne.
+    const single = deviceInfo(neo).role !== 'borne';
 
     // Mot de passe d'accès de l'ancien poste (configuration provd propre), lu avant qu'il ne quitte sa ligne.
     const own = (await this.ownConfig(old, deviceId))?.raw_config;
@@ -259,7 +277,10 @@ export class DevicesService {
     try {
       for (const l of lines) await this.wazo.del(`/confd/1.1/lines/${l.lineId}/devices/${deviceId}`, x.t);
       if (fromNet) await this.wazo.put(`/confd/1.1/devices/unallocated/${neo.id}`, undefined, x.t);
-      for (const l of lines) { await this.wazo.put(`/confd/1.1/lines/${l.lineId}/devices/${neo.id}`, undefined, x.t); done.push(l.lineId); }
+      for (const l of lines) {
+        if (single && lines.length === 1 && l.position !== 1) await this.wazo.put(`/confd/1.1/lines/${l.lineId}`, { position: 1 }, x.t);
+        await this.wazo.put(`/confd/1.1/lines/${l.lineId}/devices/${neo.id}`, undefined, x.t); done.push(l.lineId);
+      }
     } catch (e) {
       // Retour en arrière : les lignes reviennent sur l'ancien poste, rien n'est perdu.
       for (const l of done) await this.wazo.del(`/confd/1.1/lines/${l}/devices/${neo.id}`, x.t).catch(() => undefined);

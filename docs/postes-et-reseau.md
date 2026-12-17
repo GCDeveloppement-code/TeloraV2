@@ -49,6 +49,29 @@ postes : créer les clés, resynchroniser les postes (ils reçoivent l'adresse a
 la clé), puis seulement exiger la clé. Sinon les postes déjà installés ne peuvent
 plus rien télécharger.
 
+## Bornes DECT
+
+On provisionne la borne, pas les combinés, en monocellule comme en multicellule.
+
+| Rôle | Modèles | Dans Telora |
+|---|---|---|
+| Borne | W70B (et packs W73P, W76P, W78P, W79P), W60B (W56P, W53P), W75DM, W80DM, W90DM, Grandstream DP750 et DP752 | Un équipement, plusieurs lignes : une par compte SIP |
+| Base radio | W75B, W80B, W90B | Jamais préparée ni envoyée au RPS : elle rejoint son DM |
+| Combiné | W73H, W56H, W59R... | Appairé sur la borne, rien à faire dans Telora |
+
+- Chaque ligne d'une borne a une **position** (compte 1, 2, 3...). Telora prend la
+  première position libre à l'attribution et la pose sur la ligne avant de l'associer :
+  deux lignes à la même position, la seconde écraserait la première dans la config.
+- Maximum de lignes : W70B 10, W60B 8, W75DM 20, W80DM 100, W90DM 250 (greffons
+  `wazo-yealink-v85` et `v87`, installés sur le serveur de démonstration).
+- « Retirer la ligne » sur une borne ne retire que cette ligne, les autres comptes restent.
+- RPS : une entrée par borne (la MAC du DM), quel que soit le nombre de combinés.
+- Import Synapse : plusieurs utilisateurs avec la même MAC prennent chacun un compte de
+  la borne. Le modèle doit être connu (Synapse, préparation, ou premier contact avec
+  Wazo), sinon Telora la traite comme un poste simple et refuse la deuxième ligne.
+- À vérifier sur une vraie borne : quel combiné sonne pour quel compte. C'est réglé
+  par le template du greffon Wazo, pas par Telora.
+
 ## Heure des postes
 
 Chaque poste reçoit le fuseau de son client (Europe/Paris par défaut, réglable

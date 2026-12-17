@@ -19,6 +19,7 @@ class ReplaceDto {
   @IsOptional() @IsString() @MaxLength(32) mac?: string;
   @IsOptional() @IsBoolean() removeOld?: boolean;
 }
+class DissociateDto { @IsOptional() @IsInt() @Min(1) lineId?: number; }
 class ConfirmDto { @IsString() @MaxLength(32) confirm: string; }
 
 @Controller('clients/:id/devices')
@@ -32,7 +33,7 @@ export class DevicesController {
   @Get(':dev/access') access(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string) { return this.devices.access(u, id, dev); }
   @Post(':dev/secure') @HttpCode(200) secure(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string, @Req() r: Request) { return this.devices.secure(u, id, dev, this.ip(r)); }
   @Get(':dev/candidates') candidates(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string) { return this.devices.candidates(u, id, dev); }
-  @Post(':dev/dissociate') @HttpCode(200) dissociate(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string, @Req() r: Request) { return this.devices.dissociate(u, id, dev, this.ip(r)); }
+  @Post(':dev/dissociate') @HttpCode(200) dissociate(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string, @Body() b: DissociateDto, @Req() r: Request) { return this.devices.dissociate(u, id, dev, this.ip(r), b?.lineId); }
   @Post(':dev/replace') @HttpCode(200) replace(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string, @Body() b: ReplaceDto, @Req() r: Request) { return this.devices.replace(u, id, dev, b, this.ip(r)); }
   @Delete(':dev') remove(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('dev') dev: string, @Body() b: ConfirmDto, @Req() r: Request) { return this.devices.remove(u, id, dev, b.confirm, this.ip(r)); }
   // Consultation du mot de passe : code frais obligatoire, 5 essais par minute.

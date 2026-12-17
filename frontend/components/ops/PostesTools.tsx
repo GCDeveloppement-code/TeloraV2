@@ -17,7 +17,7 @@ function useCopy() {
 export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: string; isGc: boolean; freeLines: { lineId: number; ext: string; who: string }[]; say: (t: string) => void; onDone: () => void }) {
   const [prov, setProv] = useState<{ url: string; ready: boolean; keyed?: boolean; strict?: boolean } | null>(null);
   const [form, setForm] = useState<{ mac: string; sn: string; model: string; lineId: string } | null>(null);
-  const [models, setModels] = useState<{ id: string; brand: string; model: string; kind: 'filaire' | 'dect' }[]>([]);
+  const [models, setModels] = useState<{ id: string; brand: string; model: string; kind: 'filaire' | 'dect'; role?: 'poste' | 'borne' | 'base' | 'combine' }[]>([]);
   const [busy, setBusy] = useState(false);
   const { k, copy } = useCopy();
   useEffect(() => { api<{ url: string; ready: boolean; keyed: boolean; strict: boolean }>(`/clients/${id}/devices/provisioning`).then(setProv).catch(() => setProv({ url: '', ready: false })); }, [id]);
@@ -52,7 +52,7 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
           <label className="fl"><span>Numéro de série{yealink ? '' : ' (facultatif)'}</span><input className="in mono" required={yealink} value={form.sn} onChange={(e) => setForm({ ...form, sn: e.target.value })} maxLength={64} /></label>
           <label className="fl"><span>Modèle</span><select className="in" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
             <option value="">Je ne sais pas</option>
-            {(['Yealink', 'Grandstream', 'Fanvil'] as const).map((br) => <optgroup key={br} label={br}>{models.filter((m) => m.brand === br).map((m) => <option key={m.id} value={m.id}>{m.model}{m.kind === 'dect' ? ' (sans fil)' : ''}</option>)}</optgroup>)}</select></label>
+            {(['Yealink', 'Grandstream', 'Fanvil'] as const).map((br) => <optgroup key={br} label={br}>{models.filter((m) => m.brand === br && m.role !== 'base' && m.role !== 'combine').map((m) => <option key={m.id} value={m.id}>{m.model}{m.role === 'borne' ? ' (borne DECT)' : m.kind === 'dect' ? ' (sans fil)' : ''}</option>)}</optgroup>)}</select></label>
           <label className="fl"><span>Ligne</span><select className="in" value={form.lineId} onChange={(e) => setForm({ ...form, lineId: e.target.value })}>
             <option value="">Plus tard (dans « À attribuer »)</option>{freeLines.map((l) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}</select></label>
           {form.mac && !macOk && <p className="hint err" style={{ gridColumn: '1/-1', margin: 0 }}>Adresse MAC : 12 caractères hexadécimaux (0 à 9, A à F).</p>}
@@ -121,7 +121,7 @@ export function DeviceAccess({ id, deviceId, say }: { id: string; deviceId: stri
 // Cycle de vie du poste (comptes GC) : remplacer un poste en panne, le dissocier de sa
 // ligne ou le supprimer. Chaque action demande une confirmation et part dans l'historique.
 type Cand = { id: string; mac: string; model: string; ip: string; src: 'client' | 'reseau' };
-export function DeviceLifecycle({ id, deviceId, mac, ext, say, onDone }: { id: string; deviceId: string; mac: string; ext: string; say: (t: string) => void; onDone: () => void }) {
+export function DeviceLifecycle({ id, deviceId, mac, ext, lineId, borne, say, onDone }: { id: string; deviceId: string; mac: string; ext: string; lineId?: number; borne?: { used: number }; say: (t: string) => void; onDone: () => void }) {
   const [mode, setMode] = useState<'' | 'rep' | 'dis' | 'del'>('');
   const [cands, setCands] = useState<Cand[] | null>(null);
   const [pick, setPick] = useState('');
@@ -131,6 +131,8 @@ export function DeviceLifecycle({ id, deviceId, mac, ext, say, onDone }: { id: s
   const [rmOld, setRmOld] = useState(true);
   const [busy, setBusy] = useState(false);
   const base = `/clients/${id}/devices/${deviceId}`;
+  // Borne DECT avec d'autres lignes : dissocier ne retire que la ligne affichée.
+  const others = borne && borne.used > 1 ? borne.used - 1 : 0;
   useEffect(() => { setMode(''); setPick(''); setNmac(''); setCands(null); }, [deviceId]);
   useEffect(() => { if (mode === 'rep' && !cands) api<Cand[]>(`${base}/candidates`).then(setCands).catch(() => setCands([])); }, [mode, cands, base]);
   const macOk = /^[0-9a-fA-F]{12}$/.test(nmac.replace(/[^0-9a-fA-F]/g, ''));
@@ -146,7 +148,10 @@ export function DeviceLifecycle({ id, deviceId, mac, ext, say, onDone }: { id: s
     const r = await api<{ mac: string; password: string; oldRemoved: boolean }>(`${base}/replace`, { method: 'POST', body: { ...(chosen ? { deviceId: chosen.id } : { mac: nmac }), removeOld: rmOld } });
     return `Poste ${ext} remplacé par ${r.mac}${r.password === 'conservé' ? ', mot de passe conservé' : r.password === 'nouveau' ? ', nouveau mot de passe' : ', mot de passe à reposer'}`;
   });
-  const dissociate = () => run(async () => { await api(`${base}/dissociate`, { method: 'POST', body: {} }); return `Poste ${mac} dissocié, la ligne ${ext} reste en place`; });
+  const dissociate = () => run(async () => {
+    await api(`${base}/dissociate`, { method: 'POST', body: others && lineId ? { lineId } : {} });
+    return others ? `Ligne ${ext} retirée de la borne ${mac}` : `Poste ${mac} dissocié, la ligne ${ext} reste en place`;
+  });
   const remove = () => run(async () => { await api(base, { method: 'DELETE', body: { confirm: mac } }); return `Poste ${mac} supprimé`; });
   const tab = (m: 'rep' | 'dis' | 'del') => setMode(mode === m ? '' : m);
 
@@ -155,7 +160,7 @@ export function DeviceLifecycle({ id, deviceId, mac, ext, say, onDone }: { id: s
       <h4><Wrench size={15} />Cycle du poste</h4>
       <div className="dacb pcy-t" role="group" aria-label="Actions sur le poste">
         <button className={`btn sm2 ${mode === 'rep' ? 'on' : ''}`} aria-expanded={mode === 'rep'} onClick={() => tab('rep')}><ArrowRightLeft size={14} />Remplacer</button>
-        <button className={`btn sm2 ${mode === 'dis' ? 'on' : ''}`} aria-expanded={mode === 'dis'} onClick={() => tab('dis')}><Unlink size={14} />Dissocier</button>
+        <button className={`btn sm2 ${mode === 'dis' ? 'on' : ''}`} aria-expanded={mode === 'dis'} onClick={() => tab('dis')}><Unlink size={14} />{others ? 'Retirer la ligne' : 'Dissocier'}</button>
         <button className={`btn sm2 pcy-d ${mode === 'del' ? 'on' : ''}`} aria-expanded={mode === 'del'} onClick={() => tab('del')}><Trash2 size={14} />Supprimer</button>
       </div>
 
@@ -188,14 +193,16 @@ export function DeviceLifecycle({ id, deviceId, mac, ext, say, onDone }: { id: s
 
       {mode === 'dis' && (
         <div className="pcy-p pcy-cf" key="dis" role="alertdialog" aria-label="Confirmer la dissociation">
-          <p>La ligne <b className="mono">{ext}</b> et son utilisateur restent. Le poste <b className="mono">{mac}</b> repart en attente.</p>
+          {others ? <p>La ligne <b className="mono">{ext}</b> quitte la borne <b className="mono">{mac}</b>. Ses {others} autre{others > 1 ? 's' : ''} ligne{others > 1 ? 's restent' : ' reste'}.</p>
+            : <p>La ligne <b className="mono">{ext}</b> et son utilisateur restent. Le poste <b className="mono">{mac}</b> repart en attente.</p>}
           <div className="acfa"><button className="btn ghost sm2" onClick={() => setMode('')}>Annuler</button>
-            <button className="btn pri sm2" disabled={busy} onClick={dissociate} autoFocus>{busy ? <Loader2 size={14} className="spin" /> : <Unlink size={14} />}Dissocier</button></div>
+            <button className="btn pri sm2" disabled={busy} onClick={dissociate} autoFocus>{busy ? <Loader2 size={14} className="spin" /> : <Unlink size={14} />}{others ? 'Retirer' : 'Dissocier'}</button></div>
         </div>)}
 
       {mode === 'del' && (
         <div className="pcy-p pcy-cf bad" key="del" role="alertdialog" aria-label="Confirmer la suppression">
-          <p>Le poste <b className="mono">{mac}</b> sera retiré du client. La ligne <b className="mono">{ext}</b> reste, sans poste.</p>
+          {others ? <p>La borne <b className="mono">{mac}</b> sera retirée du client. Ses {others + 1} lignes restent, sans poste.</p>
+            : <p>Le poste <b className="mono">{mac}</b> sera retiré du client. La ligne <b className="mono">{ext}</b> reste, sans poste.</p>}
           <div className="acfa"><button className="btn ghost sm2" onClick={() => setMode('')}>Annuler</button>
             <button className="btn dang sm2" disabled={busy} onClick={remove}>{busy ? <Loader2 size={14} className="spin" /> : <Trash2 size={14} />}Supprimer définitivement</button></div>
         </div>)}

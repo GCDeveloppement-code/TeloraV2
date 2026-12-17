@@ -98,7 +98,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         {d.detected.length === 0 ? <Empty>Aucun poste en attente.</Empty> : (
           <div className="pairs stg">{d.detected.map((x: any) => (
             <div className="hrow" key={x.id}>
-              <span className="node t-ext"><span className="ni"><Cpu size={16} /></span><span className="nt"><span className="pk">{x.src === 'reseau' ? 'Détecté sur le réseau' : 'Chez ce client'}</span><b className="mono">{x.mac}</b><small>{x.model} · {x.ip}</small></span></span>
+              <span className="node t-ext"><span className="ni"><Cpu size={16} /></span><span className="nt"><span className="pk">{x.src === 'reseau' ? 'Détecté sur le réseau' : 'Chez ce client'}</span><b className="mono">{x.mac}</b><small>{x.model} · {x.ip}{x.borne ? ` · ${x.used} / ${x.max} lignes` : ''}</small></span></span>
               <span className="hw" />
               <span className="node t-user asg"><span className="ni"><UserRound size={16} /></span><span className="nt"><span className="pk">Attribuer à</span>
                 <select className="in" value={asg[x.id] ?? ''} onChange={(e) => setAsg({ ...asg, [x.id]: e.target.value })} aria-label={`Ligne pour le poste ${x.mac}`}>

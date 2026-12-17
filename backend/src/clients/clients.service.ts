@@ -5,8 +5,10 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { assertInScope, scopeWhere } from '../common/scope';
 
-export interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; reload?: string; }
+// borne : la ligne est un compte d'une borne DECT (position sur la borne, lignes portées, maximum).
+export interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; reload?: string; borne?: { pos: number | null; used: number; max: number }; }
 import { reloadView } from '../devices/reload-state';
+import { deviceInfo } from '../devices/models.catalog';
 
 @Injectable()
 export class ClientsService {
@@ -47,6 +49,8 @@ export class ClientsService {
       this.wazo.get<{ items: any[] }>('/confd/1.1/devices', tenant),
     ]);
     const devById = new Map(devices.items.map((d) => [d.id, d]));
+    const used = new Map<string, number>();
+    for (const l of lines.items) if (l.device_id) used.set(l.device_id, (used.get(l.device_id) ?? 0) + 1);
     return lines.items.map((l) => {
       const d = l.device_id ? devById.get(l.device_id) : null;
       const u = l.users?.[0];
@@ -59,7 +63,8 @@ export class ClientsService {
       }
       return {
         lineId: l.id, deviceId: d?.id ?? null, ext: l.extensions?.[0]?.exten ?? '', who: u ? `${u.firstname ?? ''} ${u.lastname ?? ''}`.trim() : 'Ligne libre',
-        userUuid: u?.uuid ?? null, model: d ? `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || 'Modèle inconnu' : '', mac: d?.mac ?? '', ip: d?.ip ?? null, version: d?.version ?? null, st, detail,
+        userUuid: u?.uuid ?? null, model: d ? `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || d.description || 'Modèle inconnu' : '', mac: d?.mac ?? '', ip: d?.ip ?? null, version: d?.version ?? null, st, detail,
+        ...(d && deviceInfo(d).role === 'borne' ? { borne: { pos: l.position ?? null, used: used.get(d.id) ?? 0, max: deviceInfo(d).lines } } : {}),
       };
     }).sort((a, b) => a.ext.localeCompare(b.ext, 'fr', { numeric: true }));
   }

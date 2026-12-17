@@ -21,7 +21,7 @@ test('dissocier : la ligne reste, le poste repart en attente et perd sa configur
   await s.secure(GC, 'c1', A, '');
   assert.ok(f.configs[cfgId(A)]);
   const r = await s.dissociate(GC, 'c1', A, '10.0.0.1');
-  assert.deepEqual(r, { ok: true, lines: 1 });
+  assert.deepEqual(r, { ok: true, lines: 1, rest: 0 });
   assert.equal(lineOf(f, 10).device_id, null, 'la ligne n’a plus de poste');
   assert.ok(f.devices.find((d) => d.id === A), 'le poste reste chez le client');
   assert.equal(f.devices.find((d) => d.id === A).status, 'autoprov');
