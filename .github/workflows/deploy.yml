@@ -62,5 +62,14 @@ jobs:
         run: |
           for i in $(seq 1 12); do curl -fsS https://telora.quentindurant.com/api/health && exit 0; sleep 5; done
           echo "Telora ne répond pas depuis internet"; exit 1
+      - name: Provisioning sans clé refusé
+        # Le provisioning est ouvert à toutes les IP : seule la clé du client protège les
+        # mots de passe SIP. Si une configuration sort sans clé, le déploiement échoue.
+        run: |
+          for p in y000000000044.cfg 805ec0000000.cfg cfg000b82000000.xml; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' "https://prov.appgcd.fr/$p")
+            echo "$p sans clé : HTTP $c"
+            [ "$c" = 200 ] && { echo "DANGER : le provisioning donne une configuration sans clé (wazo-provisioning.sh --strict)"; exit 1; }
+          done; exit 0
       - if: always()
         run: rm -f ~/.ssh/deploy
