@@ -72,7 +72,7 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
   const [sy, setSy] = useState<{ state: string; err?: string | null } | null>(null);
   const base = `/clients/${id}/devices/${deviceId}/settings`;
   useEffect(() => { setD(null); setSy(null); setOpen(false); loadCat(id).then(setCat).catch(() => null); api(base).then(setD).catch(() => setD(null)); }, [base, id]);
-  useEffect(() => { const f = () => api<any>(`/clients/${id}/devices/${deviceId}/sync`).then(setSy).catch(() => null); f(); const t = setInterval(f, 8000); return () => clearInterval(t); }, [id, deviceId]);
+  useEffect(() => { const f = () => api<any>(`/clients/${id}/devices/${deviceId}/sync`).then(setSy).catch(() => null); f(); const t = setInterval(f, sy?.state === 'envoye' ? 3000 : 8000); return () => clearInterval(t); }, [id, deviceId, sy?.state === 'envoye']); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cat || !d) return null;
   const n = count(d.own);
 
@@ -187,7 +187,8 @@ function Dlg({ icon, title, sub, close, foot, children }: { icon: React.ReactNod
 }
 
 const STATE: Record<string, { l: string; ok?: boolean; bad?: boolean }> = {
-  attente: { l: 'En attente (cette nuit)' }, envoye: { l: 'Envoyé au poste', ok: true }, echec: { l: 'Échec de l’envoi', bad: true },
+  attente: { l: 'En attente (cette nuit)' }, envoye: { l: 'Envoyé, en attente du poste' }, recharge: { l: 'Rechargé', ok: true },
+  pas_recharge: { l: 'Pas rechargé', bad: true }, echec: { l: 'Échec de l’envoi', bad: true },
 };
 export function SyncState({ s }: { s: { state: string; err?: string | null } | null }) {
   const m = s && STATE[s.state]; if (!m) return null;

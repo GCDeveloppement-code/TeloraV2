@@ -26,6 +26,43 @@ G() { git -c safe.directory="$APP" "$@"; }
 [ -z "$(G status --porcelain --untracked-files=no)" ] || die "le code du serveur a été modifié à la main (git status) : rien n'est fait"
 [ -f .env ] || die ".env absent : lancer d'abord deploy/install.sh"
 
+# Secret partagé entre le nginx de l'hôte et le backend (route interne prov-hit).
+grep -q '^PROV_HIT_SECRET=.' .env || { printf '\nPROV_HIT_SECRET=%s\n' "$(openssl rand -hex 24)" >> .env; say "PROV_HIT_SECRET créé dans .env"; }
+
+# nginx : confs du dépôt installées, testées (nginx -t) puis rechargées ; si le test
+# échoue, les anciennes reviennent. Sans nginx (tests, poste de dev), on passe.
+sync_nginx() {
+  command -v nginx >/dev/null 2>&1 || return 0
+  local D=/etc/nginx tmp; tmp=$(mktemp -d) || return 1
+  local f
+  # Secret lu dans .env, écrit dans un fichier root seul (jamais dans git).
+  local sec; sec=$(grep '^PROV_HIT_SECRET=' "$APP/.env" | tail -1 | cut -d= -f2-)
+  [ -n "$sec" ] || return 1
+  cp -a "$D/telora-prov-hit.conf" "$tmp/hit.bak" 2>/dev/null || true
+  printf 'proxy_set_header X-Prov-Secret "%s";\n' "$sec" > "$D/telora-prov-hit.conf"; chmod 640 "$D/telora-prov-hit.conf"
+  for f in telora-proxy.conf; do cp -a "$D/$f" "$tmp/$f.bak" 2>/dev/null || true; install -m 644 "$APP/deploy/$f" "$D/$f"; done
+  local sa=$D/sites-available sn=$D/sites-enabled
+  local done_dst="" new_links=""
+  for f in nginx-telora.conf:telora.quentindurant.com nginx-prov.conf:prov.appgcd.fr; do
+    local src=${f%%:*} name=${f##*:} dst
+    # Fichier déjà en place pour ce nom (installé à la main sous un autre nom ?) : on le réutilise,
+    # sinon deux blocs server auraient le même server_name.
+    dst=$(grep -lE "server_name[^;]*\b${name//./\\.}\b" "$sa"/* 2>/dev/null | head -1); dst=${dst##*/}; [ -n "$dst" ] || dst=$name
+    cp -a "$sa/$dst" "$tmp/$dst.bak" 2>/dev/null || true
+    [ -e "$sn/$dst" ] || new_links="$new_links $dst"
+    install -m 644 "$APP/deploy/$src" "$sa/$dst"; ln -sf "$sa/$dst" "$sn/$dst"; done_dst="$done_dst $dst"
+  done
+  if nginx -t >> "$LOG" 2>&1 && ! nginx -t 2>&1 | grep -q 'conflicting server name'; then systemctl reload nginx >> "$LOG" 2>&1 || nginx -s reload >> "$LOG" 2>&1; say "nginx : configuration du dépôt appliquée"; return 0; fi
+  for f in telora-proxy.conf; do [ -f "$tmp/$f.bak" ] && cp -a "$tmp/$f.bak" "$D/$f"; done
+  for dst in $done_dst; do if [ -f "$tmp/$dst.bak" ]; then cp -a "$tmp/$dst.bak" "$sa/$dst"; else rm -f "$sa/$dst"; fi; done
+  for dst in $new_links; do rm -f "$sn/$dst"; done
+  [ -f "$tmp/hit.bak" ] && cp -a "$tmp/hit.bak" "$D/telora-prov-hit.conf"
+  return 1
+}
+nginx_step() {
+  sync_nginx || say "ATTENTION : nginx non mis à jour (nginx -t refusé, anciennes confs rétablies) : voir $LOG"
+}
+
 PREV=$(G rev-parse HEAD)
 say "Déploiement de $REF demandé (version actuelle ${PREV:0:7})"
 G fetch --prune --quiet origin || die "impossible de lire le dépôt GitHub"
@@ -48,6 +85,7 @@ if healthy; then
   # Réglages de l'hôte suivis par le dépôt : rien à recopier à la main, ni ici ni
   # sur un serveur neuf. Un échec ne casse pas le déploiement mais se voit au journal.
   bash "$APP/deploy/wazo-nat.sh" --install >> "$LOG" 2>&1 || say "ATTENTION : pare-feu du Wazo non appliqué (deploy/wazo-nat.sh)"
+  nginx_step
   install -m 755 "$APP/deploy/telora-deploy.sh" /usr/local/sbin/telora-deploy || say "ATTENTION : telora-deploy non mis à jour"
   docker image prune -f > /dev/null 2>&1 || true
   exit 0

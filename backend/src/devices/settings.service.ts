@@ -7,6 +7,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { cfgId } from './devices.service';
 import { ClockService } from './clock.service';
 import { brandOf, zoneOf } from './clock';
+import { reloadView } from './reload-state';
 import { ensureClientCfg, withClientParent } from './provd-chain';
 import { applyLevel, catalog, checkEffective, checkRaw, checkValues, diff, readLevel, type Row, type Values } from './phone-settings';
 
@@ -54,7 +55,7 @@ export class SettingsService {
   // relire. Sans le premier temps, le poste relirait l'ancien fichier.
   // Persisté en base (DeviceSync) : l'état survit à un redémarrage du serveur.
   private remember = async (x: Ctx, id: string, state: 'envoye' | 'echec', err?: string) => {
-    const data = { clientId: x.id, state, err: err ?? null, at: new Date() };
+    const data = { clientId: x.id, state, err: err ?? null, at: new Date() }; // lastFetchAt est gardé : on compare à « at »
     try { await (this.prisma as any).deviceSync.upsert({ where: { deviceId: id }, create: { deviceId: id, ...data }, update: data }); }
     catch (e) { /* l'état est informatif : ne bloque jamais l'envoi */ }
   };
@@ -71,7 +72,7 @@ export class SettingsService {
     const x = await this.ctx(user, id);
     const s = await (this.prisma as any).deviceSync.findUnique({ where: { deviceId } }).catch(() => null);
     const pending = this.pendingList(x).some((p) => p === '*' || p === deviceId);
-    return { state: pending ? 'attente' : s?.state ?? 'aucun', at: s?.at ? new Date(s.at).getTime() : null, err: s?.err ?? null };
+    return { state: pending ? 'attente' : reloadView(s), at: s?.at ? new Date(s.at).getTime() : null, err: s?.err ?? null, fetchedAt: s?.lastFetchAt ? new Date(s.lastFetchAt).getTime() : null };
   }
 
   catalog() { return catalog(); }
@@ -100,7 +101,7 @@ export class SettingsService {
       r = await this.attachAll(x, cli, b.apply);
       if (b.apply === 'night') await this.addPending(x, ['*']);
     }, () => ({ changements: changes, ...r }));
-    return { ...(await this.client(user, id)), ...r, states: Object.fromEntries(((await (this.prisma as any).deviceSync.findMany({ where: { clientId: x.id } }).catch(() => [])) as any[]).map((d) => [d.deviceId, { state: d.state, at: new Date(d.at).getTime(), err: d.err ?? undefined }])) };
+    return { ...(await this.client(user, id)), ...r, states: Object.fromEntries(((await (this.prisma as any).deviceSync.findMany({ where: { clientId: x.id } }).catch(() => [])) as any[]).map((d) => [d.deviceId, { state: reloadView(d), at: new Date(d.at).getTime(), err: d.err ?? undefined }])) };
   }
 
   // Chaque poste du client hérite de la configuration du client : une configuration
