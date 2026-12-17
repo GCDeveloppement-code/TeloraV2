@@ -22,10 +22,11 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
   const { k, copy } = useCopy();
   useEffect(() => { api<{ url: string; ready: boolean; keyed: boolean; strict: boolean }>(`/clients/${id}/devices/provisioning`).then(setProv).catch(() => setProv({ url: '', ready: false })); }, [id]);
   useEffect(() => { if (form && !models.length) api<typeof models>(`/clients/${id}/devices/models`).then(setModels).catch(() => null); }, [form, models.length, id]);
+  const yealink = !!form && models.find((m) => m.id === form.model)?.brand === 'Yealink';
   const macOk = form && /^[0-9a-fA-F]{12}$/.test(form.mac.replace(/[^0-9a-fA-F]/g, ''));
 
   async function prepare(e: React.FormEvent) {
-    e.preventDefault(); if (!form || !macOk || busy) return;
+    e.preventDefault(); if (!form || !macOk || busy || (yealink && !form.sn.trim())) return;
     setBusy(true);
     try {
       const r = await api<{ mac: string; assigned: boolean }>(`/clients/${id}/devices`, { method: 'POST', body: { mac: form.mac, sn: form.sn || undefined, model: form.model || undefined, lineId: form.lineId ? Number(form.lineId) : undefined } });
@@ -48,14 +49,14 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
       {form && (
         <form className="acf pvf" onSubmit={prepare}>
           <label className="fl"><span>Adresse MAC</span><input className="in mono" autoFocus value={form.mac} onChange={(e) => setForm({ ...form, mac: e.target.value })} placeholder="80:5E:C0:55:08:0D" maxLength={32} /></label>
-          <label className="fl"><span>Numéro de série (facultatif)</span><input className="in mono" value={form.sn} onChange={(e) => setForm({ ...form, sn: e.target.value })} maxLength={64} /></label>
+          <label className="fl"><span>Numéro de série{yealink ? '' : ' (facultatif)'}</span><input className="in mono" required={yealink} value={form.sn} onChange={(e) => setForm({ ...form, sn: e.target.value })} maxLength={64} /></label>
           <label className="fl"><span>Modèle</span><select className="in" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
             <option value="">Je ne sais pas</option>
             {(['Yealink', 'Grandstream', 'Fanvil'] as const).map((br) => <optgroup key={br} label={br}>{models.filter((m) => m.brand === br).map((m) => <option key={m.id} value={m.id}>{m.model}{m.kind === 'dect' ? ' (sans fil)' : ''}</option>)}</optgroup>)}</select></label>
           <label className="fl"><span>Ligne</span><select className="in" value={form.lineId} onChange={(e) => setForm({ ...form, lineId: e.target.value })}>
             <option value="">Plus tard (dans « À attribuer »)</option>{freeLines.map((l) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}</select></label>
           {form.mac && !macOk && <p className="hint err" style={{ gridColumn: '1/-1', margin: 0 }}>Adresse MAC : 12 caractères hexadécimaux (0 à 9, A à F).</p>}
-          <div className="acfa"><button type="button" className="btn ghost" onClick={() => setForm(null)}>Annuler</button><button className="btn pri" disabled={!macOk || busy}>{busy ? <Loader2 size={15} className="spin" /> : <PackagePlus size={15} />}Préparer</button></div>
+          <div className="acfa"><button type="button" className="btn ghost" onClick={() => setForm(null)}>Annuler</button><button className="btn pri" disabled={!macOk || busy || (yealink && !form.sn.trim())}>{busy ? <Loader2 size={15} className="spin" /> : <PackagePlus size={15} />}Préparer</button></div>
         </form>)}
     </div>
   );
