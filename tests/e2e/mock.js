@@ -30,7 +30,14 @@ const crow = { id: 'c1', wazoTenantUuid: 'T1', meta: null };
 const clock = new ClockService({ client: { update: async ({ data }) => { crow.meta = data.meta; return crow; }, findMany: async () => [crow] } }, FPV.wazo, auditLog, { get: async () => crow });
 // Réglages des postes : le vrai SettingsService sur le même faux provd.
 const { SettingsService } = require(path.join(B, 'dist/devices/settings.service.js'));
-const psets = new SettingsService({ client: { update: async ({ data }) => { crow.meta = data.meta; return crow; }, findMany: async () => [crow] } }, FPV.wazo, auditLog, { get: async () => crow }, clock);
+// États de synchro des postes gardés en mémoire (table DeviceSync en vrai).
+const dsync = new Map();
+const deviceSync = {
+  upsert: async ({ where, create, update }) => { const v = { ...(dsync.get(where.deviceId) ?? create), ...update }; dsync.set(where.deviceId, v); return v; },
+  findUnique: async ({ where }) => dsync.get(where.deviceId) ?? null,
+  findMany: async ({ where } = {}) => [...dsync.values()].filter((d) => !where?.clientId || d.clientId === where.clientId),
+};
+const psets = new SettingsService({ client: { update: async ({ data }) => { crow.meta = data.meta; return crow; }, findMany: async () => [crow] }, deviceSync }, FPV.wazo, auditLog, { get: async () => crow }, clock);
 const accounts = new AccountsService(adb, auditLog); const authS = new AuthService(adb, auditLog);
 // Annuaire : le vrai DirectoryService sur une base et un Wazo en mémoire.
 const { DirectoryService } = require(path.join(B, 'dist/clients/directory.service.js'));
