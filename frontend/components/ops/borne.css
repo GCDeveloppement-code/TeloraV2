@@ -78,5 +78,5 @@
 
 /* Préparation dans le panneau de droite de l'écran Postes (plus de volet par-dessus la page). */
 .acf.pvf-in{margin:0;padding:0;border:0;background:none;box-shadow:none;grid-template-columns:1fr 1fr}
-.acf.pvf-in .acfa{position:sticky;bottom:0;z-index:2;margin-top:4px;padding:12px 0;background:linear-gradient(transparent,var(--bg) 35%)}
+.acf.pvf-in .acfa{margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
 @media (max-width:900px){.acf.pvf-in{grid-template-columns:1fr}}
