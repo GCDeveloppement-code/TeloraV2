@@ -7,6 +7,8 @@ import { DevicesService } from '../devices/devices.service';
 import type { AuthUser } from '../auth/auth.types';
 import { FILT_SOURCES, FILT_STRATEGIES, strategyKey } from './features.rules';
 import { syncAllPickup } from './pickup-all';
+import { deviceInfo } from '../devices/models.catalog';
+import { applySlot, capacity, planSlot } from '../devices/line-slots';
 
 // Écrans d'exploitation d'un client : postes à attribuer, touches, présence,
 // lignes, filtrage, standard, interception, services, activité, sécurité et
@@ -112,11 +114,14 @@ export class OpsService {
   private async prov(x: Ctx) {
     const [devs, lines, states] = await Promise.all([this.items('/confd/1.1/devices', x.t), this.items('/confd/1.1/lines?recurse=false', x.t), this.wazo.endpointStates()]);
     const lineOfDev = new Map<string, any>();
-    for (const l of lines) if (l.device_id) lineOfDev.set(l.device_id, l);
+    const count = new Map<string, number>();
+    for (const l of lines) if (l.device_id) { if (!lineOfDev.has(l.device_id)) lineOfDev.set(l.device_id, l); count.set(l.device_id, (count.get(l.device_id) ?? 0) + 1); }
     const free = lines.filter((l) => !l.device_id).map((l) => ({ lineId: l.id, ext: l.extensions?.[0]?.exten ?? '', who: l.users?.[0] ? full(l.users[0]) : 'Ligne libre' }))
       .sort((a, b) => a.ext.localeCompare(b.ext, 'fr', { numeric: true }));
-    const dv = (d: any, src: 'client' | 'reseau') => ({ id: d.id, mac: d.mac ?? 'Adresse inconnue', model: `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || 'Modèle inconnu', ip: d.ip ?? 'IP inconnue', src });
-    const detected = devs.filter((d) => !lineOfDev.has(d.id)).map((d) => dv(d, 'client'));
+    // Une borne DECT reste à attribuer tant qu'il lui reste des comptes libres.
+    const dv = (d: any, src: 'client' | 'reseau') => ({ id: d.id, mac: d.mac ?? 'Adresse inconnue', model: `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || d.description || 'Modèle inconnu', ip: d.ip ?? 'IP inconnue', src,
+      borne: deviceInfo(d).role === 'borne', used: count.get(d.id) ?? 0, max: capacity(d) });
+    const detected = devs.filter((d) => { const n = count.get(d.id) ?? 0; return n === 0 || (deviceInfo(d).role === 'borne' && n < capacity(d)); }).map((d) => dv(d, 'client'));
     // Les postes « sans client » sont visibles de tous les clients : seuls GC les voient,
     // un partenaire ne doit jamais découvrir le matériel d'un autre.
     let netErr: string | null = null;
@@ -140,19 +145,26 @@ export class OpsService {
     const line = await this.wazo.get<any>(`/confd/1.1/lines/${lineId}`, x.t); // 404 si la ligne n'est pas à ce client
     if (line.device_id) throw new BadRequestException('Cette ligne a déjà un poste');
     const mine = (await this.items('/confd/1.1/devices', x.t)).find((d) => d.id === deviceId);
-    if (!mine) {
+    let dev = mine;
+    if (!dev) {
       if (user.kind !== 'GC') throw new NotFoundException();
-      const un = (await this.items('/confd/1.1/devices/unallocated', x.t)).find((d) => d.id === deviceId);
-      if (!un) throw new NotFoundException('Poste introuvable');
+      dev = (await this.items('/confd/1.1/devices/unallocated', x.t)).find((d) => d.id === deviceId);
+      if (!dev) throw new NotFoundException('Poste introuvable');
     }
+    // Position de la ligne sur l'équipement : 1 pour un poste, le premier compte libre d'une borne.
+    const all = mine ? await this.items('/confd/1.1/lines?recurse=false', x.t) : [];
+    const first = !all.some((l) => l.device_id === deviceId);
+    const pos = await planSlot(this.wazo, x.t, dev, lineId, all);
+    const borne = deviceInfo(dev).role === 'borne';
     const who = line.users?.[0] ? full(line.users[0]) : `ligne ${line.extensions?.[0]?.exten ?? lineId}`;
     // Avant l'attribution : le poste est-il encore sur le compte d'attente partagé ?
     const waiting = this.devices ? await this.devices.autoprovState(deviceId).catch(() => null) : null;
-    await this.trace(x, 'Poste attribué', `${deviceId} à ${who}`, async () => {
+    await this.trace(x, 'Poste attribué', `${deviceId} à ${who}${borne ? ` (compte ${pos} de la borne)` : ''}`, async () => {
       if (!mine) await this.wazo.put(`/confd/1.1/devices/unallocated/${encodeURIComponent(deviceId)}`, undefined, x.t);
-      await this.wazo.put(`/confd/1.1/lines/${lineId}/devices/${encodeURIComponent(deviceId)}`, undefined, x.t);
-      // Identifiants d'administration propres à ce poste, puis renvoi immédiat de sa configuration.
-      if (this.devices) await this.devices.secure(user, id, deviceId, ip, true, true).catch((e) => this.log.warn(`Mot de passe du poste non posé : ${(e as Error).message}`));
+      await applySlot(this.wazo, x.t, line, deviceId, pos);
+      // Identifiants d'administration propres au poste à sa première ligne, puis renvoi immédiat
+      // de sa configuration. Une borne qui reçoit une ligne de plus garde son mot de passe.
+      if (this.devices && first) await this.devices.secure(user, id, deviceId, ip, true, true).catch((e) => this.log.warn(`Mot de passe du poste non posé : ${(e as Error).message}`));
       else await this.wazo.get(`/confd/1.1/devices/${encodeURIComponent(deviceId)}/synchronize`, x.t).catch(() => undefined);
       // Le poste reçoit sa ligne tout de suite, sans qu'on ait à le toucher.
       if (this.devices && waiting) await this.devices.wakeAutoprov(waiting).catch(() => 0);

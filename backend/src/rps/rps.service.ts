@@ -6,6 +6,7 @@ import { ClientsService } from '../clients/clients.service';
 import { provisioningKey } from '../devices/tenant-net';
 import type { AuthUser } from '../auth/auth.types';
 import { RpsError, YealinkRps, rpsConfig } from './yealink-rps.client';
+import { deviceInfo } from '../devices/models.catalog';
 
 // Enregistrement automatique des postes Yealink dans le RPS (redirection au premier
 // démarrage vers le serveur de provisioning du client).
@@ -22,8 +23,12 @@ import { RpsError, YealinkRps, rpsConfig } from './yealink-rps.client';
 const YEALINK_OUI = new Set(['001565', '805EC0', '805E0C', '249AD8', '44DBD2', '3C4A92', 'C4FC22']);
 const OTHER_OUI = new Set(['000B82', 'C074AD', 'EC74D7', '0C383E', '00A859']); // Grandstream, Fanvil
 export const isYealinkMac = (mac: string) => YEALINK_OUI.has(YealinkRps.mac(mac).slice(0, 6));
+// Une base radio (W80B, W90B, W75B) suit son DECT Manager : elle ne passe jamais par le RPS,
+// sinon elle serait redirigée vers Wazo au lieu de rejoindre son DM. Seul le DM (ou la borne) y va.
 const concerne = (d: any): boolean => {
   if (!d?.mac) return false;
+  const role = deviceInfo(d).role;
+  if (role === 'base' || role === 'combine') return false;
   const v = String(d.vendor ?? '').toLowerCase();
   if (v.includes('yealink')) return true;
   if (v) return false;

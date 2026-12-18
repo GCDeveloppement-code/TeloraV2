@@ -21,6 +21,7 @@ import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
 import { DeviceAccess, DeviceLifecycle, ProvisioningCard } from '@/components/ops/PostesTools';
+import { BorneSchema } from '@/components/ops/Borne';
 import { RpsState } from '@/components/ops/RpsState';
 import { DeviceClock } from '@/components/ops/PostesClock';
 import { DeviceSettings, PhoneSettingsCard } from '@/components/ops/PostesSettings';
@@ -42,7 +43,7 @@ const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
 });
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
-interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string }
+interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; borne?: { pos: number | null; used: number; max: number } }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
 interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null }
 type Ic = React.ComponentType<{ size?: number }>;
@@ -320,7 +321,7 @@ function ClientView({ id }: { id: string }) {
                 const warn = postes.filter((p) => p.st === 'off' || p.st === 'fail'), fine = postes.filter((p) => !(p.st === 'off' || p.st === 'fail'));
                 const cur = sel ?? warn[0] ?? postes[0];
                 const row = (p: Poste, i: number) => <LRow key={p.lineId} i={i} on={cur?.lineId === p.lineId} onClick={() => setSel(p)} icon={<Phone size={17} />} title={p.who} mono={p.ext}
-                  sub={p.st === 'off' || p.st === 'fail' ? p.detail : (p.model || p.detail)} subTone={p.st === 'off' ? 'bad' : p.st === 'fail' ? 'warn' : undefined} dot={p.st === 'none' ? '' : p.st} />;
+                  sub={p.st === 'off' || p.st === 'fail' ? p.detail : `${p.model || p.detail}${p.borne?.pos ? ` · compte ${p.borne.pos}` : ''}`} subTone={p.st === 'off' ? 'bad' : p.st === 'fail' ? 'warn' : undefined} dot={p.st === 'none' ? '' : p.st} />;
                 return <LP panelKey={cur?.lineId}
                   list={<>{warn.length > 0 && <><LGroup label="À régler" n={warn.length} />{warn.map(row)}</>}<LGroup label={warn.length ? 'Les autres' : 'Postes'} n={fine.length} />{fine.map((p, i) => row(p, i + warn.length))}</>}
                   panel={cur && <>
@@ -329,21 +330,22 @@ function ClientView({ id }: { id: string }) {
                     <div className="lbody">
                       {cur.deviceId ? (<>
                         <LSec wide><div className="lrowf">
-                          <LPhone ext={cur.ext} who={cur.who} screen={cur.st === 'off' ? 'Pas de réseau' : cur.st === 'fail' ? 'En attente de configuration' : 'Prêt'} tone={cur.st === 'off' || cur.st === 'none' ? 'off' : ''}
-                            keys={postes.filter((p) => p.lineId !== cur.lineId && p.st !== 'none').slice(0, 6).map((k) => ({ l: `${k.ext} ${k.who}`, st: k.st }))} />
+                          {!cur.borne && <LPhone ext={cur.ext} who={cur.who} screen={cur.st === 'off' ? 'Pas de réseau' : cur.st === 'fail' ? 'En attente de configuration' : 'Prêt'} tone={cur.st === 'off' || cur.st === 'none' ? 'off' : ''}
+                            keys={postes.filter((p) => p.lineId !== cur.lineId && p.st !== 'none').slice(0, 6).map((k) => ({ l: `${k.ext} ${k.who}`, st: k.st }))} />}
                           <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 14 }}>
-                            <dl className="lkv"><dt>Modèle</dt><dd>{cur.model}</dd><dt>Adresse MAC</dt><dd className="mono">{cur.mac}</dd><dt>Adresse IP</dt><dd className="mono">{cur.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{cur.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {cur.ext}</dd></dl>
+                            <dl className="lkv"><dt>Modèle</dt><dd>{cur.model}</dd><dt>Adresse MAC</dt><dd className="mono">{cur.mac}</dd><dt>Adresse IP</dt><dd className="mono">{cur.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{cur.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {cur.ext}</dd>{cur.borne && <><dt>Borne DECT</dt><dd>{cur.borne.pos ? `Compte ${cur.borne.pos}, ` : ''}{cur.borne.used} / {cur.borne.max} lignes</dd></>}</dl>
                             <div className="lacts">
                               <button className="btn pri" disabled={!!busy} onClick={() => act(cur, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RefreshCw size={16} />}Resynchroniser</button>
                               <button className="btn" disabled={!!busy} onClick={() => act(cur, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
                             </div>
                           </div>
                         </div></LSec>
+                        {cur.borne && me.kind === 'GC' && <LSec wide label="Borne DECT"><BorneSchema id={id} deviceId={cur.deviceId} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
                         <LSec><DeviceClock id={id} deviceId={cur.deviceId} /></LSec>
                         {me.kind === 'GC' && <LSec><DeviceSettings id={id} deviceId={cur.deviceId} say={say} onDone={loadLogs} /></LSec>}
                         {me.kind === 'GC' && <LSec><DeviceAccess id={id} deviceId={cur.deviceId} say={say} /></LSec>}
                         {me.kind === 'GC' && <LSec><RpsState id={id} deviceId={cur.deviceId} say={say} /></LSec>}
-                        {me.kind === 'GC' && <LSec wide><DeviceLifecycle id={id} deviceId={cur.deviceId} mac={cur.mac} ext={cur.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
+                        {me.kind === 'GC' && <LSec wide><DeviceLifecycle id={id} deviceId={cur.deviceId} mac={cur.mac} ext={cur.ext} lineId={cur.lineId} borne={cur.borne} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
                       </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
                     </div>
                   </>} />;

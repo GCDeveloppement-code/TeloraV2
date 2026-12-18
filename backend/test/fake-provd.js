@@ -44,7 +44,7 @@ function createProvd() {
         devices.splice(devices.indexOf(d), 1); deleted.push(d.id); return;
       }
       if ((m = p.match(/^\/confd\/1\.1\/devices\/(\w+)$/))) { const d = mine(m[1]); if (method === 'PUT') { if (body.template_id && !configs[body.template_id]) throw new Error('400 template inconnu'); Object.assign(d, body); return; } return d; }
-      if ((m = p.match(/^\/confd\/1\.1\/lines\/(\d+)$/))) { const l = lines.find((x) => x.id === Number(m[1]) && x.tenant === tenant); if (!l) throw nf(); return l; }
+      if ((m = p.match(/^\/confd\/1\.1\/lines\/(\d+)$/))) { const l = lines.find((x) => x.id === Number(m[1]) && x.tenant === tenant); if (!l) throw nf(); if (method === 'PUT') { Object.assign(l, body); return; } return l; }
       if ((m = p.match(/^\/confd\/1\.1\/lines\/(\d+)\/devices\/(\w+)$/))) {
         const l = lines.find((x) => x.id === Number(m[1]) && x.tenant === tenant); if (!l) throw nf(); const d = mine(m[2]);
         if (method === 'DELETE') { if (l.device_id === d.id) { l.device_id = null; if (!lines.some((x) => x.device_id === d.id)) Object.assign(d, { template_id: null, status: 'autoprov' }); } return; }

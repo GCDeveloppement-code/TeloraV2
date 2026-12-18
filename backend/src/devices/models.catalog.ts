@@ -4,8 +4,17 @@
 // de ligne : ses collègues se mettent dans l'annuaire, pas en touches BLF.
 // Valeurs usuelles des fiches constructeur : à confirmer sur un poste réel avant de s'y fier.
 // Le libellé d'un poste dans Wazo est « <marque> <modèle> » (modelLabel) : phoneInfo() le relit ici.
+//
+// Rôle d'un modèle dans la chaîne de provisioning :
+// - poste : un équipement, une ligne (cas général, y compris les Wi-Fi) ;
+// - borne : la borne DECT qu'on provisionne (W70B, DM...), en monocellule comme en multicellule.
+//   Une seule MAC pour Wazo et le RPS, plusieurs lignes (une par compte SIP, position 1..lines) ;
+// - base : base radio d'un système multicellule (W80B, W90B, W75B). Elle dépend de son DM :
+//   jamais provisionnée par Wazo ni envoyée au RPS ;
+// - combine : combiné sans fil. Il s'appaire sur la borne, Telora ne le provisionne pas.
 
 export type PhoneKind = 'filaire' | 'dect';
+export type Role = 'poste' | 'borne' | 'base' | 'combine';
 export type Vendor = 'yealink' | 'grandstream' | 'fanvil' | 'autre';
 // sides : touches de part et d'autre de l'écran ; right : une seule colonne ; touch : grille tactile ;
 // dect : combiné sans fil (aucune touche programmable, annuaire) ; none : pas de touche.
@@ -16,8 +25,12 @@ export type PhoneModel = {
   id: string; brand: Brand; model: string; kind: PhoneKind;
   layout: Layout; left: number; right: number; pages: number; screen: Screen; native: boolean;
   keys: number; // touches par page (left + right)
+  role: Role;
+  lines: number; // lignes que l'équipement porte (comptes SIP) : 1 sauf pour une borne
+  bases?: number; // DECT Manager : bases radio qu'il gère (0 = borne monocellule)
+  ipui?: boolean; // combinés enregistrables par leur IPUI depuis la configuration
 };
-export type PhoneInfo = { name: string; vendor: Vendor; layout: Layout; left: number; right: number; pages: number; screen: Screen; dect: boolean; native: boolean; known: boolean };
+export type PhoneInfo = { name: string; vendor: Vendor; layout: Layout; left: number; right: number; pages: number; screen: Screen; dect: boolean; native: boolean; known: boolean; role: Role; lines: number; bases: number; ipui: boolean };
 
 type Shape = [layout: Layout, left: number, right: number, pages: number, screen: Screen];
 const R = (n: number, pages = 1, screen: Screen = 'color'): Shape => ['right', 0, n, pages, screen];
@@ -25,8 +38,12 @@ const S = (l: number, r: number, pages: number, screen: Screen = 'color'): Shape
 const T = (pages = 3): Shape => ['touch', 0, 0, pages, 'touch'];
 const D: Shape = ['dect', 0, 0, 0, 'color'];
 
-const m = (brand: Brand, model: string, kind: PhoneKind, [layout, left, right, pages, screen]: Shape): PhoneModel =>
-  ({ id: `${brand}-${model}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'), brand, model, kind, layout, left, right, pages, screen, native: brand === 'Yealink' && kind !== 'dect', keys: left + right });
+const m = (brand: Brand, model: string, kind: PhoneKind, [layout, left, right, pages, screen]: Shape, role: Role = 'poste', lines = 1): PhoneModel =>
+  ({ id: `${brand}-${model}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'), brand, model, kind, layout, left, right, pages, screen, native: brand === 'Yealink' && kind !== 'dect', keys: left + right, role, lines });
+// Bornes : nombre de comptes SIP d'après les greffons wazo-provd Yealink v85/v87 et les fiches constructeur.
+const borne = (brand: Brand, model: string, lines: number, bases = 0, ipui = false) => ({ ...m(brand, model, 'dect', D, 'borne', lines), bases, ipui });
+const base = (brand: Brand, model: string) => m(brand, model, 'dect', D, 'base', 0);
+const combine = (brand: Brand, model: string) => m(brand, model, 'dect', D, 'combine', 0);
 
 export const PHONE_MODELS: PhoneModel[] = [
   // Yealink filaires
@@ -41,12 +58,15 @@ export const PHONE_MODELS: PhoneModel[] = [
   m('Yealink', 'T44U', 'filaire', R(8, 3)), m('Yealink', 'T44W', 'filaire', R(8, 3)),
   m('Yealink', 'T73U', 'filaire', R(4, 3)), m('Yealink', 'T73W', 'filaire', R(4, 3)), m('Yealink', 'T74U', 'filaire', S(5, 5, 3)), m('Yealink', 'T74W', 'filaire', S(5, 5, 3)),
   m('Yealink', 'T77U', 'filaire', T()), m('Yealink', 'T85W', 'filaire', T()), m('Yealink', 'T87W', 'filaire', T()), m('Yealink', 'T88W', 'filaire', T()), m('Yealink', 'T88V', 'filaire', T()),
-  // Yealink sans fil récents (DECT et Wi-Fi) : pas de touche programmable
-  m('Yealink', 'W73H', 'dect', D), m('Yealink', 'W74H', 'dect', D), m('Yealink', 'W76P', 'dect', D), m('Yealink', 'W78P', 'dect', D), m('Yealink', 'W79P', 'dect', D),
-  m('Yealink', 'W56H', 'dect', D), m('Yealink', 'W53H', 'dect', D), m('Yealink', 'AX83H', 'dect', D), m('Yealink', 'AX86R', 'dect', D),
-  // Yealink sans fil (DECT) : base ou combiné
-  m('Yealink', 'W70B', 'dect', D), m('Yealink', 'W73P', 'dect', D), m('Yealink', 'W56P', 'dect', D), m('Yealink', 'W57R', 'dect', D),
-  m('Yealink', 'W59R', 'dect', D), m('Yealink', 'W53P', 'dect', D), m('Yealink', 'W80B', 'dect', D), m('Yealink', 'W90 DM', 'dect', D), m('Yealink', 'W90B', 'dect', D),
+  // Yealink DECT : bornes provisionnées (les packs W7xP et W5xP sont une borne et son combiné)
+  borne('Yealink', 'W70B', 10), borne('Yealink', 'W73P', 10), borne('Yealink', 'W76P', 10), borne('Yealink', 'W78P', 10), borne('Yealink', 'W79P', 10),
+  borne('Yealink', 'W60B', 8), borne('Yealink', 'W56P', 8), borne('Yealink', 'W53P', 8),
+  borne('Yealink', 'W75DM', 20, 3), borne('Yealink', 'W80DM', 100, 30, true), borne('Yealink', 'W90 DM', 250, 250, true),
+  // Yealink DECT : bases radio des systèmes multicellulaires, gérées par leur DM
+  base('Yealink', 'W75B'), base('Yealink', 'W80B'), base('Yealink', 'W90B'),
+  // Yealink DECT : combinés (appairés sur la borne)
+  combine('Yealink', 'W73H'), combine('Yealink', 'W74H'), combine('Yealink', 'W56H'), combine('Yealink', 'W53H'), combine('Yealink', 'W57R'),
+  combine('Yealink', 'W59R'), combine('Yealink', 'AX83H'), combine('Yealink', 'AX86R'),
   // Grandstream
   m('Grandstream', 'GRP2601P', 'filaire', R(2, 1, 'mono')), m('Grandstream', 'GRP2602P', 'filaire', R(4)), m('Grandstream', 'GRP2603P', 'filaire', R(6)), m('Grandstream', 'GRP2604P', 'filaire', R(10)),
   m('Grandstream', 'GRP2612P', 'filaire', R(4)), m('Grandstream', 'GRP2613', 'filaire', R(4)), m('Grandstream', 'GRP2614', 'filaire', S(4, 4, 3)), m('Grandstream', 'GRP2615', 'filaire', S(4, 4, 3)),
@@ -54,7 +74,7 @@ export const PHONE_MODELS: PhoneModel[] = [
   m('Grandstream', 'GXP2130', 'filaire', R(8)), m('Grandstream', 'GXP2135', 'filaire', R(8)), m('Grandstream', 'GXP2140', 'filaire', R(8)), m('Grandstream', 'GXP2160', 'filaire', R(8)),
   m('Grandstream', 'GRP2624', 'filaire', S(4, 4, 3)), m('Grandstream', 'GRP2634', 'filaire', S(4, 4, 3)), m('Grandstream', 'GRP2636', 'filaire', S(5, 5, 3)),
   m('Grandstream', 'GRP2650', 'filaire', T()), m('Grandstream', 'GRP2670', 'filaire', T()), m('Grandstream', 'GXP2170', 'filaire', R(12)),
-  m('Grandstream', 'DP750', 'dect', D), m('Grandstream', 'DP752', 'dect', D), m('Grandstream', 'DP722', 'dect', D), m('Grandstream', 'DP725', 'dect', D), m('Grandstream', 'DP730', 'dect', D),
+  borne('Grandstream', 'DP750', 10), borne('Grandstream', 'DP752', 10), combine('Grandstream', 'DP722'), combine('Grandstream', 'DP725'), combine('Grandstream', 'DP730'),
   m('Grandstream', 'WP810', 'dect', D), m('Grandstream', 'WP816', 'dect', D), m('Grandstream', 'WP825', 'dect', D), m('Grandstream', 'WP826', 'dect', D),
   // Fanvil
   m('Fanvil', 'X1SP', 'filaire', R(3, 1, 'mono')), m('Fanvil', 'X3SP', 'filaire', R(6)), m('Fanvil', 'X3U', 'filaire', R(6)), m('Fanvil', 'X4U', 'filaire', S(5, 5, 2)),
@@ -69,9 +89,9 @@ export const modelById = (id: unknown) => PHONE_MODELS.find((x) => x.id === id) 
 export const modelLabel = (x: PhoneModel) => `${x.brand} ${x.model}`;
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
-// Du plus long au plus court : « T46S » doit passer avant « T46 », « W90 DM » avant « W90B ».
+// Du plus long au plus court : « T46S » doit passer avant « T46 », « W90 DM » avant « W90B », « W75DM » avant « W75B ».
 const BY_LENGTH = [...PHONE_MODELS].sort((a, b) => norm(b.model).length - norm(a.model).length);
-const GENERIC: Omit<PhoneInfo, 'name' | 'vendor'> = { layout: 'sides', left: 6, right: 6, pages: 3, screen: 'color', dect: false, native: false, known: false };
+const GENERIC: Omit<PhoneInfo, 'name' | 'vendor'> = { layout: 'sides', left: 6, right: 6, pages: 3, screen: 'color', dect: false, native: false, known: false, role: 'poste', lines: 1, bases: 0, ipui: false };
 
 // Modèle d'un poste d'après « marque modèle » lu dans Wazo (casse et espaces sans importance).
 export function phoneInfo(label: string | null | undefined): PhoneInfo {
@@ -80,5 +100,9 @@ export function phoneInfo(label: string | null | undefined): PhoneInfo {
   const vendor: Vendor = /yealink/i.test(s) ? 'yealink' : /grandstream/i.test(s) ? 'grandstream' : /fanvil/i.test(s) ? 'fanvil' : 'autre';
   const f = BY_LENGTH.find((x) => (vendor === 'autre' || x.brand.toLowerCase() === vendor) && n.includes(norm(x.model)));
   if (!f) return { ...GENERIC, name: s || 'Poste de bureau', vendor };
-  return { name: modelLabel(f), vendor: f.brand.toLowerCase() as Vendor, layout: f.layout, left: f.left, right: f.right, pages: f.pages, screen: f.screen, dect: f.kind === 'dect', native: f.native, known: true };
+  return { name: modelLabel(f), vendor: f.brand.toLowerCase() as Vendor, layout: f.layout, left: f.left, right: f.right, pages: f.pages, screen: f.screen, dect: f.kind === 'dect', native: f.native, known: true, role: f.role, lines: f.lines, bases: f.bases ?? 0, ipui: !!f.ipui };
 }
+
+// Modèle d'un équipement Wazo : marque et modèle vus par Wazo, sinon la description posée à la préparation.
+export const deviceInfo = (d: { vendor?: string | null; model?: string | null; description?: string | null } | null | undefined): PhoneInfo =>
+  phoneInfo(`${d?.vendor ?? ''} ${d?.model ?? ''}`.trim() || d?.description || '');

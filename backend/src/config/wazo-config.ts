@@ -5,6 +5,7 @@ import { isTemp } from './config.types';
 import { randomInt } from 'node:crypto';
 import { claimExten, ensureRange, moveExten } from './wazo-ranges';
 import { syncAllPickup } from '../ops/pickup-all';
+import { applySlot, planSlot } from '../devices/line-slots';
 import { CID_DEFAULT, cidLabel, normCidValue, normEmail, normMobile, readCid } from './user-fields';
 
 // Ligne SIP complète : identifiants générés (sinon le poste ne peut pas
@@ -352,6 +353,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const cur = await w.get<any>(`/confd/1.1/outcalls/${oid}`, t); if (cur.internal_caller_id) await w.put(`/confd/1.1/outcalls/${oid}`, { ...cur, internal_caller_id: false }, t); } });
   // 6 bis. Téléphones connus par leur MAC (import Synapse) : créés dans le tenant,
   // ou repris s'ils se sont déjà annoncés, puis attribués à la ligne de leur utilisateur.
+  // Plusieurs utilisateurs avec la même MAC : c'est une borne DECT, chacun y prend un compte.
   for (const [k, dv] of Object.entries(newMeta.devices ?? {})) {
     if (D.hid.includes(k) || !(users.has(k) || D.xu.some((x) => x.key === k))) continue;
     const who = users.get(k)?.who ?? D.xu.find((x) => x.key === k)?.who ?? '';
@@ -368,7 +370,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
         if (un) { await w.put(`/confd/1.1/devices/unallocated/${encodeURIComponent(un.id)}`, undefined, t); dev = un; }
       }
       if (!dev) dev = await w.post<any>('/confd/1.1/devices', { mac: dv.mac, description: (dv.model || who).slice(0, 80) }, t);
-      await w.put(`/confd/1.1/lines/${lineId}/devices/${encodeURIComponent(dev.id)}`, undefined, t); } });
+      await applySlot(w, t, { ...line, id: lineId }, dev.id, await planSlot(w, t, dev, lineId)); } });
     delete newMeta.devices![k];
   }
 

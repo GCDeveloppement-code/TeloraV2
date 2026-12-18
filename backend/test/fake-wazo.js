@@ -98,6 +98,7 @@ class FakeWazo {
       if ((m = p.match(/^\/confd\/1\.1\/users\/([\w-]+)$/))) { Object.assign(users.find((u) => u.uuid === m[1]), opts.body); return; }
       if ((m = p.match(/^\/confd\/1\.1\/devices\/unallocated\/(\w+)$/))) { const i = unalloc.findIndex((d) => d.id === m[1]); devices.push(unalloc.splice(i, 1)[0]); return; }
       if ((m = p.match(/^\/confd\/1\.1\/lines\/(\d+)\/devices\/(\w+)$/))) { lines.find((x) => x.id === Number(m[1])).device_id = m[2]; return; }
+      if ((m = p.match(/^\/confd\/1\.1\/lines\/(\d+)$/))) { Object.assign(lines.find((x) => x.id === Number(m[1])), opts.body); return; }
     }
     if (method === 'DELETE') {
       if ((m = p.match(/^\/confd\/1\.1\/users\/([\w-]+)\/funckeys\/(\d+)$/))) { delete keys[m[1]][m[2]]; return; }

@@ -157,6 +157,8 @@ export function yealinkLines(v: Values, raw: Row[]): string {
 // Clés de la configuration provd posées par les réglages d'un niveau.
 export const META = { set: 'X_telora_set', raw: 'X_telora_raw' } as const;
 export const EXTRA = { client: 'X_telora_extra_client', device: 'X_telora_extra' } as const;
+// Borne DECT : combinés et bases (données), et leurs lignes Yealink déjà écrites (devices/dect.ts).
+export const DECT = { data: 'X_telora_dect', cfg: 'X_telora_dect_cfg' } as const;
 
 // Nouvelle configuration brute d'un niveau : on retire tout ce que gèrent les
 // réglages (y compris d'anciennes valeurs posées automatiquement, comme la langue
@@ -169,7 +171,9 @@ export function applyLevel(raw: Record<string, unknown> | null | undefined, leve
   for (const k of STD_KEYS) if (v[k] !== undefined) out[k] = provdValue(BY_KEY.get(k)!, v[k]);
   if (Object.keys(v).length) out[META.set] = { ...v };
   if (rows.length) out[META.raw] = rows.map((r) => [r.k, r.v]);
-  const y = yealinkLines(v, rows); if (y) out[EXTRA[level]] = y;
+  // Lignes de la borne DECT d'abord : un paramètre brut posé par un technicien l'emporte.
+  const y = [level === 'device' ? String(out[DECT.cfg] ?? '') : '', yealinkLines(v, rows)].filter(Boolean).join('\n');
+  if (y) out[EXTRA[level]] = y;
   return out;
 }
 
