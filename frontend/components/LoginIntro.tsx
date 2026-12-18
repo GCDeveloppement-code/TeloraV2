@@ -6,10 +6,13 @@ import { AnimatedSymbol, Wordmark } from './Brand';
 export function LoginIntro() {
   return (
     <div className="lgi lgi-still">
-      <div className="lgi-lk">
-        <span className="lgi-sym"><AnimatedSymbol /></span>
-        <span className="lgi-wm"><Wordmark className="lgi-w" /></span>
-        <span className="lgi-v2" aria-label="version 2">V2</span>
+      <div className="lgi-col">
+        <div className="lgi-lk">
+          <span className="lgi-sym"><AnimatedSymbol /></span>
+          <span className="lgi-wm"><Wordmark className="lgi-w" /></span>
+          <span className="lgi-v2" aria-label="version 2">V2</span>
+        </div>
+        <p className="lgs">Où l’innovation rencontre la communication</p>
       </div>
     </div>
   );
