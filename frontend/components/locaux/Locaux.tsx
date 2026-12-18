@@ -15,7 +15,7 @@ import {
 import { api } from '@/lib/api';
 import { Help } from '@/components/Help';
 import {
-  EMPTY_DATA, bbox, center, fitCorners, initialFit, levelHeight, levelLong, levelShort, outerRings, ringCentroid, roomColor, square,
+  EMPTY_DATA, bbox, center, paddedBounds, fitCorners, initialFit, levelHeight, levelLong, levelShort, outerRings, ringCentroid, roomColor, square,
   type Batiment, type Fit, type PlanData, type Room, type SitePlan,
 } from './geo';
 import './locaux.css';
@@ -43,6 +43,9 @@ function vis(map: MlMap, ids: string[], on: boolean) {
 
 function addLayers(map: MlMap, night: boolean) {
   const C = PAL(night);
+  // Voile autour du site : seul le bâtiment et ses abords restent nets.
+  map.addSource('lx-mask', { type: 'geojson', data: fc([]) });
+  map.addLayer({ id: 'lx-mask', type: 'fill', source: 'lx-mask', paint: { 'fill-color': C.halo, 'fill-opacity': night ? 0.62 : 0.7 } });
   for (const s of ['lx-bat', 'lx-slabs', 'lx-rooms', 'lx-roomlabels', 'lx-rooms3d', 'lx-spots', 'lx-spots3d', 'lx-cand']) map.addSource(s, { type: 'geojson', data: fc([]) });
   map.addLayer({ id: 'lx-bat-fill', type: 'fill', source: 'lx-bat', paint: { 'fill-color': C.acc, 'fill-opacity': 0.07 } });
   map.addLayer({ id: 'lx-rooms-fill', type: 'fill', source: 'lx-rooms', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.3 } });
@@ -369,6 +372,25 @@ export default function Locaux({ id, postes, night, say, onPoste }: { id: string
 
   // Tout changement d'état se reporte sur la carte.
   useEffect(() => { if (ready) push(); }, [ready, all, siteKey, level, view, postes, sel, cands, push]);
+
+  // Une fois le bâtiment choisi, la carte reste sur le site : pas de ville entière à
+  // charger. Le cadre se libère le temps de chercher ou de changer de bâtiment.
+  useEffect(() => {
+    const map = mapRef.current; if (!map || !ready) return;
+    const f = plan.footprint;
+    const mask = map.getSource('lx-mask') as GeoJSONSource | undefined;
+    if (f && !choose && tool !== 'pick') {
+      const [sw, ne] = paddedBounds(f, 140); const [isw, ine] = paddedBounds(f, 30);
+      map.setMaxBounds([sw, ne]); map.setMinZoom(16.5);
+      mask?.setData(fc([{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [
+        [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]],
+        [isw, [isw[0], ine[1]], ine, [ine[0], isw[1]], isw], // sens inverse : c'est un trou
+      ] } }]));
+    } else {
+      map.setMaxBounds(null); map.setMinZoom(0);
+      mask?.setData(fc([]));
+    }
+  }, [ready, plan.footprint, choose, tool]);
 
   // Passage 3D / à plat.
   useEffect(() => {

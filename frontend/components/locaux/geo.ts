@@ -46,6 +46,11 @@ export function bbox(rings: Ring[]): [number, number, number, number] {
   return [a, b, c, d];
 }
 export const outerRings = (f: Footprint) => f.coordinates.map((p) => p[0]);
+// Rectangle autour du bâtiment, avec une marge en mètres (sud-ouest, nord-est).
+export function paddedBounds(f: Footprint, m: number): [LngLat, LngLat] {
+  const [a, b, c, d] = bbox(outerRings(f));
+  return [offset({ lng: a, lat: b }, -m, -m), offset({ lng: c, lat: d }, m, m)];
+}
 export function center(f: Footprint) {
   const [a, b, c, d] = bbox(outerRings(f));
   return { lng: (a + c) / 2, lat: (b + d) / 2 };
