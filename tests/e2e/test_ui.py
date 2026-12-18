@@ -379,7 +379,7 @@ with sync_playwright() as p:
     pg.get_by_label('Numéro principal').fill('0241000000'); pg.get_by_label('Identifiant Synapse').fill('CLI-4242')
     pg.wait_for_timeout(600); shot('nouveau_client')
     pg.get_by_role('button', name='Créer le client').click(); pg.wait_for_url('**/clients/*', timeout=8000); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(1200)
-    check(pg.locator('.chd h1', has_text='Pharmacie du Centre').count() == 1, 'le client créé s’ouvre')
+    check(pg.locator('.cid', has_text='Pharmacie du Centre').count() == 1, 'le client créé s’ouvre')
     check(pg.locator('.cacts a', has_text='Synapse').get_attribute('href') == 'https://synapse.test/clients/CLI-4242', 'lien Synapse actif')
     pg.locator('.cacts button', has_text='Modifier').click(); pg.get_by_label('Ville').fill('Angers')
     pg.get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(1000)
