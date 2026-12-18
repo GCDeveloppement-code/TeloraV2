@@ -15,7 +15,8 @@ def check(cond, what):
     if not cond: fails.append(what)
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    # WebGL logiciel pour la carte des locaux (pas de carte graphique sur la CI).
+    b = p.chromium.launch(args=['--enable-unsafe-swiftshader', '--use-gl=swiftshader'])
     pg = b.new_page(viewport={'width': 1440, 'height': 900})
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
@@ -384,6 +385,15 @@ with sync_playwright() as p:
     pg.locator('.cacts button', has_text='Modifier').click(); pg.get_by_label('Ville').fill('Angers')
     pg.get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(1000)
     check('Angers' in pg.locator('.cid').inner_text(), 'fiche client modifiée')
+
+    # ===== Locaux (BETA) =====
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(800)
+    check(pg.locator('.rail .mi', has_text='Locaux').locator('.beta').count() == 1, 'onglet Locaux marqué BETA')
+    pg.locator('.rail .mi', has_text='Locaux').click()
+    pg.wait_for_selector('.lxm canvas', timeout=20000); pg.wait_for_timeout(1500)
+    check(pg.get_by_label('Adresse du site').count() == 1, 'Locaux : recherche du bâtiment proposée')
+    check(pg.locator('.lxs .pchip').count() == 0 and pg.locator('.lxel').count() == 0, 'Locaux : rien à placer tant que le bâtiment n’est pas choisi')
+    shot('locaux')
 
     # ===== Mobile =====
     pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(800)
