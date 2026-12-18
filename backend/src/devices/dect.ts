@@ -5,8 +5,9 @@
 // - Borne monocellule (W70B, W60B...) : chaque combiné reçoit et appelle sur son seul compte
 //   (handset.n.incoming_lines / dial_out_lines), quel que soit le réglage par défaut du firmware.
 // - DECT Manager (W75DM, W80DM, W90DM) : le combiné n est lié au compte n par la borne elle-même.
-//   Telora pose son nom, son IPUI s'il est connu (W80DM, W90DM : enregistrement sans appairage)
-//   et la liste des bases radio autorisées (pré-enregistrement sur le DM, niveau de synchro).
+//   Telora pose son nom et la liste des bases radio autorisées.
+// - IPUI connu (W70B, W75DM, W80DM, W90DM) : handset.n.ipui + handset.n.reg.enable, le combiné
+//   s'enregistre sur son compte sans appairage. Sur un combiné déjà appairé, cela le désappaire.
 // Ces lignes passent avant les paramètres bruts du poste, qui gardent le dernier mot.
 import { BadRequestException } from '@nestjs/common';
 import type { PhoneInfo } from './models.catalog';

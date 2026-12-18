@@ -126,7 +126,9 @@ test('lignes Yealink : borne monocellule, un combiné par compte', () => {
     'handset.1.name = Accueil', 'handset.1.incoming_lines = 1', 'handset.1.dial_out_lines = 1', 'handset.1.dial_out_default_line = 1',
     'handset.2.name = Cariste', 'handset.2.incoming_lines = 2', 'handset.2.dial_out_lines = 2', 'handset.2.dial_out_default_line = 2',
   ].join('\n'));
-  assert.throws(() => checkDect(i, { handsets: [{ ipui: '0328D3C1A2' }] }), /IPUI n’est pas géré/);
+  assert.throws(() => checkDect(phoneInfo('Yealink W60B'), { handsets: [{ ipui: '0328D3C1A2' }] }), /IPUI n’est pas géré/);
+  const w = checkDect(i, { handsets: [{ model: 'W73H', ipui: '0328D3C1A2' }] });
+  assert.match(dectCfg(i, w, {}), /handset\.1\.ipui = 0328D3C1A2\nhandset\.1\.reg\.enable = 1/, 'W70B : enregistrement par IPUI');
   assert.throws(() => checkDect(i, { handsets: [], bases: [{ mac: '805ec0aa0001', sync: 1 }] }), /pas un DECT Manager/);
 });
 
@@ -142,7 +144,11 @@ test('lignes Yealink : DECT Manager, IPUI et bases autorisées', () => {
   assert.throws(() => checkDect(i, { handsets: [{ ipui: '0328D3C1A2' }, { ipui: '0328d3c1a2' }] }), /déjà utilisé/);
   assert.throws(() => checkDect(i, { handsets: [], bases: [{ mac: '805ec0aa0001', sync: 1 }, { mac: '80:5e:c0:aa:00:01', sync: 2 }] }), /en double/);
   assert.throws(() => checkDect(i, { handsets: [], bases: [{ mac: '805ec0aa0001', sync: 11 }] }), /entre 1 et 10/);
-  assert.throws(() => checkDect(phoneInfo('Yealink W75DM'), { handsets: [], bases: Array.from({ length: 4 }, (_, k) => ({ mac: `805ec0aa000${k}`, sync: 1 })) }), /3 bases au plus/);
+  const w75 = phoneInfo('Yealink W75DM');
+  assert.throws(() => checkDect(w75, { handsets: [], bases: Array.from({ length: 4 }, (_, k) => ({ mac: `805ec0aa000${k}`, sync: 1 })) }), /3 bases au plus/);
+  const d75 = checkDect(w75, { handsets: [{ model: 'W59R', ipui: '0328D3C1A2' }], bases: [{ mac: 'c4fc22cf2bff', name: 'Bureau', sync: 1 }, { mac: 'c4fc22cf2c00', name: 'Atelier', sync: 2 }] });
+  assert.match(dectCfg(w75, d75, { 1: 'w59r' }), /handset\.1\.ipui = 0328D3C1A2[\s\S]*station\.allowed\.2\.mac = c4fc22cf2c00/, 'W75DM : IPUI et deux bases');
+  assert.equal(phoneInfo('Yealink W90DM').bases, 60);
 });
 
 test('enregistrer une borne : lignes sur leurs comptes, config écrite, réglages conservés', async () => {
@@ -174,6 +180,6 @@ test('préparer une borne avec ses combinés en une fois', async () => {
   assert.equal(r.assigned, true);
   assert.deepEqual([line(f, 11), line(f, 12)].map((l) => [l.device_id, l.position ?? 1]), [[r.id, 1], [r.id, 2]]);
   assert.match(f.configs[cfgId(r.id)].raw_config.X_telora_extra, /station\.allowed\.1\.name = Quai/);
-  await assert.rejects(dev.prepare(GC, 'c1', { mac: '80:5e:c0:00:00:51', model: 'yealink-w70b', handsets: [{ ipui: '0328D3C1A2' }] }, ''), /IPUI/);
+  await assert.rejects(dev.prepare(GC, 'c1', { mac: '80:5e:c0:00:00:51', model: 'yealink-w60b', handsets: [{ ipui: '0328D3C1A2' }] }, ''), /IPUI/);
   assert.ok(!f.devices.some((d) => d.mac === '80:5e:c0:00:00:51'), 'rien n’est créé si les combinés sont refusés');
 });
