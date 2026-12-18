@@ -1,9 +1,11 @@
 'use client';
+import { Pop } from '@/components/Pop';
 // Outils de maintenance des postes physiques : lien de provisioning, préparation
 // d'un poste depuis le stock (adresse MAC, numéro de série) et accès sécurisé au
 // mot de passe d'administration de chaque poste.
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRightLeft, Check, Copy, Eye, EyeOff, KeyRound, Link2, Loader2, PackagePlus, Radar, RefreshCw, ShieldAlert, ShieldCheck, Trash2, Unlink, Wrench, X } from 'lucide-react';
+import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { Q } from './rk-ui';
 import './postes-settings.css';
@@ -44,10 +46,10 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
           {prov?.ready ? <span className="pst-prov"><code className="mono" title={prov.url}>{prov.url}</code>
             <button className={`btn sm2 ${k === 'url' ? 'ok2' : ''}`} onClick={() => copy(prov.url, 'url')}>{k === 'url' ? <><Check size={14} />Copié</> : <><Copy size={14} />Copier</>}</button></span>
             : <small className="err">{prov ? 'Adresse publique du serveur non réglée dans Wazo' : 'Lecture…'}</small>}</div>
-        {isGc && !form && <button className="btn pri sm2" onClick={() => setForm({ mac: '', sn: '', model: '', lineId: '' })}><PackagePlus size={14} />Préparer un poste</button>}
+        {isGc && <button className="btn pri sm2" onClick={() => setForm({ mac: '', sn: '', model: '', lineId: '' })}><PackagePlus size={14} />Préparer un poste</button>}
       </div>
       {form && (
-        <form className="acf pvf" onSubmit={prepare}>
+        <Sheet title="Préparer un poste" onClose={() => setForm(null)}><form className="acf pvf" onSubmit={prepare}>
           <label className="fl"><span>Adresse MAC</span><input className="in mono" autoFocus value={form.mac} onChange={(e) => setForm({ ...form, mac: e.target.value })} placeholder="80:5E:C0:55:08:0D" maxLength={32} /></label>
           <label className="fl"><span>Numéro de série{yealink ? '' : ' (facultatif)'}</span><input className="in mono" required={yealink} value={form.sn} onChange={(e) => setForm({ ...form, sn: e.target.value })} maxLength={64} /></label>
           <label className="fl"><span>Modèle</span><select className="in" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
@@ -57,7 +59,7 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
             <option value="">Plus tard (dans « À attribuer »)</option>{freeLines.map((l) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}</select></label>
           {form.mac && !macOk && <p className="hint err" style={{ gridColumn: '1/-1', margin: 0 }}>Adresse MAC : 12 caractères hexadécimaux (0 à 9, A à F).</p>}
           <div className="acfa"><button type="button" className="btn ghost" onClick={() => setForm(null)}>Annuler</button><button className="btn pri" disabled={!macOk || busy || (yealink && !form.sn.trim())}>{busy ? <Loader2 size={15} className="spin" /> : <PackagePlus size={15} />}Préparer</button></div>
-        </form>)}
+        </form></Sheet>)}
     </div>
   );
 }
@@ -160,7 +162,7 @@ export function DeviceLifecycle({ id, deviceId, mac, ext, say, onDone }: { id: s
       </div>
 
       {mode === 'rep' && (
-        <div className="pcy-p" key="rep">
+        <Pop><div className="pcy-p" key="rep">
           <div className="pcy-sw">
             <span className="pcy-dv old"><small>Ancien</small><b className="mono">{mac}</b></span>
             <ArrowRightLeft size={16} className="pcy-ar" aria-hidden="true" />
@@ -184,21 +186,21 @@ export function DeviceLifecycle({ id, deviceId, mac, ext, say, onDone }: { id: s
           <label className="pcy-ck"><input type="checkbox" checked={rmOld} onChange={(e) => setRmOld(e.target.checked)} />Supprimer l’ancien poste du client</label>
           <div className="acfa"><button className="btn ghost sm2" onClick={() => setMode('')}>Annuler</button>
             <button className="btn pri sm2" disabled={!canRep || busy} onClick={replace}>{busy ? <Loader2 size={14} className="spin" /> : <ArrowRightLeft size={14} />}Remplacer</button></div>
-        </div>)}
+        </div></Pop>)}
 
       {mode === 'dis' && (
-        <div className="pcy-p pcy-cf" key="dis" role="alertdialog" aria-label="Confirmer la dissociation">
+        <Pop><div className="pcy-p pcy-cf" key="dis" role="alertdialog" aria-label="Confirmer la dissociation">
           <p>La ligne <b className="mono">{ext}</b> et son utilisateur restent. Le poste <b className="mono">{mac}</b> repart en attente.</p>
           <div className="acfa"><button className="btn ghost sm2" onClick={() => setMode('')}>Annuler</button>
             <button className="btn pri sm2" disabled={busy} onClick={dissociate} autoFocus>{busy ? <Loader2 size={14} className="spin" /> : <Unlink size={14} />}Dissocier</button></div>
-        </div>)}
+        </div></Pop>)}
 
       {mode === 'del' && (
-        <div className="pcy-p pcy-cf bad" key="del" role="alertdialog" aria-label="Confirmer la suppression">
+        <Pop><div className="pcy-p pcy-cf bad" key="del" role="alertdialog" aria-label="Confirmer la suppression">
           <p>Le poste <b className="mono">{mac}</b> sera retiré du client. La ligne <b className="mono">{ext}</b> reste, sans poste.</p>
           <div className="acfa"><button className="btn ghost sm2" onClick={() => setMode('')}>Annuler</button>
             <button className="btn dang sm2" disabled={busy} onClick={remove}>{busy ? <Loader2 size={14} className="spin" /> : <Trash2 size={14} />}Supprimer définitivement</button></div>
-        </div>)}
+        </div></Pop>)}
     </section>
   );
 }

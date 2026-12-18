@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { THEME_COOKIE, type Pal } from '@/lib/theme';
 
@@ -22,6 +22,29 @@ export function AppRoot({ children, extra = '', initial }: { children: React.Rea
   const [night, setN] = useState(initial?.night ?? true);
   const [pal, setP] = useState<Pal>(initial?.pal ?? 'amber');
   const [pview, setPview] = useState(false);
+  const [sc, setSc] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  // En-tête collant : on mesure sa hauteur (et celle de la barre de publication) pour que
+  // ce qui colle en dessous (liste, thèmes) se place juste après.
+  useEffect(() => {
+    const el = root.current; if (!el) return;
+    const onScroll = () => setSc(window.scrollY > 8);
+    onScroll(); window.addEventListener('scroll', onScroll, { passive: true });
+    let raf = 0, seen: Element[] = [];
+    const ro = new ResizeObserver(() => measure());
+    const measure = () => {
+      const hd = el.querySelector<HTMLElement>('.chd, .hdr'), pb = el.querySelector<HTMLElement>('.topst');
+      const h = hd ? hd.offsetHeight : 0, p = pb && pb.offsetHeight ? pb.offsetHeight + 4 : 0;
+      el.style.setProperty('--chdh', `${h}px`); el.style.setProperty('--stk', `${h + p}px`);
+      document.documentElement.style.scrollPaddingTop = `${h + p + 12}px`;
+      const now = [hd, pb].filter(Boolean) as Element[];
+      if (now.some((x, i) => x !== seen[i]) || now.length !== seen.length) { ro.disconnect(); now.forEach((x) => ro.observe(x)); seen = now; }
+    };
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure); });
+    mo.observe(el, { childList: true, subtree: true });
+    measure();
+    return () => { window.removeEventListener('scroll', onScroll); mo.disconnect(); ro.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
   useEffect(() => {
     if (initial) return;
     const n = read('telora.night', true), p = read<Pal>('telora.pal', 'amber');
@@ -31,7 +54,7 @@ export function AppRoot({ children, extra = '', initial }: { children: React.Rea
   const setPal = (p: Pal) => { setP(p); write('telora.pal', p); remember(night, p); };
   return (
     <Ctx.Provider value={{ night, pal, pview, setNight, setPal, setPview }}>
-      <div className={`app pal-${pal} ${night ? 'night' : 'day'} ${pview ? 'pview' : ''} ${extra}`}>{children}</div>
+      <div ref={root} className={`app pal-${pal} ${night ? 'night' : 'day'} ${pview ? 'pview' : ''} ${sc ? 'sc' : ''} ${extra}`}>{children}</div>
     </Ctx.Provider>
   );
 }

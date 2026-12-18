@@ -90,18 +90,23 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         {tab === 'fax' && <button className="btn pri sm2 addb" onClick={() => { setFxDel(null); setFx({ id: null, num: '', email: '' }); }}><Plus size={14} />Nouveau fax</button>}
         {FEATURE_TAB[tab] && <button className="btn pri sm2 addb" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: null })}><Plus size={14} />{FEATURE_ADD[FEATURE_TAB[tab]]}</button>}
       </span>
-    </div>{ed && ed.fid === null && edEl}</>
+    </div></>
   );
   // Bouton « Modifier » d'un élément, et fiche d'édition ouverte.
   const edit = (fid: string | number, name: string) => FEATURE_TAB[tab] && <button className="btn sm2" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: String(fid) })} aria-label={`Modifier ${name}`}><Pencil size={14} />Modifier</button>;
   // Liste + panneau : la liste à gauche, l'élément choisi (le premier par défaut) à droite.
-  function lp(items: any[], o: { id: (x: any) => string; row: (x: any) => any; panel: (x: any) => React.ReactNode; empty: string; groups?: [string, (x: any) => boolean][] }) {
-    if (!items.length) return <Empty>{o.empty}</Empty>;
-    const cur = items.find((x) => o.id(x) === pk) ?? items[0], cid = o.id(cur);
+  function lp(items: any[], o: { id: (x: any) => string; row: (x: any) => any; panel: (x: any) => React.ReactNode; empty: string; groups?: [string, (x: any) => boolean][]; create?: { title: string; node: React.ReactNode } | null }) {
+    // Création en cours : une ligne fantôme en tête de liste, le formulaire dans le panneau.
+    const mk = o.create !== undefined ? o.create : (ed && ed.fid === null ? { title: FEATURE_ADD[ed.kind], node: edEl } : null);
+    if (!items.length && !mk) return <Empty>{o.empty}</Empty>;
+    const cur = mk ? null : items.find((x) => o.id(x) === pk) ?? items[0], cid = cur ? o.id(cur) : '';
     let n = 0;
-    const one = (x: any) => { const r = o.row(x); const k = o.id(x); return <LRow key={k} i={n++} on={k === cid} onClick={() => setPk(k)} {...r} />; };
+    const pick = (k: string) => { setPk(k); setEd(null); if (fx) { setFx(null); setFxDel(null); } };
+    const one = (x: any) => { const r = o.row(x); const k = o.id(x); return <LRow key={k} i={n++} on={k === cid} onClick={() => pick(k)} {...r} />; };
     const list = o.groups ? o.groups.map(([l, f]) => { const xs = items.filter(f); return xs.length ? <div key={l} style={{ display: 'contents' }}><LGroup label={l} n={xs.length} />{xs.map(one)}</div> : null; }) : items.map(one);
-    return <LP panelKey={cid} list={list} panel={<>{o.panel(cur)}{ed && ed.fid === cid && <div className="lbody"><div className="lsec2 wide">{edEl}</div></div>}</>} />;
+    const ghost = mk && <LRow key="__new" i={0} on onClick={() => {}} icon={<Plus size={17} />} title={mk.title} sub="Pas encore créé" subTone="warn" />;
+    const editing = !!(ed && cur && ed.fid === cid);
+    return <LP panelKey={mk ? '__new' : editing ? `${cid}-ed` : cid} list={<>{ghost}{list}</>} panel={mk ? mk.node : editing ? edEl : o.panel(cur)} />;
   }
   if (tab === 'keys') return <Keys id={id} say={say} />;
   if (tab === 'pres') return <Presence id={id} say={say} />;
@@ -238,8 +243,9 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
             {fx.id && <button className="btn ghost" disabled={!!busy} onClick={() => { if (fxDel !== fx.id) { setFxDel(fx.id); return; } run('fax', 'Fax supprimé', async () => { await api(`/clients/${id}/features/fax/${fx.id}`, { method: 'DELETE' }); setFx(null); setFxDel(null); return { ok: true }; }); }}>{fxDel === fx.id ? 'Confirmer la suppression' : 'Supprimer'}</button>}
             <button className="ib" onClick={() => { setFx(null); setFxDel(null); }} aria-label="Fermer"><X size={14} /></button></span>
         </div>);
-      return (<>{head}{fx && !fx.id && fxForm}
+      return (<>{head}
         {lp(d.lines, { id: (f: any) => String(f.id ?? f.num), empty: 'Aucun numéro ne reçoit de fax chez ce client.',
+          create: fx && !fx.id ? { title: 'Nouveau numéro de fax', node: <div className="lbody"><LSec wide>{fxForm}</LSec></div> } : null,
           row: (f: any) => ({ icon: <FileText size={17} />, title: <span className="mono">{f.num}</span>, sub: `Fax vers PDF → ${f.to}`, dot: 'ok' }),
           panel: (f: any) => (<>
             <LHead big={<span className="lic big"><FileText size={21} /></span>} kind="Numéro de fax" title={<span className="mono">{f.num}</span>}
@@ -290,11 +296,11 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     // ===== Enregistrements =====
     case 'rec':
       return (<>{head}<Soft err={d.err} />
-        <div className={`node t-svc annN ${d.announce ? '' : 'need'}`} style={{ maxWidth: 640, marginBottom: 18 }}><span className="ni"><Megaphone size={16} /></span>
+        <div className="recg"><div className={`node t-svc annN ${d.announce ? '' : 'need'}`}><span className="ni"><Megaphone size={16} /></span>
           <span className="nt"><span className="pk">Message d’information<Help align="start" size={13} label="À propos du message d’information" text="Joué à l’appelant avant chaque enregistrement. Il faut le choisir avant d’activer l’enregistrement." /></span><b>{d.announce ?? 'Aucun message chargé'}</b>
             <select className="in" value="" onChange={(e) => e.target.value && run('ann', 'Message d’information enregistré', () => api(`${base}/rec/announce`, { method: 'PUT', body: { sound: e.target.value } }))} aria-label="Choisir le message d’information">
               <option value="">{d.sounds.length ? 'Choisir une annonce' : 'Ajoute d’abord une annonce dans Musiques et annonces'}</option>{d.sounds.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></span></div>
-        <div className="vgrid stg" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', marginBottom: 18 }}>{d.rules.map((r: any) => (
+        {d.rules.map((r: any) => (
           <button key={r.k} className={`node t-svc permN okN ${r.st === 'on' ? 'on' : r.st}`} disabled={busy === r.k || (!d.announce && r.st === 'off')} aria-pressed={r.st === 'on'}
             onClick={() => run(r.k, r.st === 'on' ? 'Enregistrement coupé' : 'Enregistrement activé', () => api(`${base}/rec/rules/${r.k}`, { method: 'PUT', body: { enabled: r.st !== 'on' } }))}>
             <span className="ni"><Mic size={15} /></span><span className="nt"><b>{r.l}</b>{!d.announce && r.st === 'off' && <small>Choisis d’abord le message d’information</small>}</span><span className="sw3"><i /></span><span className="pt">{r.st === 'on' ? 'Enregistrés' : r.st === 'part' ? 'Pour certains' : 'Non enregistrés'}</span></button>))}</div>

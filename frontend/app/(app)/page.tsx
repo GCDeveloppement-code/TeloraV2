@@ -3,6 +3,7 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Building2, ChevronRight, Eye, Loader2, Pencil, Plus, Search, Users } from 'lucide-react';
+import { Sheet } from '@/components/Sheet';
 import { prefetch, useApi } from '@/lib/cache';
 import { Toast, useTheme } from '@/components/AppRoot';
 import { useMe, type Partner } from '@/components/Shell';
@@ -79,13 +80,13 @@ function Espace() {
         {pview && <div className="banner"><Eye size={16} />Vue partenaire : informations internes masquées</div>}
         <div className="body">
           <section className="blk">
-            <div className="acth"><h2>Clients</h2>{gc && !form && partners.length > 0 && <button className="btn pri" onClick={() => setForm('client')}><Plus size={16} />Nouveau client</button>}</div>
-            {form === 'partner' && <PartnerForm onCancel={() => setForm(null)} onDone={(id, m) => { setForm(null); say(m); loadPartners(); setScope(id); }} />}
-            {form === 'editPartner' && sp && <PartnerForm key={sp.id} initial={{ id: sp.id, name: sp.name, color: sp.color, synapseId: sp.synapseId ?? '' }} onCancel={() => setForm(null)} onDone={(_, m) => { setForm(null); say(m); loadPartners(); }} />}
-            {form === 'client' && <ClientForm partners={sp ? [sp] : partners} onCancel={() => setForm(null)} onDone={(id, m) => { say(m); router.push(`/clients/${id}`); }} />}
+            <div className="acth"><h2>Clients</h2>{gc && partners.length > 0 && <button className="btn pri" onClick={() => setForm('client')}><Plus size={16} />Nouveau client</button>}</div>
+            {form === 'partner' && <Sheet title="Nouveau partenaire" onClose={() => setForm(null)}><PartnerForm onCancel={() => setForm(null)} onDone={(id, m) => { setForm(null); say(m); loadPartners(); setScope(id); }} /></Sheet>}
+            {form === 'editPartner' && sp && <Sheet title="Modifier le partenaire" onClose={() => setForm(null)}><PartnerForm key={sp.id} initial={{ id: sp.id, name: sp.name, color: sp.color, synapseId: sp.synapseId ?? '' }} onCancel={() => setForm(null)} onDone={(_, m) => { setForm(null); say(m); loadPartners(); }} /></Sheet>}
+            {form === 'client' && <Sheet title="Nouveau client" onClose={() => setForm(null)}><ClientForm partners={sp ? [sp] : partners} onCancel={() => setForm(null)} onDone={(id, m) => { say(m); router.push(`/clients/${id}`); }} /></Sheet>}
             {err && <p className="err">{err}</p>}
             {!clients && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de Wazo…</p>}
-            {clients && scoped.length === 0 && !form && (
+            {clients && scoped.length === 0 && (
               <div className="empty2"><Building2 size={22} />
                 <b>{partners.length === 0 ? 'Aucun partenaire pour l’instant' : sp ? `Aucun client chez ${sp.name}` : 'Aucun client pour l’instant'}</b>
                 {gc && <button className="btn pri" onClick={() => setForm(partners.length === 0 ? 'partner' : 'client')}><Plus size={16} />{partners.length === 0 ? 'Ajouter un partenaire' : 'Créer un client'}</button>}

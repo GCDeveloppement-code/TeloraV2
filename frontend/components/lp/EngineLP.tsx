@@ -2,7 +2,7 @@
 // Écrans du brouillon en « liste + panneau » : la liste reste à gauche, la fiche
 // de l'élément choisi s'ouvre dans le panneau de droite. Les données et les
 // actions viennent du moteur des services (V.sx), rien n'est dupliqué.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarClock, Hash, ListOrdered, Music, Play, Plus, Search, Square, Users, Voicemail, Workflow } from 'lucide-react';
 import { HorView, InspectorView, NumsView } from '@/components/services/views';
 import { LHead, LP, LRow } from './ListPanel';
@@ -92,10 +92,8 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
   const sel = rows.find((r) => idOf(r) === selId);
   const Icon = ICON[tab];
   // En arrivant sur l'écran, la première fiche s'ouvre : le panneau n'est jamais vide.
-  const opened = useRef('');
   useEffect(() => {
-    if (!mine && rows.length && opened.current !== tab) { opened.current = tab; rows[0].open(); }
-    if (mine) opened.current = tab;
+    if (!mine && rows.length) rows[0].open();
   }, [tab, mine, rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = ADD[tab];
   const steps = stepsFor(tab, sel, ed);
@@ -146,8 +144,7 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
 export function NumsLP({ V }: { V: any }) {
   const nu = V.sx.nu, rows: any[] = nu.rows || [];
   const cur = rows.find((r) => r.sel);
-  const done = useRef(false);
-  useEffect(() => { if (!done.current && !cur && rows.length) { done.current = true; rows[0].edit(); } }, [cur, rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!cur && rows.length) rows[0].edit(); }, [cur, rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return <LP panelKey={cur?.id ?? null}
     tool={<>
       <label className="lsrch"><Search size={15} /><input type="search" value={V.sx.q} onChange={V.sx.setQ} placeholder="Rechercher un numéro" aria-label="Rechercher un numéro" /></label>
@@ -157,7 +154,7 @@ export function NumsLP({ V }: { V: any }) {
     list={rows.map((n, i) => <LRow key={n.id} i={i} on={!!n.sel} mod={!!n.chg} onClick={() => { if (!n.sel) n.edit(); }} icon={<Hash size={17} />} title={<span className="mono">{n.num}</span>} sub={`${n.type} → ${n.l}`} />)}
     panel={cur ? <>
       <LHead big={<span className="lic big"><Hash size={21} /></span>} kind={cur.type} title={<span className="mono">{cur.num}</span>} state={<span className="st"><span className="dot ok" />{cur.l}</span>} />
-      <div className="lnums"><NumsView V={V} /></div></> : <p className="mute lnone">Choisis un numéro dans la liste.</p>} />;
+      <div className="lnums" data-pop-inline><NumsView V={V} /></div></> : <p className="mute lnone">Choisis un numéro dans la liste.</p>} />;
 }
 
 // Horaires : les jeux d'horaires à gauche, la semaine du jeu choisi dans le panneau.

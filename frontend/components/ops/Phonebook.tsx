@@ -4,6 +4,7 @@
 // afficher le nom de l'appelant sur les appels entrants.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookUser, Download, Loader2, Pencil, Phone, Plus, Search, Smartphone, Trash2, Upload, Users, X } from 'lucide-react';
+import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Help } from '@/components/Help';
@@ -89,13 +90,13 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
             <span className="ni"><BookUser size={16} /></span><span className="nt"><b>{b.name}</b><small>{b.count ?? '?'} contact{(b.count ?? 0) > 1 ? 's' : ''}{b.onPhones ? ' · sur les postes' : ' · pas encore sur les postes'}</small></span></button>))}
           {data.books.length === 0 && <p className="mute">Aucun annuaire partagé pour l’instant.</p>}
         </div>
-        {bookForm ? (
-          <form className="abf" onSubmit={saveBook}>
+        {bookForm && (<Sheet title="Nouvel annuaire" width={460} onClose={() => setBookForm(null)}>
+          <form className="abf acf" onSubmit={saveBook}>
             <input className="in" autoFocus maxLength={80} placeholder="Nom de l’annuaire" value={bookForm.name} onChange={(e) => setBookForm({ ...bookForm, name: e.target.value })} aria-label="Nom de l’annuaire" />
             <input className="in" maxLength={200} placeholder="Description (facultatif)" value={bookForm.description} onChange={(e) => setBookForm({ ...bookForm, description: e.target.value })} aria-label="Description" />
             <div className="acfa"><button type="button" className="btn ghost sm2" onClick={() => setBookForm(null)}>Annuler</button><button className="btn pri sm2" disabled={!bookForm.name.trim() || busy === 'book'}>{busy === 'book' ? <Loader2 size={14} className="spin" /> : null}{bookForm.uuid ? 'Renommer' : 'Créer'}</button></div>
-          </form>
-        ) : <button className="btn sm2" onClick={() => setBookForm({ name: '', description: '' })}><Plus size={14} />Nouvel annuaire</button>}
+          </form></Sheet>)}
+        <button className="btn sm2" onClick={() => setBookForm({ name: '', description: '' })}><Plus size={14} />Nouvel annuaire</button>
       </aside>
 
       <section className="abm">
@@ -119,11 +120,11 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
             {rep.errors.slice(0, 6).map((e) => <small key={e.line}>Ligne {e.line} : {e.error}</small>)}<button className="ico" onClick={() => setRep(null)} aria-label="Fermer"><X size={14} /></button></div>)}
 
           {form && (
-            <form className="acf abcf" onSubmit={saveContact}>
+            <Sheet title={(form as any).id ? 'Modifier le contact' : 'Nouveau contact'} onClose={() => setForm(null)}><form className="acf abcf" onSubmit={saveContact}>
               {([['firstname', 'Prénom'], ['lastname', 'Nom'], ['company', 'Société'], ['number', 'Téléphone'], ['mobile', 'Mobile'], ['email', 'E-mail']] as const).map(([k, l]) => (
                 <label className="fl" key={k}><span>{l}</span><input className="in" value={form[k]} maxLength={k === 'number' || k === 'mobile' ? 40 : 120} type={k === 'email' ? 'email' : 'text'} inputMode={k === 'number' || k === 'mobile' ? 'tel' : undefined} onChange={(e) => setForm({ ...form, [k]: e.target.value })} autoFocus={k === 'firstname'} /></label>))}
               <div className="acfa"><button type="button" className="btn ghost" onClick={() => setForm(null)}>Annuler</button><button className="btn pri" disabled={!valid || busy === 'c'}>{busy === 'c' ? <Loader2 size={15} className="spin" /> : null}{form.id ? 'Enregistrer' : 'Ajouter'}</button></div>
-            </form>)}
+            </form></Sheet>)}
 
           {!list ? <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Chargement…</p> : list.items.length === 0 ? <p className="mute">{q ? 'Aucun contact ne correspond.' : 'Aucun contact dans cet annuaire.'}</p> : (
             <div className="stg abc">{list.items.map((c) => (

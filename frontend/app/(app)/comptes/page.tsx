@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/cache';
 import { Toast } from '@/components/AppRoot';
@@ -96,7 +97,7 @@ function Comptes() {
         </div></div>
         <div className="body acb">
           <section className="blk">
-            <div className="acth"><h2>Tous les comptes</h2>{!form && me.kind === 'GC' && <button className="btn pri" onClick={() => setForm({ name: '', email: '', kind: 'GC', partnerId: '' })}><UserPlus size={16} />Ajouter un compte</button>}</div>
+            <div className="acth"><h2>Tous les comptes</h2>{me.kind === 'GC' && <button className="btn pri" onClick={() => setForm({ name: '', email: '', kind: 'GC', partnerId: '' })}><UserPlus size={16} />Ajouter un compte</button>}</div>
 
             {link && (
               <div className="alink" role="status">
@@ -107,7 +108,7 @@ function Comptes() {
                 <button className="ico" onClick={() => setLink(null)} aria-label="Fermer"><X size={16} /></button>
               </div>)}
 
-            {form && (
+            {form && (<Sheet title="Nouveau compte" onClose={() => setForm(null)}>
               <form className="acf" onSubmit={create}>
                 <div className="seg2" role="radiogroup" aria-label="Type de compte">
                   <button type="button" role="radio" aria-checked={form.kind === 'GC'} className={form.kind === 'GC' ? 'on' : ''} onClick={() => setForm({ ...form, kind: 'GC' })}><span className="mg gc">GC</span>Équipe GC<small>Voit tous les clients</small></button>
@@ -121,7 +122,7 @@ function Comptes() {
                   <button type="button" className="btn ghost" onClick={() => setForm(null)}>Annuler</button>
                   <button type="submit" className="btn pri" disabled={!okForm || !!busy}>{busy === 'new' ? <Loader2 size={15} className="spin" /> : <Plus size={15} />}Créer et obtenir le lien</button>
                 </div>
-              </form>)}
+              </form></Sheet>)}
 
             {err && <p className="err">{err}</p>}
             {!rows && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Chargement…</p>}

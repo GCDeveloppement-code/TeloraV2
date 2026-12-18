@@ -7,6 +7,7 @@ import {
   AlertTriangle, ArrowLeft, BarChart3, Building2, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, MapPin, Pencil, Phone,
   Map as MapIcon, RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
 } from 'lucide-react';
+import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { load, peek, useApi } from '@/lib/cache';
 import { Toast, useTheme } from '@/components/AppRoot';
@@ -198,6 +199,8 @@ function ClientView({ id }: { id: string }) {
   const pct = total ? Math.round((reg / total) * 100) : 0;
   const stCls = postes?.some((p) => p.st === 'off') ? 'bad' : postes?.some((p) => p.st === 'fail') ? 'warn' : 'ok';
   const blf = useMemo(() => (postes ?? []).filter((p) => sel && p.lineId !== sel.lineId && p.st !== 'none').slice(0, 6), [postes, sel]);
+  // Changer d'écran ramène en haut de la page : l'en-tête reste en place, le contenu repart du début.
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [s.tab]);
   if (!me) return null;
 
   const tab = s.tab as string;
@@ -263,8 +266,8 @@ function ClientView({ id }: { id: string }) {
             <button className="pvt2" onClick={() => setPview(!pview)}><Eye size={15} />Vue partenaire</button>
           </div>
         </div>
-        {edit && c && <div style={{ margin: '0 0 4px' }}><ClientForm partners={edit} initial={{ id: c.id, name: c.name, city: c.city, partnerId: c.partner.id, mainNumber: c.mainNumber ?? '', internalNote: c.internalNote ?? '', synapseId: c.synapseId ?? '' }}
-          onCancel={() => setEdit(null)} onDone={(_, m) => { setEdit(null); say(m); loadC(); loadLogs(); }} /></div>}
+        {edit && c && <Sheet title="Modifier le client" onClose={() => setEdit(null)}><ClientForm partners={edit} initial={{ id: c.id, name: c.name, city: c.city, partnerId: c.partner.id, mainNumber: c.mainNumber ?? '', internalNote: c.internalNote ?? '', synapseId: c.synapseId ?? '' }}
+          onCancel={() => setEdit(null)} onDone={(_, m) => { setEdit(null); say(m); loadC(); loadLogs(); }} /></Sheet>}
         {c?.synapseImport && c.synapseImport.warnings?.length > 0 && cfg?.draftBy === 'Synapse' && (
           <details className="syni"><summary><ExternalLink size={15} /><b>Importé de Synapse</b>{c.synapseImport.warnings.length} point{c.synapseImport.warnings.length > 1 ? 's' : ''} à reprendre avant de publier<ChevronRight size={14} className="chv2" /></summary>
             <ul>{c.synapseImport.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>)}
@@ -310,8 +313,8 @@ function ClientView({ id }: { id: string }) {
             {tab === 'postes' && (<>
               {!postes && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de Wazo…</p>}
               {err && <p className="err">{err}</p>}
-              {postes && <ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />}
-              {postes && me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}
+              {postes && <div className="pcards"><ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />
+              {me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}</div>}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && postes.length > 0 && (() => {
                 const warn = postes.filter((p) => p.st === 'off' || p.st === 'fail'), fine = postes.filter((p) => !(p.st === 'off' || p.st === 'fail'));
@@ -366,8 +369,8 @@ function ClientView({ id }: { id: string }) {
             </>) : <p className="mute">Aucune boîte vocale sur ce client.</p>)}
 
             {SX && tab === 'snd' && (<>
-              {s.up && (
-                <div className="hbe" style={{ marginBottom: 16 }}>
+              {s.up && (<Sheet title={s.up.replace ? 'Remplacer le fichier' : 'Ajouter un son'} width={480} onClose={() => setState({ up: null })}>
+                <div className="hbe">
                   <b>{s.up.replace ? 'Remplacer le fichier' : 'Ajouter un son'}</b>
                   <label className="hti"><span>Nom</span><input className="in" style={{ width: 200 }} value={s.up.name} onChange={(e) => setState({ up: { ...s.up, name: e.target.value } })} placeholder="Fermeture" /></label>
                   <span className="seg">{[['ann', 'Annonce'], ['moh', 'Musique d’attente']].map(([k, l]) => <button key={k} className={s.up.kind === k ? 'on' : ''} onClick={() => setState({ up: { ...s.up, kind: k } })}>{l}</button>)}</span>
@@ -375,7 +378,7 @@ function ClientView({ id }: { id: string }) {
                   <span className="ract"><button className="btn pri" disabled={!!s.upBusy} onClick={sendSound}>{s.upBusy ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={15} /></span> : <Upload size={15} />}Envoyer</button>
                     <button className="ib" onClick={() => setState({ up: null })} aria-label="Fermer"><X size={14} /></button></span>
                   <p className="mute" style={{ flexBasis: '100%', margin: 0, fontSize: 12 }}>WAV, 10 Mo au plus.</p>
-                </div>)}
+                </div></Sheet>)}
               <EngineLP V={V} tab="snd" />
             </>)}
 
