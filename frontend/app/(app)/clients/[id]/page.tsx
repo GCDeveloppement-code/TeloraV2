@@ -104,8 +104,9 @@ function ClientView({ id }: { id: string }) {
   useEffect(() => {
     if (prep == null) return;
     requestAnimationFrame(() => document.querySelector('.lpan')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setPrep(null); };
-    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+    // En capture : Échap ferme la préparation sans désélectionner le poste affiché avant.
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setPrep(null); } };
+    window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true);
   }, [prep == null]); // eslint-disable-line react-hooks/exhaustive-deps
   const pcard = useRef<HTMLElement>(null);
   const selId = sel?.lineId;
