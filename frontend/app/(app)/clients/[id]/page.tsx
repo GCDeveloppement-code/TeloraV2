@@ -23,10 +23,11 @@ import { RpsState } from '@/components/ops/RpsState';
 import { DeviceClock } from '@/components/ops/PostesClock';
 import { DeviceSettings, PhoneSettingsCard } from '@/components/ops/PostesSettings';
 import { Help } from '@/components/Help';
-import { FilesView, GrpView, HorView, InspectorView, NumsView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
+import { HorView, InspectorView, NumsView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
 import { PlanEditor } from '@/components/schema/PlanEditor';
 import { Lines } from '@/components/ops/Lines';
+import { EngineLP, LP_TABS, type LpTab } from '@/components/lp/EngineLP';
 import { Presence } from '@/components/ops/Presence';
 import { RiskAllow } from '@/components/ops/RiskAllow';
 import { UserForwards } from '@/components/ops/UserForwards';
@@ -333,14 +334,10 @@ function ClientView({ id }: { id: string }) {
                 </div>)}
             </>)}
 
-            {SX && tab === 'users' && <UsersView V={V} />}
+            {SX && LP_TABS.includes(tab) && tab !== 'snd' && <EngineLP V={V} tab={tab as LpTab} />}
             {SX && tab === 'plan' && <PlanEditor V={V} night={night} client={id} />}
             {SX && tab === 'nums' && <NumsView V={V} />}
             {SX && tab === 'hor' && <HorView V={V} />}
-            {SX && tab === 'grp' && <GrpView V={V} />}
-            {SX && tab === 'files' && <FilesView V={V} />}
-            {SX && tab === 'svi' && <SviView V={V} />}
-            {SX && tab === 'vm' && <VmView V={V} />}
 
             {SX && tab === 'vmopt' && (SX.vmo ? (<>
               <div className="vohead"><span className="node t-svc"><span className="ni"><Voicemail size={16} /></span><span className="nt"><span className="pk">Boîte réglée</span><b>{SX.vmo.name}</b><small className="mono">Boîte {SX.vmo.ext}</small></span></span>
@@ -366,7 +363,7 @@ function ClientView({ id }: { id: string }) {
                     <button className="ib" onClick={() => setState({ up: null })} aria-label="Fermer"><X size={14} /></button></span>
                   <p className="mute" style={{ flexBasis: '100%', margin: 0, fontSize: 12 }}>WAV, 10 Mo au plus.</p>
                 </div>)}
-              <SndView V={V} />
+              <EngineLP V={V} tab="snd" />
             </>)}
 
             {tab === 'jr' && (<>
@@ -388,7 +385,7 @@ function ClientView({ id }: { id: string }) {
         </div>
       </div>
 
-      {SX && <InspectorView V={V} />}
+      {SX && !LP_TABS.includes(tab) && <InspectorView V={V} />}
 
       <CmdPalette open={pal} onClose={() => setPal(false)} items={palItems} />
       <Toast text={toast} />

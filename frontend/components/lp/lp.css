@@ -1,0 +1,77 @@
+/* ===== Liste + panneau (refonte, maquette « Liste + panneau ») ===== */
+.app.app .lp{--lp-sf2:var(--hov);--lp-i3:color-mix(in srgb,var(--mute) 70%,var(--sf));--lp-accp:color-mix(in srgb,var(--acc) 16%,var(--sf));--lp-acct:color-mix(in srgb,var(--acc) 70%,var(--ink));display:flex;flex-direction:column;gap:12px;min-height:0}
+.app.app .ltool{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.app.app .lsrch{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--sf);color:var(--mute);flex:0 1 300px}
+.app.app .lsrch input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:14px;color:var(--ink)}
+.app.app .lcount{font-size:13px;color:var(--mute)}
+.app.app .lwrap{display:flex;gap:16px;align-items:flex-start;min-height:0}
+.app.app .llist{width:380px;flex:none;position:sticky;top:12px;max-height:calc(100vh - 210px);overflow:auto;scrollbar-width:thin;border:1px solid var(--line);border-radius:18px;background:var(--sf);padding:6px;display:flex;flex-direction:column;gap:2px}
+.app.app .lrow{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 12px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .18s;animation:up .34s cubic-bezier(.2,.8,.2,1) both}
+.app.app .lrow:hover{background:var(--lp-sf2)}
+.app.app .lrow.on{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 24%,transparent),color-mix(in srgb,var(--acc) 4%,transparent));box-shadow:inset 2px 0 0 var(--acc)}
+.app.app .lrow:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.app.app .lrow.mod .lmk{position:absolute;right:7px;top:8px;width:6px;height:6px;border-radius:50%;background:var(--acc);animation:lpop .3s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes lpop{0%{transform:scale(0)}60%{transform:scale(1.4)}100%{transform:none}}
+.app.app .lrow .av{width:32px;height:32px;flex:none;font-size:12px}
+.app.app .lic{width:34px;height:34px;flex:none;border-radius:10px;background:var(--lp-sf2);color:var(--mute);display:grid;place-items:center;transition:background .2s,color .2s}
+.app.app .lrow.on .lic{background:var(--lp-accp);color:var(--lp-acct)}
+.app.app .ltx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:18px}
+.app.app .ltx b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app.app .ltx small{font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app.app .lmono{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.app.app .lstk{display:flex;flex:none}
+.app.app .lstk .av{width:24px;height:24px;font-size:9.5px;border:2px solid var(--sf);margin-left:-7px;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.app.app .lstk .av:first-child{margin-left:0}
+.app.app .lrow:hover .lstk .av{transform:translateX(calc(var(--i) * 3px))}
+.app.app .lnone{padding:14px;margin:0}
+.app.app .lpan{flex:1;min-width:0;border:1px solid var(--line);border-radius:18px;background:var(--sf);overflow:hidden}
+.app.app .lpanin{animation:lpin .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lpin{from{opacity:0;transform:translateX(16px);filter:blur(3px)}}
+.app.app .lph{display:flex;align-items:center;gap:14px;padding:18px 24px 16px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 10%,transparent),transparent 55%)}
+.app.app .lph .av.big{width:46px;height:46px;font-size:15px}
+.app.app .lic.big{width:46px;height:46px;border-radius:13px;background:var(--lp-accp);color:var(--lp-acct)}
+.app.app .lph .pk{font-size:12px;color:var(--mute)}
+.app.app .lpt{font-family:var(--fd,inherit);font-size:21px;line-height:27px;font-weight:650}
+.app.app .lpar{padding:16px 24px 4px}
+.app.app .lsech{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.app.app .lbl{margin:0;font-size:12px;font-weight:600;color:var(--mute)}
+.app.app .ltest{height:28px;gap:6px}
+/* frise du parcours, rejouable */
+.app.app .ltl{position:relative;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.app.app .ltl::before{content:"";position:absolute;left:6px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--line)}
+.app.app .ltl .fill{position:absolute;left:6px;top:8px;width:2px;height:calc(100% - 16px);border-radius:2px;background:var(--grad,var(--acc));transform-origin:top;transform:scaleY(0)}
+.app.app .ltl.play .fill{animation:lfill var(--dur) linear both}
+@keyframes lfill{to{transform:scaleY(1)}}
+.app.app .lstp{position:relative;display:flex;align-items:center;gap:10px;min-height:28px;font-size:13.5px;color:var(--mute)}
+.app.app .lstp::before{content:"";position:absolute;left:-20px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--sf);border:2px solid var(--line);box-sizing:border-box}
+.app.app .lstp .t{width:112px;flex:none;font-size:12px;line-height:15px;color:var(--mute)}
+.app.app .lstp b{color:var(--ink);font-weight:500}
+.app.app .lstp.end b{color:var(--lp-acct)}
+.app.app .ltl.play .lstp{animation:llit .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--dl)}
+.app.app .ltl.play .lstp::before{animation:ldot .5s cubic-bezier(.34,1.56,.64,1) both;animation-delay:var(--dl)}
+@keyframes llit{0%{opacity:.3}30%{opacity:1;transform:translateX(4px)}100%{opacity:1;transform:none}}
+@keyframes ldot{0%{transform:scale(.6)}60%{transform:scale(1.45);background:var(--acc);border-color:var(--acc)}100%{background:var(--acc);border-color:var(--acc)}}
+/* fiche du moteur posée dans le panneau */
+.app.app .lped{margin:0;animation:none}
+.app.app .lped>.edw .edp{border:0;border-radius:0;box-shadow:none;background:none}
+.app.app .lped>.edw .edh{display:none}
+.app.app .lped>.edw .edb{grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:0 26px;padding:4px 24px 18px}
+.app.app .lped .eds{border-bottom:0;padding:14px 0 6px}
+.app.app .lped .eds h3{font-size:12px;font-weight:600;color:var(--mute);margin:0 0 8px}
+.app.app .lped .seg{position:relative;display:flex;padding:3px;border-radius:11px;background:var(--bg);border:1px solid var(--line)}
+.app.app .lped .seg button{flex:1;height:30px;border-radius:8px;transition:background .25s cubic-bezier(.34,1.56,.64,1),color .2s,box-shadow .25s}
+.app.app .lped .seg button.on{background:var(--lp-sf2);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.app.app .lped .edf{background:var(--sf);border-top:1px solid var(--line);padding:12px 24px}
+.app.app .lped .edfr>.btn:last-child{display:none}
+.app.app .lped .chip.pers{animation:up .3s cubic-bezier(.2,.8,.2,1) both}
+.app.app .lped .chip.add{transition:transform .2s cubic-bezier(.34,1.56,.64,1),background .2s}
+.app.app .lped .chip.add:hover{transform:translateY(-1px)}
+@media (max-width:1100px){.app.app .llist{width:300px}}
+@media (max-width:760px){
+  .app.app .lwrap{flex-direction:column}
+  .app.app .llist{width:auto;position:static;max-height:none}
+  .app.app .lpan{width:100%}
+  .app.app .lped>.edw .edb{grid-template-columns:1fr;padding:4px 14px 14px}
+  .app.app .lph,.app.app .lpar{padding-left:14px;padding-right:14px}
+}
+@media (prefers-reduced-motion:reduce){.app.app .lrow,.app.app .lpanin,.app.app .lstp,.app.app .ltl .fill{animation:none!important}}
