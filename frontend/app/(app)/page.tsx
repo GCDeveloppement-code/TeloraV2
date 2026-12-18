@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Building2, ChevronRight, Eye, Loader2, Pencil, Plus, Search, Users } from 'lucide-react';
-import { api } from '@/lib/api';
-import { AppRoot, Toast, useTheme } from '@/components/AppRoot';
+import { prefetch, useApi } from '@/lib/cache';
+import { Toast, useTheme } from '@/components/AppRoot';
 import { useMe, type Partner } from '@/components/Shell';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { UserBlock } from '@/components/RailParts';
@@ -16,11 +16,12 @@ interface ClientRow { id: string; name: string; city: string; partner: { id: str
 function Espace() {
   const me = useMe();
   const { pview, setPview } = useTheme();
-  const [partners, setPartners] = useState<Partner[]>([]);
-  const [clients, setClients] = useState<ClientRow[] | null>(null);
-  const [scope, setScope] = useState<string | null>(null);
-  const [q, setQ] = useState('');
-  const [err, setErr] = useState('');
+  const params = useSearchParams();
+  // Le partenaire choisi vit dans l'adresse (?p=) : la fiche client y ramène,
+  // et il est connu dès le premier rendu (pas d'éclair « Tous les clients »).
+  const scope = params.get('p');
+  const setScope = useCallback((id: string | null) => { window.history.replaceState(null, '', id ? `/?p=${encodeURIComponent(id)}` : '/'); }, []);
+  const [q, setQ] = useState(() => params.get('q') ?? '');
   const [form, setForm] = useState<null | 'partner' | 'editPartner' | 'client'>(null);
   const [toast, setToast] = useState('');
   const router = useRouter();
@@ -28,25 +29,10 @@ function Espace() {
   const openPal = useCallback(() => setPal(true), []);
   useCmdK(openPal);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
-  const loadPartners = () => api<Partner[]>('/partners').then(setPartners).catch(() => null);
-  // Le partenaire choisi vit dans l'adresse (?p=), pour que le fil d'Ariane d'une fiche client y ramène.
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const u = new URLSearchParams(window.location.search);
-    setScope(u.get('p')); setQ(u.get('q') ?? ''); setReady(true);
-  }, []);
-  useEffect(() => {
-    if (ready) window.history.replaceState(null, '', scope ? `/?p=${encodeURIComponent(scope)}` : '/');
-  }, [scope, ready]);
-
-  useEffect(() => {
-    if (!me) return;
-    loadPartners();
-    const load = () => api<ClientRow[]>('/clients').then(setClients).catch((e) => setErr(e.message));
-    load();
-    const t = setInterval(load, 15000);
-    return () => clearInterval(t);
-  }, [me]);
+  const { data: partners = [], reload: loadPartners } = useApi<Partner[]>(me ? '/partners' : null);
+  const { data: clients, error: err } = useApi<ClientRow[]>(me ? '/clients' : null, { every: 15000 });
+  // Survol ou focus d'un client : sa fiche est lue d'avance, elle s'ouvre déjà remplie.
+  const warm = (id: string) => { router.prefetch(`/clients/${id}`); prefetch(`/clients/${id}`); prefetch(`/clients/${id}/config`); prefetch(`/clients/${id}/postes`); };
 
   const scoped = useMemo(() => (clients ?? []).filter((c) => !scope || c.partner.id === scope), [clients, scope]);
   const list = useMemo(() => {
@@ -106,7 +92,7 @@ function Espace() {
               </div>)}
             {clients && scoped.length > 0 && list.length === 0 && <p className="mute">Aucun client ne correspond à « {q} ».</p>}
             <div className="stg">{list.map((c) => (
-              <Link key={c.id} href={`/clients/${c.id}`} className="crow">
+              <Link key={c.id} href={`/clients/${c.id}`} className="crow" onMouseEnter={() => warm(c.id)} onFocus={() => warm(c.id)}>
                 <span><b>{c.name}</b><small>{c.city} · {c.partner.name}</small></span>
                 <span className="num mute">{c.reg} / {c.total} postes</span>
                 <span className="st" style={{ fontSize: 12.5 }}><span className={`dot ${!c.wazoOk ? 'fail' : c.off ? 'off' : c.fail ? 'fail' : 'ok'}`} />{!c.wazoOk ? 'Wazo injoignable' : c.off ? `${c.off} poste${c.off > 1 ? 's' : ''} hors ligne` : c.fail ? `${c.fail} à provisionner` : 'Tout est enregistré'}</span>
@@ -116,7 +102,7 @@ function Espace() {
           <section className="blk"><h2>À traiter</h2>
             {clients && alerts.length === 0 && <p className="mute">Rien à traiter, tout est enregistré.</p>}
             <div className="stg">{alerts.map((c) => (
-              <Link key={c.id} href={`/clients/${c.id}`} className="al" style={{ color: 'inherit', textDecoration: 'none' }}>
+              <Link key={c.id} href={`/clients/${c.id}`} className="al" onMouseEnter={() => warm(c.id)} onFocus={() => warm(c.id)} style={{ color: 'inherit', textDecoration: 'none' }}>
                 <span className={`dot ${c.off ? 'off' : 'fail'}`} />
                 <span><b>{c.name}</b><small>{!c.wazoOk ? 'Wazo injoignable' : [c.off && `${c.off} poste${c.off > 1 ? 's' : ''} hors ligne`, c.fail && `${c.fail} à provisionner`].filter(Boolean).join(' · ')}</small></span>
               </Link>))}</div>
@@ -129,4 +115,4 @@ function Espace() {
   );
 }
 
-export default function Page() { return <AppRoot extra="sc-all br-gc"><Espace /></AppRoot>; }
+export default function Page() { return <Suspense fallback={null}><Espace /></Suspense>; }

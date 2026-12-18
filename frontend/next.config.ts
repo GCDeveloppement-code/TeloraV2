@@ -15,6 +15,9 @@ const csp = [
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // Les écrans déjà vus ou lus d'avance restent dans le cache du routeur :
+  // revenir en arrière ne redemande rien au serveur.
+  experimental: { staleTimes: { dynamic: 180, static: 300 } },
   async headers() {
     return [{ source: '/(.*)', headers: [{ key: 'Content-Security-Policy', value: csp }] }];
   },

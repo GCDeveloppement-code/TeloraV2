@@ -3,9 +3,11 @@
 // renvoyer un lien d'accès, désactiver. Chaque action est tracée côté serveur.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
 import { api } from '@/lib/api';
-import { AppRoot, Toast } from '@/components/AppRoot';
+import { useApi } from '@/lib/cache';
+import { Toast } from '@/components/AppRoot';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { UserBlock } from '@/components/RailParts';
 import { hueOf, initials, useMe, type Partner } from '@/components/Shell';
@@ -17,13 +19,10 @@ const when = (d: string | null) => (d ? new Date(d).toLocaleString('fr-FR', { da
 function Comptes() {
   const me = useMe();
   const [pal, setPal] = useState(false);
-  const [cls, setCls] = useState<{ id: string; name: string; city: string; partner: { name: string } }[] | null>(null);
+  const { data: cls } = useApi<{ id: string; name: string; city: string; partner: { name: string } }[]>(pal ? '/clients' : null, { fresh: 60000 });
+  const router = useRouter();
   const openPal = useCallback(() => setPal(true), []);
   useCmdK(openPal);
-  useEffect(() => { if (pal && !cls) api<any[]>('/clients').then(setCls).catch(() => setCls([])); }, [pal, cls]);
-  const [rows, setRows] = useState<Account[] | null>(null);
-  const [partners, setPartners] = useState<Partner[]>([]);
-  const [err, setErr] = useState('');
   const [q, setQ] = useState('');
   const [form, setForm] = useState<{ name: string; email: string; kind: 'GC' | 'PARTNER'; partnerId: string } | null>(null);
   const [busy, setBusy] = useState('');
@@ -32,8 +31,10 @@ function Comptes() {
   const [toast, setToast] = useState('');
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
 
-  const load = useCallback(() => api<Account[]>('/accounts').then(setRows).catch((e) => setErr(e.status === 403 ? 'Cette page est réservée aux équipes GC.' : e.message)), []);
-  useEffect(() => { if (!me) return; load(); api<Partner[]>('/partners').then(setPartners).catch(() => null); }, [me, load]);
+  const acc = useApi<Account[]>(me ? '/accounts' : null);
+  const rows = acc.data ?? null, load = acc.reload;
+  const err = acc.status === 403 ? 'Cette page est réservée aux équipes GC.' : acc.error ?? '';
+  const { data: partners = [] } = useApi<Partner[]>(me ? '/partners' : null);
 
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -72,8 +73,8 @@ function Comptes() {
 
   if (!me) return null;
   const palItems: CmdItem[] = [
-    { kind: 'Page', t: 'Tous les clients', go: () => { window.location.href = '/'; } },
-    ...(cls ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}`, go: () => { window.location.href = `/clients/${c.id}`; } })),
+    { kind: 'Page', t: 'Tous les clients', go: () => router.push('/') },
+    ...(cls ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}`, go: () => router.push(`/clients/${c.id}`) })),
   ];
   const okForm = form && form.name.trim().length >= 2 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) && (form.kind === 'GC' || form.partnerId);
   return (
@@ -145,4 +146,4 @@ function Comptes() {
   );
 }
 
-export default function Page() { return <AppRoot extra="sc-all br-gc"><Comptes /></AppRoot>; }
+export default function Page() { return <Comptes />; }

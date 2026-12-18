@@ -1,23 +1,30 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { clearCache } from '@/lib/cache';
 
 export interface Me { id: string; name: string; kind: 'GC' | 'PARTNER'; mfaPassed: boolean }
 export interface Partner { id: string; name: string; color: string; synapseId?: string | null; _count: { clients: number } }
 
-export function useMe() {
+// La session est lue une seule fois, dans la mise en page commune aux écrans :
+// passer d'un écran à l'autre ne la relit pas.
+const MeCtx = createContext<Me | null>(null);
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     api<Me>('/auth/me').then((m) => (m.mfaPassed ? setMe(m) : router.replace('/login?step=code'))).catch(() => router.replace('/login'));
   }, [router]);
-  return me;
+  return <MeCtx.Provider value={me}>{children}</MeCtx.Provider>;
 }
+
+export const useMe = () => useContext(MeCtx);
 
 export function useLogout() {
   const router = useRouter();
-  return async () => { await api('/auth/logout', { method: 'POST', body: {} }).catch(() => null); router.replace('/login'); };
+  return async () => { await api('/auth/logout', { method: 'POST', body: {} }).catch(() => null); clearCache(); router.replace('/login'); };
 }
 
 export const initials = (n: string) => n.split(/\s+/).filter((x) => x && !['Dr', 'Me'].includes(x)).map((x) => x.charAt(0)).join('').slice(0, 2).toUpperCase() || '?';

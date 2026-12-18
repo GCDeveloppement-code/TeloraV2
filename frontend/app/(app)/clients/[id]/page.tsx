@@ -1,12 +1,14 @@
 'use client';
 import { Fragment, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BarChart3, Building2, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, MapPin, Pencil, Phone,
   RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { AppRoot, Toast, useTheme } from '@/components/AppRoot';
+import { load, peek, useApi } from '@/lib/cache';
+import { Toast, useTheme } from '@/components/AppRoot';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { SubTabs, UserBlock } from '@/components/RailParts';
 import { useMe, type Partner } from '@/components/Shell';
@@ -63,10 +65,19 @@ const groupOf = (tab: string) => ITEMS.find((g) => g[3].some((x) => x[0] === tab
 function ClientView({ id }: { id: string }) {
   const me = useMe();
   const { pview, setPview, night } = useTheme();
-  const [c, setC] = useState<Client | null>(null);
-  const [postes, setPostes] = useState<Poste[] | null>(null);
-  const [logs, setLogs] = useState<Log[] | null>(null);
-  const [cfg, setCfg] = useState<CfgResp | null>(null);
+  // Lectures en cache : une fiche déjà ouverte (ou lue d'avance au survol dans
+  // l'accueil) s'affiche tout de suite, puis se met à jour en arrière-plan.
+  const cfgKey = `/clients/${id}/config`;
+  const { data: c0, error: cErr, status: cSt, reload: loadC } = useApi<Client>(me ? `/clients/${id}` : null);
+  const c = c0 ?? null;
+  const { data: postes0, error: pErr, reload: loadPostes } = useApi<Poste[]>(me ? `/clients/${id}/postes` : null, { every: 15000 });
+  const postes = postes0 ?? null;
+  const { data: logs0, reload: loadLogs } = useApi<Log[]>(me ? `/audit?clientId=${id}` : null);
+  const logs = logs0 ?? null;
+  // En attendant la fiche : nom, ville et partenaire repris de la liste de l'accueil.
+  const [row] = useState(() => peek<{ id: string; name: string; city: string; mainNumber: string | null; partner: Client['partner'] }[]>('/clients')?.find((x) => x.id === id) ?? null);
+  const hd = c ?? row;
+  const [cfg, setCfg] = useState<CfgResp | null>(() => peek<CfgResp>(cfgKey) ?? null);
   const [cfgErr, setCfgErr] = useState('');
   const [sel, setSel] = useState<Poste | null>(null);
   const pcard = useRef<HTMLElement>(null);
@@ -82,15 +93,16 @@ function ClientView({ id }: { id: string }) {
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<Partner[] | null>(null);
   // État des écrans « services » : mêmes clés que la maquette.
-  const [s, setS] = useState<any>({ tab: 'ov', view: 'sch', draft: null });
+  const [s, setS] = useState<any>(() => ({ tab: 'ov', view: 'sch', draft: peek<CfgResp>(cfgKey)?.draft ?? null }));
+  const seeded = useRef(s.draft);
   const setState = useCallback((u: any) => setS((st: any) => { const p = typeof u === 'function' ? u(st) : u; return p ? { ...st, ...p } : st; }), []);
   const fileRef = useRef<HTMLInputElement>(null);
   // Palette « Aller à » : la liste des clients n'est lue qu'à la première ouverture.
   const [pal, setPal] = useState(false);
-  const [others, setOthers] = useState<{ id: string; name: string; city: string; partner: { name: string } }[] | null>(null);
+  const { data: others } = useApi<{ id: string; name: string; city: string; partner: { name: string } }[]>(pal ? '/clients' : null, { fresh: 60000 });
+  const router = useRouter();
   const openPal = useCallback(() => setPal(true), []);
   useCmdK(openPal);
-  useEffect(() => { if (pal && !others) api<any[]>('/clients').then(setOthers).catch(() => setOthers([])); }, [pal, others]);
   const saveT = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); }, []);
@@ -99,18 +111,15 @@ function ClientView({ id }: { id: string }) {
     const r = document.querySelector<HTMLElement>('.rail'); const m = r?.querySelector<HTMLElement>('.mi.on');
     if (r && m && r.scrollWidth > r.clientWidth) r.scrollTo({ left: r.scrollLeft + m.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - m.offsetWidth) / 2, behavior: 'smooth' });
   }, [s.tab]);
-  const loadPostes = useCallback(() => api<Poste[]>(`/clients/${id}/postes`).then((p) => { setPostes(p); setSel((x) => (x ? p.find((y) => y.lineId === x.lineId) ?? null : null)); }).catch((e) => setErr(e.message)), [id]);
-  const loadC = useCallback(() => api<Client>(`/clients/${id}`).then(setC).catch((e) => setErr(e.status === 404 ? 'Client introuvable.' : e.message)), [id]);
-  const loadLogs = useCallback(() => api<Log[]>(`/audit?clientId=${id}`).then(setLogs).catch(() => null), [id]);
-  const loadCfg = useCallback(() => api<CfgResp>(`/clients/${id}/config`).then((r) => { setCfg(r); setCfgErr(''); setState({ draft: r.draft }); }).catch((e) => setCfgErr(e.message)), [id, setState]);
-
-  useEffect(() => {
-    if (!me) return;
-    loadC();
-    loadPostes(); loadLogs(); loadCfg();
-    const t = setInterval(loadPostes, 15000);
-    return () => clearInterval(t);
-  }, [me, id, loadC, loadPostes, loadLogs, loadCfg]);
+  useEffect(() => { if (postes) setSel((x) => (x ? postes.find((y) => y.lineId === x.lineId) ?? null : null)); }, [postes]);
+  // `keep` : au premier chargement, ne pas écraser un brouillon déjà touché
+  // pendant que la version en cache était affichée.
+  const loadCfg = useCallback((keep = false) => load<CfgResp>(cfgKey).then((r) => {
+    setCfg(r); setCfgErr('');
+    setState((st: any) => (keep && st.draft !== seeded.current ? null : { draft: r.draft }));
+  }).catch((e) => setCfgErr(e.message)), [cfgKey, setState]);
+  useEffect(() => { if (me) loadCfg(true); }, [me, loadCfg]);
+  useEffect(() => { setErr(cSt === 404 ? 'Client introuvable.' : cErr || pErr || ''); }, [cSt, cErr, pErr]);
   const openEdit = () => api<Partner[]>('/partners').then(setEdit).catch((e) => say(e.message));
 
   async function act(p: Poste, action: 'synchronize' | 'autoprov') {
@@ -201,7 +210,7 @@ function ClientView({ id }: { id: string }) {
   const palItems: CmdItem[] = [
     ...grFor(isGc).flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
     ...(postes ?? []).map((p) => ({ kind: 'Poste', t: `${p.ext} ${p.who}`, s: [p.model, p.mac].filter(Boolean).join(' · '), go: () => { go('postes'); setSel(p); } })),
-    ...(others ?? []).filter((o) => o.id !== id).map((o) => ({ kind: 'Client', t: o.name, s: `${o.partner.name}, ${o.city}`, go: () => { window.location.href = `/clients/${o.id}`; } })),
+    ...(others ?? []).filter((o) => o.id !== id).map((o) => ({ kind: 'Client', t: o.name, s: `${o.partner.name}, ${o.city}`, go: () => router.push(`/clients/${o.id}`) })),
   ];
   const needsCfg = ['users', 'plan', 'nums', 'hor', 'grp', 'files', 'svi', 'vm', 'vmopt', 'snd', 'backup', 'ov'].includes(tab);
   // Les fiches posées dans la page (fente ied-slot) ne décalent pas le contenu : seul le volet latéral le fait.
@@ -212,9 +221,9 @@ function ClientView({ id }: { id: string }) {
   return (
     <div className={`cl scr cp-${c?.partner.id ?? ''} ${dyn}`} style={pview && c ? ({ ['--acc' as any]: c.partner.color } as React.CSSProperties) : undefined}>
       <nav className="rail" aria-label="Menu Wazo du client">
-        <Link href="/" className="sbl" aria-label="Accueil Telora"><Lockup /></Link>
-        <Link href={c ? `/?p=${c.partner.id}` : '/'} className="back"><ArrowLeft size={15} />Espace {c?.partner.name ?? ''}</Link>
-        <div className="cid"><span className="mg2" style={{ background: c?.partner.color }}>{c?.partner.name.charAt(0) ?? '·'}</span><span><b>{c?.name ?? '…'}</b><small>{c ? <Link href={`/?p=${c.partner.id}&q=${encodeURIComponent(c.city)}`} title={`Les clients de ${c.partner.name} à ${c.city}`}>{c.city}</Link> : null}{(c?.sites?.length ?? 0) > 1 ? ` · ${c!.sites.length} sites` : ''}</small></span></div>
+        <Link href="/" prefetch className="sbl" aria-label="Accueil Telora"><Lockup /></Link>
+        <Link href={hd ? `/?p=${hd.partner.id}` : '/'} prefetch className="back"><ArrowLeft size={15} />Espace {hd?.partner.name ?? ''}</Link>
+        <div className="cid"><span className="mg2" style={{ background: hd?.partner.color }}>{hd?.partner.name.charAt(0) ?? '·'}</span><span><b>{hd?.name ?? '…'}</b><small>{hd ? <Link href={`/?p=${hd.partner.id}&q=${encodeURIComponent(hd.city)}`} title={`Les clients de ${hd.partner.name} à ${hd.city}`}>{hd.city}</Link> : null}{(c?.sites?.length ?? 0) > 1 ? ` · ${c!.sites.length} sites` : ''}</small></span></div>
         <CmdButton onClick={openPal} />
         {grFor(me.kind === 'GC').map(([head, items]) => (
           <div key={head} style={{ display: 'contents' }}>
@@ -232,7 +241,7 @@ function ClientView({ id }: { id: string }) {
             <div className="cht"><h1>{G[1]}</h1>{sub[2] && <Mode k={sub[2]} />}</div>
             <div className="chs">
               <span className={`chi st-${stCls}`}><span className={`dot ${stCls === 'ok' ? 'ok' : stCls === 'bad' ? 'off' : 'fail'}`} /><span>{postes ? <><span className="num">{reg}</span> postes sur <span className="num">{total}</span> enregistrés</> : 'Lecture des postes…'}</span></span>
-              <span className="chi">Numéro principal <b className="mono">{c?.mainNumber ?? '-'}</b></span>
+              <span className="chi">Numéro principal <b className="mono">{hd?.mainNumber ?? '-'}</b></span>
               <span className="chi">Utilisateurs <b className="num">{cfg?.published.users.length ?? '…'}</b></span>
             </div>
           </div>
@@ -396,5 +405,5 @@ function Seg({ l, o }: { l: string; o: any[] }) {
 
 export default function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  return <AppRoot extra="sc-all br-gc"><ClientView id={id} /></AppRoot>;
+  return <ClientView id={id} />;
 }
