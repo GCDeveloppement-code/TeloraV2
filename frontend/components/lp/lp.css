@@ -114,3 +114,6 @@
 .app.app .lpan .laud{width:100%}
 .app.app .lasg{display:flex;flex-direction:column;gap:12px}
 .app.app .lph .btn.sm2{flex:none}
+.app.app .lp.narrow .llist{width:250px}
+.app.app .kpan{padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;min-width:0;overflow-x:auto}
+.app.app .kpan>.flow{margin:0}

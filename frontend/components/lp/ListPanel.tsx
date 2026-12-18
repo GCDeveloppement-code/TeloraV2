@@ -4,9 +4,9 @@ import { Search } from 'lucide-react';
 import { hueOf, iniOf } from '@/components/services/engine';
 import './lp.css';
 
-export function LP({ tool, list, panel, panelKey }: { tool?: React.ReactNode; list: React.ReactNode; panel: React.ReactNode; panelKey?: string | number | null }) {
+export function LP({ tool, list, panel, panelKey, narrow }: { tool?: React.ReactNode; list: React.ReactNode; panel: React.ReactNode; panelKey?: string | number | null; narrow?: boolean }) {
   return (
-    <div className="lp">
+    <div className={`lp ${narrow ? 'narrow' : ''}`}>
       {tool && <div className="ltool">{tool}</div>}
       <div className="lwrap">
         <div className="llist" role="listbox" aria-label="Liste">{list}</div>
