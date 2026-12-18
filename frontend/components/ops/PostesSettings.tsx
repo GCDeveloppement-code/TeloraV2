@@ -70,10 +70,8 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
   const [d, setD] = useState<any>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sy, setSy] = useState<{ state: string; err?: string | null } | null>(null);
   const base = `/clients/${id}/devices/${deviceId}/settings`;
-  useEffect(() => { setD(null); setSy(null); setOpen(false); loadCat(id).then(setCat).catch(() => null); api(base).then(setD).catch(() => setD(null)); }, [base, id]);
-  useEffect(() => { const f = () => api<any>(`/clients/${id}/devices/${deviceId}/sync`).then(setSy).catch(() => null); f(); const t = setInterval(f, sy?.state === 'envoye' ? 3000 : 8000); return () => clearInterval(t); }, [id, deviceId, sy?.state === 'envoye']); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setD(null); setOpen(false); loadCat(id).then(setCat).catch(() => null); api(base).then(setD).catch(() => setD(null)); }, [base, id]);
   if (!cat || !d) return null;
   const n = count(d.own);
 
@@ -81,7 +79,7 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
     setBusy(true);
     try {
       const r = await api<any>(base, { method: 'PUT', body: { ...l, apply } });
-      setD(r); setSy(r.sync ?? null); setOpen(false); onDone?.();
+      setD(r); setOpen(false); onDone?.();
       say(apply === 'now' ? (r.sent ? 'Réglages envoyés au poste' : 'Enregistré, mais l’envoi au poste a échoué : redémarre-le ou relance son autoprovisioning') : 'Réglages enregistrés : le poste les recevra cette nuit');
     } catch (e: any) { say(e.message); }
     setBusy(false);
@@ -90,8 +88,7 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
   return (
     <section className="dacc pst-dev">
       <h4><Cpu size={15} />Réglages du poste</h4>
-      <dl className="dl2"><dt>Propres au poste</dt><dd>{n === 0 ? <span className="mute">Aucun, réglages du client</span> : `${n} réglage${n > 1 ? 's' : ''}`}</dd>
-        {sy && sy.state !== 'aucun' && <><dt>Envoi</dt><dd><SyncState s={sy} /></dd></>}</dl>
+      <dl className="dl2"><dt>Propres au poste</dt><dd>{n === 0 ? <span className="mute">Aucun, réglages du client</span> : `${n} réglage${n > 1 ? 's' : ''}`}</dd></dl>
       <div className="dacb"><button className="btn sm2" disabled={d.waiting} onClick={() => setOpen(true)}><SlidersHorizontal size={14} />Régler ce poste</button></div>
       {open && <SettingsEd cat={cat} title={`Réglages du poste ${d.mac}`} sub={<span className="rk-sub"><span className="pk">{d.model || 'Poste'}</span>{d.version && <span className="mute mono">{d.version}</span>}</span>}
         mine={d.own} up={d.client} brand={d.brand} busy={busy} close={() => setOpen(false)} save={save} />}
@@ -181,15 +178,6 @@ function Dlg({ icon, title, sub, close, foot, children }: { icon: React.ReactNod
         <footer className="pst-df">{foot}</footer>
       </div>
     </div>, document.querySelector('.app') ?? document.body);
-}
-
-const STATE: Record<string, { l: string; ok?: boolean; bad?: boolean }> = {
-  attente: { l: 'En attente (cette nuit)' }, envoye: { l: 'Envoyé, en attente du poste' }, recharge: { l: 'Rechargé', ok: true },
-  pas_recharge: { l: 'Pas rechargé', bad: true }, echec: { l: 'Échec de l’envoi', bad: true },
-};
-export function SyncState({ s }: { s: { state: string; err?: string | null } | null }) {
-  const m = s && STATE[s.state]; if (!m) return null;
-  return <span className={`chip pst-st ${m.ok ? 'ok' : m.bad ? 'bad' : ''}`} title={s?.err ?? undefined}>{m.ok ? <CheckCircle2 size={12} /> : m.bad ? <XCircle size={12} /> : <Moon size={12} />}{m.l}</span>;
 }
 
 function FieldS({ f, v, upv, put }: { f: F; v: string; upv?: string; put: (k: string, v: string) => void }) {

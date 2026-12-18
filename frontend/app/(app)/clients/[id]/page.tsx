@@ -375,7 +375,7 @@ function ClientView({ id }: { id: string }) {
                         </div></LSec>
                         {cur.borne && me.kind === 'GC' && <LSec wide label="Borne DECT"><BorneSchema id={id} deviceId={cur.deviceId} say={say} sync={cur.sync} lineSt={Object.fromEntries(postes.filter((p) => p.deviceId === cur.deviceId).map((p) => [p.lineId, p.st]))} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
                         <LSec><DeviceClock id={id} deviceId={cur.deviceId} /></LSec>
-                        {me.kind === 'GC' && <LSec><DeviceSettings id={id} deviceId={cur.deviceId} say={say} onDone={loadLogs} /></LSec>}
+                        {me.kind === 'GC' && <LSec><DeviceSettings id={id} deviceId={cur.deviceId} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
                         {me.kind === 'GC' && <LSec><DeviceAccess id={id} deviceId={cur.deviceId} say={say} /></LSec>}
                         {me.kind === 'GC' && <LSec><RpsState id={id} deviceId={cur.deviceId} say={say} /></LSec>}
                         {me.kind === 'GC' && <LSec wide><DeviceLifecycle id={id} deviceId={cur.deviceId} mac={cur.mac} ext={cur.ext} lineId={cur.lineId} borne={cur.borne} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
