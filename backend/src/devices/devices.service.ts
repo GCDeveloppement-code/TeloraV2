@@ -8,9 +8,10 @@ import type { AuthUser } from '../auth/auth.types';
 import { provisioningKey } from './tenant-net';
 import { clockRaw, withClock, zoneOf } from './clock';
 import { effectiveCreds, ensureClientCfg, withClientParent } from './provd-chain';
-import { deviceInfo, modelById, modelLabel } from './models.catalog';
+import { deviceInfo, modelById, modelLabel, phoneInfo } from './models.catalog';
+import { checkDect, dectCfg, isDm, readDect } from './dect';
 import { applySlot, capacity, planSlot, refuseRole } from './line-slots';
-import { EXTRA, META, STD_KEYS } from './phone-settings';
+import { applyLevel, DECT, EXTRA, META, readLevel, STD_KEYS } from './phone-settings';
 import { RpsService } from '../rps/rps.service';
 
 // Maintenance des postes physiques.
@@ -147,12 +148,15 @@ export class DevicesService {
   }
 
   // Préparation depuis le stock : MAC (+ numéro de série), et la ligne si on la connaît déjà.
-  async prepare(user: AuthUser, id: string, b: { mac: string; sn?: string; model?: string; lineId?: number }, ip: string) {
+  async prepare(user: AuthUser, id: string, b: { mac: string; sn?: string; model?: string; lineId?: number; handsets?: unknown[]; bases?: unknown[] }, ip: string) {
     this.gc(user);
     // Une base radio dépend de son DM, un combiné de sa borne : ni l'un ni l'autre ne se prépare.
     const known = b.model?.trim() ? modelById(b.model.trim()) : null;
     if (known?.role === 'base') throw new BadRequestException(`${modelLabel(known)} est une base radio : prépare le DECT Manager, il la gère`);
     if (known?.role === 'combine') throw new BadRequestException(`${modelLabel(known)} est un combiné : prépare la borne, il s’y appaire`);
+    // Borne : combinés et bases vérifiés avant de créer quoi que ce soit dans Wazo.
+    const borne = known?.role === 'borne' && (b.handsets?.length || b.bases?.length) ? { handsets: b.handsets ?? [], bases: b.bases ?? [] } : null;
+    if (borne) checkDect(phoneInfo(modelLabel(known!)), borne);
     const x = await this.ctx(user, id, ip); const mac = normMac(b.mac);
     const exist = (await this.wazo.get<any>(`/confd/1.1/devices?search=${encodeURIComponent(mac)}&recurse=true`, x.t).catch(() => null))?.items?.find((d: any) => d.mac === mac);
     if (exist) throw new ConflictException('Ce poste est déjà déclaré dans Wazo');
@@ -162,7 +166,10 @@ export class DevicesService {
     else dev = await this.wazo.post<any>('/confd/1.1/devices', { mac, ...(b.sn?.trim() ? { sn: b.sn.trim().slice(0, 64) } : {}), ...(b.model?.trim() ? { description: (modelById(b.model.trim()) ? modelLabel(modelById(b.model.trim())!) : b.model.trim()).slice(0, 80) } : {}) }, x.t);
     await this.secure(user, id, dev.id, ip, true);
     let who = '';
-    if (b.lineId) {
+    if (borne) {
+      const r = await this.saveBorne(user, id, dev.id, borne, ip, true);
+      who = ` avec ${r.handsets.filter((h) => h.lineId).length} combiné(s)${r.radio.length ? ` et ${r.radio.length} base(s)` : ''}`;
+    } else if (b.lineId) {
       const line = await this.wazo.get<any>(`/confd/1.1/lines/${b.lineId}`, x.t).catch(() => { throw new NotFoundException('Ligne introuvable'); });
       if (line.device_id) throw new BadRequestException('Cette ligne a déjà un poste');
       await applySlot(this.wazo, x.t, line, dev.id, await planSlot(this.wazo, x.t, dev, line.id));
@@ -171,7 +178,83 @@ export class DevicesService {
     await this.log(x, 'Poste préparé depuis le stock', `${mac}${b.sn ? ` (n° ${b.sn})` : ''}${who}`);
     // Enregistrement au RPS en arrière-plan : ne bloque ni n'échoue la préparation.
     void this.rps?.syncDevice(x.id, dev.id, { id: user.id, name: user.name, ip });
-    return { id: dev.id, mac, assigned: !!b.lineId };
+    return { id: dev.id, mac, assigned: !!b.lineId || !!borne };
+  }
+
+  // ===== Borne DECT : un combiné par compte, et les bases radio d'un DECT Manager =====
+  private lineView = (l: any) => ({ lineId: Number(l.id), ext: String(l.extensions?.[0]?.exten ?? ''), who: l.users?.[0] ? `${l.users[0].firstname ?? ''} ${l.users[0].lastname ?? ''}`.trim() : 'Ligne libre' });
+  private async borneLines(x: Ctx, deviceId: string) {
+    const all: any[] = (await this.wazo.get<any>('/confd/1.1/lines?recurse=false', x.t))?.items ?? [];
+    // La liste ne donne pas toujours la position : chaque ligne de la borne est relue.
+    const on: any[] = await Promise.all(all.filter((l) => l.device_id === deviceId).map((l) => this.wazo.get<any>(`/confd/1.1/lines/${l.id}`, x.t).then((f) => ({ ...l, ...f }), () => l)));
+    return { all, on };
+  }
+
+  async borne(user: AuthUser, id: string, deviceId: string) {
+    this.gc(user);
+    const x = await this.ctx(user, id); const d = await this.device(x, deviceId);
+    const i = deviceInfo(d);
+    if (i.role !== 'borne') throw new BadRequestException('Ce poste n’est pas une borne DECT');
+    const { all, on } = await this.borneLines(x, deviceId);
+    const dect = readDect((await this.ownConfig(d, deviceId))?.raw_config);
+    const byPos = new Map(on.map((l) => [Number(l.position) || 1, l]));
+    const count = Math.max(dect.handsets.length, 0, ...byPos.keys());
+    const handsets = Array.from({ length: count }, (_, k) => {
+      const l = byPos.get(k + 1);
+      return { n: k + 1, ...(dect.handsets[k] ?? { model: '', ipui: '' }), ...(l ? this.lineView(l) : { lineId: null, ext: '', who: '' }) };
+    });
+    return { name: i.name, mac: d.mac ?? '', lines: i.lines, bases: i.bases, ipui: i.ipui, dm: isDm(i), handsets, radio: dect.bases, free: all.filter((l) => !l.device_id).map(this.lineView) };
+  }
+
+  // Enregistre la borne : lignes posées sur leur compte (combiné n = position n), combinés
+  // et bases écrits dans la configuration propre de la borne, puis resynchronisation.
+  async saveBorne(user: AuthUser, id: string, deviceId: string, b: { handsets?: unknown; bases?: unknown }, ip: string, internal = false) {
+    if (!internal) this.gc(user);
+    const x = await this.ctx(user, id, ip); const d = await this.device(x, deviceId);
+    const i = deviceInfo(d);
+    const dect = checkDect(i, b);
+    const want = (Array.isArray(b.handsets) ? b.handsets : []).map((h: any) => (Number(h?.lineId) > 0 ? Number(h.lineId) : null));
+    const target = new Map<number, number>();
+    want.forEach((lid, k) => { if (!lid) return; if (target.has(lid)) throw new BadRequestException('Une ligne ne peut être que sur un combiné'); target.set(lid, k + 1); });
+    const { all, on } = await this.borneLines(x, deviceId);
+    for (const lid of target.keys()) {
+      const l = all.find((y) => Number(y.id) === lid);
+      if (!l) throw new NotFoundException('Ligne introuvable');
+      if (l.device_id && l.device_id !== deviceId) throw new BadRequestException(`La ligne ${this.lineView(l).ext} a déjà un poste`);
+    }
+    const label = `${i.name} ${d.mac ?? deviceId}`;
+    try {
+      // Les lignes qui quittent la borne ou changent de compte sont d'abord retirées.
+      const was = new Map<number, number>();
+      for (const l of on) {
+        const pos = Number(l.position) || 1;
+        if (target.get(Number(l.id)) === pos) { was.set(Number(l.id), pos); continue; }
+        await this.wazo.del(`/confd/1.1/lines/${l.id}/devices/${deviceId}`, x.t);
+      }
+      for (const [lid, pos] of target) {
+        if (was.get(lid) === pos) continue;
+        const l = await this.wazo.get<any>(`/confd/1.1/lines/${lid}`, x.t);
+        if ((l.position ?? 1) !== pos) await this.wazo.put(`/confd/1.1/lines/${lid}`, { position: pos }, x.t);
+        await this.wazo.put(`/confd/1.1/lines/${lid}/devices/${deviceId}`, undefined, x.t);
+      }
+      // Configuration propre à la borne (créée avec ses identifiants si elle n'existe pas).
+      let own = await this.ownConfig(await this.device(x, deviceId), deviceId);
+      if (!own) { await this.secure(user, id, deviceId, ip, true, true); own = await this.ownConfig(await this.device(x, deviceId), deviceId); }
+      if (!own) throw new BadRequestException('Configuration de la borne introuvable');
+      const names: Record<number, string> = {};
+      for (const [lid, pos] of target) { const v = this.lineView(all.find((y) => Number(y.id) === lid)); names[pos] = v.who === 'Ligne libre' ? v.ext : v.who; }
+      const raw: Record<string, unknown> = { ...(own.raw_config ?? {}) };
+      delete raw[DECT.data]; delete raw[DECT.cfg];
+      if (dect.handsets.length || dect.bases.length) { raw[DECT.data] = dect; raw[DECT.cfg] = dectCfg(i, dect, names); }
+      const lv = readLevel(raw);
+      await this.wazo.provd('PUT', `/cfg_mgr/configs/${cfgId(deviceId)}`, { config: { ...own, raw_config: applyLevel(raw, 'device', lv.set, lv.raw) } });
+      await this.wazo.get(`/confd/1.1/devices/${deviceId}/synchronize`, x.t).catch(() => undefined);
+    } catch (e) {
+      await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Borne DECT modifiée', target: label, clientId: x.id, ip, ok: false, after: { erreur: (e as Error).message } });
+      throw e;
+    }
+    await this.log(x, 'Borne DECT modifiée', label, { combinés: dect.handsets.length, lignes: target.size, bases: dect.bases.length });
+    return this.borne({ ...user, kind: 'GC' } as AuthUser, id, deviceId);
   }
 
   // ===== Cycle de vie d'un poste : dissocier, remplacer, supprimer (comptes GC) =====

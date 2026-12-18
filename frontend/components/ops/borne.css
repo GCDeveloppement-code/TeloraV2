@@ -1,0 +1,77 @@
+/* Bornes DECT : formulaire de préparation (bdx-sec) et fiche en schéma (bdx). */
+.mdl-tiles{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mdl-tile{text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--sf);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:3px;transition:border-color .2s,background .2s,transform .2s,box-shadow .2s}
+.mdl-tile:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.mdl-tile b{font-size:14.5px;font-weight:600}.mdl-tile small{font-size:12px;color:var(--mute)}
+.mdl-tile[aria-pressed="true"]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--sf));box-shadow:var(--glow)}
+.bdx-sec{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:14px;animation:bdxUnfold .38s cubic-bezier(.2,.9,.25,1) both}
+.bdx-sec header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bdx-sec h4{margin:0;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center}
+.bdx-sec .chip.add{align-self:flex-start}
+.bdx-tb{display:grid;gap:8px;align-items:center;font-size:12px;font-weight:500;color:var(--mute)}
+.bdx-tb .in{height:38px;font-size:14px}
+.bdx-row{color:var(--ink);font-weight:400;animation:bdxRise .32s cubic-bezier(.2,.8,.2,1) both}
+.bdx-h{grid-template-columns:58px minmax(0,.8fr) minmax(0,1.6fr) 36px}
+.bdx-hi{grid-template-columns:58px minmax(0,.8fr) minmax(0,1.4fr) minmax(0,1fr) 36px}
+.bdx-b{grid-template-columns:34px minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.8fr) 36px}
+.bdx-n{color:var(--mute);font-size:13px}
+.bdx-cap{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute)}
+.bdx-cap i{width:110px;height:6px;border-radius:3px;background:var(--hov);overflow:hidden;display:block}
+.bdx-cap b{display:block;height:100%;background:var(--grad);border-radius:3px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.bdx-acc{width:30px;height:30px;border-radius:999px;display:grid;place-items:center;flex:none;font-size:13px;font-weight:500;background:color-mix(in srgb,var(--acc) 14%,var(--sf));color:var(--acc);animation:bdxPop .4s cubic-bezier(.34,1.56,.64,1) both}
+.bdx-x{width:34px;height:34px;border-radius:9px;border:0;background:none;color:var(--mute);display:grid;place-items:center;cursor:pointer;flex:none}
+.bdx-x:hover{background:var(--hov);color:var(--bad)}
+.bdx-x:hover svg{animation:bdxShake .4s}
+
+.bdx{display:flex;flex-direction:column;gap:14px}
+.bdx-map{display:grid;grid-template-columns:minmax(0,250px) minmax(0,170px) minmax(0,1fr);align-items:start;gap:0}
+.bdx-map.mono-cell{grid-template-columns:minmax(0,170px) minmax(0,1fr)}
+.bdx-col{display:flex;flex-direction:column;gap:8px;padding:0 20px}
+.bdx-col:first-child{padding-left:0}.bdx-col.wide{padding-right:0}
+.bdx-col header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.bdx-col h4{margin:0;font-size:12.5px;font-weight:500;color:var(--mute)}
+.bdx-chain{display:flex;flex-direction:column;animation:bdxRise .32s cubic-bezier(.2,.8,.2,1) both}
+.bdx-node{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--sf);border:1px solid var(--line);min-width:0;transition:transform .2s,box-shadow .2s,border-color .2s}
+.bdx-node:hover{transform:translateY(-1px);box-shadow:var(--sh2)}
+.bdx-node.ed{flex-direction:column;align-items:stretch;gap:6px}.bdx-node.ed .in{height:36px;font-size:13.5px}
+.bdx-ic{width:32px;height:32px;border-radius:999px;display:grid;place-items:center;flex:none;color:#a98bff;background:color-mix(in srgb,#a98bff 16%,var(--sf))}
+.bdx-t{display:flex;flex-direction:column;min-width:0;flex:1}.bdx-t b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bdx-t small{font-size:12px;color:var(--mute)}
+.bdx-lvl{font-size:11.5px;font-weight:500;padding:3px 8px;border-radius:999px;color:#a98bff;background:color-mix(in srgb,#a98bff 14%,var(--sf));white-space:nowrap}
+.bdx-v{display:block;width:2px;height:18px;margin-left:27px;background:repeating-linear-gradient(180deg,#a98bff 0 5px,transparent 5px 10px);background-size:2px 20px;animation:bdxV 1.4s linear infinite}
+.bdx-core{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 10px;border-inline:1px solid var(--line)}
+.bdx-map.mono-cell .bdx-core{border-left:0}
+.bdx-ring{position:relative;width:118px;height:118px;display:grid;place-items:center}
+.bdx-ring svg{position:absolute;inset:0;animation:bdxSpin 16s linear infinite}
+.bdx-ring circle{fill:none;stroke:var(--acc);stroke-width:6;stroke-linecap:round;stroke-dasharray:290 37}
+.bdx-ring span{display:flex;flex-direction:column;align-items:center}
+.bdx-ring b{font-family:var(--fd,var(--f));font-size:20px;font-weight:650;letter-spacing:-.01em}.bdx-ring small{font-size:12px;color:var(--mute)}
+.bdx-acct{display:grid;grid-template-columns:18px 34px minmax(0,1fr) 18px minmax(0,1.15fr) 36px;align-items:center;animation:bdxRise .32s cubic-bezier(.2,.8,.2,1) both}
+.bdx-f{display:block;height:2px;background:repeating-linear-gradient(90deg,var(--acc) 0 5px,transparent 5px 10px);background-size:20px 2px;opacity:.7;animation:bdxH 1.2s linear infinite}
+.bdx-node.hs{gap:8px;padding:6px 8px}
+.bdx-sel{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;font-size:14px;height:32px;cursor:pointer}
+.bdx-ipui{width:110px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);height:30px;padding:0 8px;font-size:12.5px}
+.bdx-drop{min-height:50px;display:flex;align-items:center;padding:6px 10px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--acc) 55%,var(--line));background:color-mix(in srgb,var(--acc) 5%,transparent);font-size:13px;transition:background .2s,border-color .2s,transform .2s}
+.bdx-drop.has{border-style:solid;border-color:var(--line);background:var(--sf)}
+.bdx-drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--sf));transform:scale(1.02)}
+.bdx-drop.fresh{animation:bdxFlash .6s ease-out}
+.bdx-u{display:flex;align-items:center;gap:10px;width:100%;animation:bdxPop .4s cubic-bezier(.34,1.56,.64,1) both}
+.bdx-av{width:30px;height:30px;border-radius:999px;display:grid;place-items:center;flex:none;font-size:11.5px;font-weight:600;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--sf))}
+.bdx-av.sm{width:24px;height:24px;font-size:10.5px}
+.bdx-here{border:0;background:none;color:var(--acc);font:inherit;font-weight:600;cursor:pointer;padding:6px 0}
+.bdx-add{margin-left:70px;align-self:flex-start}
+.bdx-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--line)}
+.bdx-tl{font-size:12.5px;font-weight:500;margin-right:4px}
+.bdx-chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 5px;border-radius:999px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit;font-size:13px;cursor:grab;transition:transform .2s,border-color .2s}
+.bdx-chip:hover{border-color:var(--acc)}.bdx-chip:active{cursor:grabbing;transform:scale(.96)}
+.bdx-chip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--sf));animation:bdxPop .3s cubic-bezier(.34,1.56,.64,1)}
+@media (max-width:900px){.bdx-map,.bdx-map.mono-cell{grid-template-columns:1fr;gap:16px}.bdx-col{padding:0}.bdx-core{border:0}.bdx-h,.bdx-hi,.bdx-b{grid-template-columns:1fr 1fr}.bdx-tb>span:first-child{display:none}}
+@keyframes bdxRise{from{opacity:0;transform:translateY(10px)}}
+@keyframes bdxUnfold{from{opacity:0;transform:translateY(-8px) scaleY(.97)}}
+@keyframes bdxPop{0%{transform:scale(.6)}60%{transform:scale(1.12)}}
+@keyframes bdxSpin{to{transform:rotate(360deg)}}
+@keyframes bdxV{to{background-position:0 20px}}
+@keyframes bdxH{to{background-position:20px 0}}
+@keyframes bdxFlash{0%{background:color-mix(in srgb,var(--acc) 30%,var(--sf))}}
+@keyframes bdxShake{0%,100%{transform:none}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){.bdx *,.bdx-sec,.bdx-sec *,.mdl-tile{animation:none!important;transition:none!important}}
+:root.no-anim .bdx *,:root.no-anim .bdx-sec,:root.no-anim .bdx-sec *{animation:none!important}

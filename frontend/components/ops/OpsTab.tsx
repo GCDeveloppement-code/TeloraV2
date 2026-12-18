@@ -121,7 +121,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
       return (<>{head}<Soft err={d.netErr} />
         {lp(items, { id: (x: any) => x.k, empty: 'Aucun poste en attente.',
           groups: [['Détectés, en attente d’attribution', (x: any) => !!x.det], ['En cours de mise en service', (x: any) => !!x.run]],
-          row: (x: any) => x.det ? { icon: <Cpu size={17} />, title: <span className="mono">{x.det.mac}</span>, sub: `${x.det.model} · ${x.det.src === 'reseau' ? 'détecté sur le réseau' : 'chez ce client'}`, dot: 'warn' }
+          row: (x: any) => x.det ? { icon: <Cpu size={17} />, title: <span className="mono">{x.det.mac}</span>, sub: `${x.det.model} · ${x.det.borne ? `${x.det.used} / ${x.det.max} lignes` : x.det.src === 'reseau' ? 'détecté sur le réseau' : 'chez ce client'}`, dot: 'warn' }
             : { icon: <Wifi size={17} />, title: x.run.who, sub: x.run.waiting ? 'Pas encore présenté au serveur' : steps[x.run.step], subTone: x.run.waiting ? 'warn' : undefined, dot: x.run.waiting ? 'warn' : 'ring' },
           panel: (x: any) => x.det ? (<>
             <LHead big={<span className="lic big"><Cpu size={21} /></span>} kind={`${x.det.model} · ${x.det.ip}`} title={<span className="mono">{x.det.mac}</span>} state={<span className="st"><span className="dot warn" />À attribuer</span>} />

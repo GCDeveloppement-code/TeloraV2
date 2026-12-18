@@ -69,8 +69,23 @@ On provisionne la borne, pas les combinés, en monocellule comme en multicellule
 - Import Synapse : plusieurs utilisateurs avec la même MAC prennent chacun un compte de
   la borne. Le modèle doit être connu (Synapse, préparation, ou premier contact avec
   Wazo), sinon Telora la traite comme un poste simple et refuse la deuxième ligne.
-- À vérifier sur une vraie borne : quel combiné sonne pour quel compte. C'est réglé
-  par le template du greffon Wazo, pas par Telora.
+- **Préparer** : on choisit d'abord le modèle. Une borne ouvre le tableau des combinés
+  (compte, modèle, ligne, IPUI pour W80DM et W90DM) et, pour un DM, celui des bases radio
+  (MAC, emplacement, niveau de synchro). Tout part en une fois, RPS compris.
+- **Fiche de la borne** (Postes, comptes GC) : bases, borne, puis comptes, combinés et
+  utilisateurs. On glisse une ligne libre sur un compte (ou on la choisit puis « Placer ici »),
+  on change un combiné, puis « Enregistrer et resynchroniser ».
+- **Combiné n = compte n**, toujours. Telora l'écrit dans la configuration propre de la borne
+  (`X_telora_dect`, rendu en lignes Yealink en tête de `X_telora_extra`, avant les paramètres
+  bruts, qui gardent le dernier mot) :
+  - borne monocellule : `handset.n.name`, `incoming_lines`, `dial_out_lines`, `dial_out_default_line` = n ;
+  - DM : `handset.n.name`, et si l'IPUI est saisi `handset.n.ipui` + `handset.n.reg.enable = 1` ;
+    bases : `station.allowed.n.mac`, `.name`, `.sync.level`.
+- À vérifier sur le matériel avant de s'y fier : le nom exact du paramètre IPUI
+  (`handset.n.ipui`), le format de MAC attendu par `station.allowed.n.mac` (Telora écrit
+  12 caractères sans séparateur), et la pré-inscription des bases sur un W75DM (documentée
+  pour le W80). Saisir l'IPUI d'un combiné déjà appairé le désappaire (doc Yealink) : ne le
+  remplir que pour un combiné neuf.
 
 ## Heure des postes
 

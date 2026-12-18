@@ -27,8 +27,10 @@ export type PhoneModel = {
   keys: number; // touches par page (left + right)
   role: Role;
   lines: number; // lignes que l'équipement porte (comptes SIP) : 1 sauf pour une borne
+  bases?: number; // DECT Manager : bases radio qu'il gère (0 = borne monocellule)
+  ipui?: boolean; // combinés enregistrables par leur IPUI depuis la configuration
 };
-export type PhoneInfo = { name: string; vendor: Vendor; layout: Layout; left: number; right: number; pages: number; screen: Screen; dect: boolean; native: boolean; known: boolean; role: Role; lines: number };
+export type PhoneInfo = { name: string; vendor: Vendor; layout: Layout; left: number; right: number; pages: number; screen: Screen; dect: boolean; native: boolean; known: boolean; role: Role; lines: number; bases: number; ipui: boolean };
 
 type Shape = [layout: Layout, left: number, right: number, pages: number, screen: Screen];
 const R = (n: number, pages = 1, screen: Screen = 'color'): Shape => ['right', 0, n, pages, screen];
@@ -39,7 +41,7 @@ const D: Shape = ['dect', 0, 0, 0, 'color'];
 const m = (brand: Brand, model: string, kind: PhoneKind, [layout, left, right, pages, screen]: Shape, role: Role = 'poste', lines = 1): PhoneModel =>
   ({ id: `${brand}-${model}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'), brand, model, kind, layout, left, right, pages, screen, native: brand === 'Yealink' && kind !== 'dect', keys: left + right, role, lines });
 // Bornes : nombre de comptes SIP d'après les greffons wazo-provd Yealink v85/v87 et les fiches constructeur.
-const borne = (brand: Brand, model: string, lines: number) => m(brand, model, 'dect', D, 'borne', lines);
+const borne = (brand: Brand, model: string, lines: number, bases = 0, ipui = false) => ({ ...m(brand, model, 'dect', D, 'borne', lines), bases, ipui });
 const base = (brand: Brand, model: string) => m(brand, model, 'dect', D, 'base', 0);
 const combine = (brand: Brand, model: string) => m(brand, model, 'dect', D, 'combine', 0);
 
@@ -59,7 +61,7 @@ export const PHONE_MODELS: PhoneModel[] = [
   // Yealink DECT : bornes provisionnées (les packs W7xP et W5xP sont une borne et son combiné)
   borne('Yealink', 'W70B', 10), borne('Yealink', 'W73P', 10), borne('Yealink', 'W76P', 10), borne('Yealink', 'W78P', 10), borne('Yealink', 'W79P', 10),
   borne('Yealink', 'W60B', 8), borne('Yealink', 'W56P', 8), borne('Yealink', 'W53P', 8),
-  borne('Yealink', 'W75DM', 20), borne('Yealink', 'W80DM', 100), borne('Yealink', 'W90 DM', 250),
+  borne('Yealink', 'W75DM', 20, 3), borne('Yealink', 'W80DM', 100, 30, true), borne('Yealink', 'W90 DM', 250, 250, true),
   // Yealink DECT : bases radio des systèmes multicellulaires, gérées par leur DM
   base('Yealink', 'W75B'), base('Yealink', 'W80B'), base('Yealink', 'W90B'),
   // Yealink DECT : combinés (appairés sur la borne)
@@ -89,7 +91,7 @@ export const modelLabel = (x: PhoneModel) => `${x.brand} ${x.model}`;
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 // Du plus long au plus court : « T46S » doit passer avant « T46 », « W90 DM » avant « W90B », « W75DM » avant « W75B ».
 const BY_LENGTH = [...PHONE_MODELS].sort((a, b) => norm(b.model).length - norm(a.model).length);
-const GENERIC: Omit<PhoneInfo, 'name' | 'vendor'> = { layout: 'sides', left: 6, right: 6, pages: 3, screen: 'color', dect: false, native: false, known: false, role: 'poste', lines: 1 };
+const GENERIC: Omit<PhoneInfo, 'name' | 'vendor'> = { layout: 'sides', left: 6, right: 6, pages: 3, screen: 'color', dect: false, native: false, known: false, role: 'poste', lines: 1, bases: 0, ipui: false };
 
 // Modèle d'un poste d'après « marque modèle » lu dans Wazo (casse et espaces sans importance).
 export function phoneInfo(label: string | null | undefined): PhoneInfo {
@@ -98,7 +100,7 @@ export function phoneInfo(label: string | null | undefined): PhoneInfo {
   const vendor: Vendor = /yealink/i.test(s) ? 'yealink' : /grandstream/i.test(s) ? 'grandstream' : /fanvil/i.test(s) ? 'fanvil' : 'autre';
   const f = BY_LENGTH.find((x) => (vendor === 'autre' || x.brand.toLowerCase() === vendor) && n.includes(norm(x.model)));
   if (!f) return { ...GENERIC, name: s || 'Poste de bureau', vendor };
-  return { name: modelLabel(f), vendor: f.brand.toLowerCase() as Vendor, layout: f.layout, left: f.left, right: f.right, pages: f.pages, screen: f.screen, dect: f.kind === 'dect', native: f.native, known: true, role: f.role, lines: f.lines };
+  return { name: modelLabel(f), vendor: f.brand.toLowerCase() as Vendor, layout: f.layout, left: f.left, right: f.right, pages: f.pages, screen: f.screen, dect: f.kind === 'dect', native: f.native, known: true, role: f.role, lines: f.lines, bases: f.bases ?? 0, ipui: !!f.ipui };
 }
 
 // Modèle d'un équipement Wazo : marque et modèle vus par Wazo, sinon la description posée à la préparation.
