@@ -6,7 +6,9 @@ import {
   RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { AppRoot, ThemeToggle, Toast, useTheme } from '@/components/AppRoot';
+import { AppRoot, Toast, useTheme } from '@/components/AppRoot';
+import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
+import { SubTabs, UserBlock } from '@/components/RailParts';
 import { useMe, type Partner } from '@/components/Shell';
 import { ClientForm } from '@/components/directory/forms';
 import { Lockup, WazoPill } from '@/components/Brand';
@@ -83,6 +85,12 @@ function ClientView({ id }: { id: string }) {
   const [s, setS] = useState<any>({ tab: 'ov', view: 'sch', draft: null });
   const setState = useCallback((u: any) => setS((st: any) => { const p = typeof u === 'function' ? u(st) : u; return p ? { ...st, ...p } : st; }), []);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Palette « Aller à » : la liste des clients n'est lue qu'à la première ouverture.
+  const [pal, setPal] = useState(false);
+  const [others, setOthers] = useState<{ id: string; name: string; city: string; partner: { name: string } }[] | null>(null);
+  const openPal = useCallback(() => setPal(true), []);
+  useCmdK(openPal);
+  useEffect(() => { if (pal && !others) api<any[]>('/clients').then(setOthers).catch(() => setOthers([])); }, [pal, others]);
   const saveT = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); }, []);
@@ -175,7 +183,6 @@ function ClientView({ id }: { id: string }) {
 
   const tab = s.tab as string;
   const G = groupOf(tab);
-  const GI = G[2];
   const sub = G[3].find((x) => x[0] === tab)!;
   const go = (t: string) => setState({ tab: t, ed: null, hsel: null, psel: null, presFocus: null });
   const isGc = me.kind === 'GC';
@@ -191,6 +198,11 @@ function ClientView({ id }: { id: string }) {
     const u = SX?.L.users.find((x: any) => String(x.ext) === ext);
     return u ? { l: u.hasFwd ? u.fwd : u.hasVm ? 'Sa messagerie' : 'Rien (l’appel s’arrête)', go: () => { setState({ tab: 'users' }); u.open(); } } : null;
   };
+  const palItems: CmdItem[] = [
+    ...grFor(isGc).flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
+    ...(postes ?? []).map((p) => ({ kind: 'Poste', t: `${p.ext} ${p.who}`, s: [p.model, p.mac].filter(Boolean).join(' · '), go: () => { go('postes'); setSel(p); } })),
+    ...(others ?? []).filter((o) => o.id !== id).map((o) => ({ kind: 'Client', t: o.name, s: `${o.partner.name}, ${o.city}`, go: () => { window.location.href = `/clients/${o.id}`; } })),
+  ];
   const needsCfg = ['users', 'plan', 'nums', 'hor', 'grp', 'files', 'svi', 'vm', 'vmopt', 'snd', 'backup', 'ov'].includes(tab);
   // Les fiches posées dans la page (fente ied-slot) ne décalent pas le contenu : seul le volet latéral le fait.
   const inlineEd = ['users', 'nums', 'hor', 'grp', 'files', 'svi', 'vm', 'vmopt', 'snd'].includes(tab) || (tab === 'plan' && s.pv !== 'sim');
@@ -202,29 +214,26 @@ function ClientView({ id }: { id: string }) {
       <nav className="rail" aria-label="Menu Wazo du client">
         <Link href="/" className="sbl" aria-label="Accueil Telora"><Lockup /></Link>
         <Link href={c ? `/?p=${c.partner.id}` : '/'} className="back"><ArrowLeft size={15} />Espace {c?.partner.name ?? ''}</Link>
-        <div className="cid"><span className="mg2" style={{ background: c?.partner.color }}>{c?.partner.name.charAt(0) ?? '·'}</span><span><b>{c?.name ?? '…'}</b><small>{c?.city}{(c?.sites?.length ?? 0) > 1 ? ` · ${c!.sites.length} sites` : ''}</small></span></div>
+        <div className="cid"><span className="mg2" style={{ background: c?.partner.color }}>{c?.partner.name.charAt(0) ?? '·'}</span><span><b>{c?.name ?? '…'}</b><small>{c ? <Link href={`/?p=${c.partner.id}&q=${encodeURIComponent(c.city)}`} title={`Les clients de ${c.partner.name} à ${c.city}`}>{c.city}</Link> : null}{(c?.sites?.length ?? 0) > 1 ? ` · ${c!.sites.length} sites` : ''}</small></span></div>
+        <CmdButton onClick={openPal} />
         {grFor(me.kind === 'GC').map(([head, items]) => (
           <div key={head} style={{ display: 'contents' }}>
             <p className="rg">{head}</p>
             {items.map(([gid, l, I, subs]) => <button key={gid} className={`mi ${G[0] === gid ? 'on' : ''}`} aria-current={G[0] === gid ? 'page' : undefined} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span></button>)}
           </div>))}
+        <span className="rsp" />
+        <UserBlock me={me} />
         <div className="rwz"><WazoPill /></div>
       </nav>
 
       <div className="cm">
         <div className="chd">
-          <div>
-            <nav className="path" aria-label="Fil d’Ariane">
-              <Link href="/">GC Développement</Link><ChevronRight size={12} />
-              {c ? <Link href={`/?p=${c.partner.id}`}>{c.partner.name}</Link> : <span>…</span>}<ChevronRight size={12} />
-              {c ? <Link href={`/?p=${c.partner.id}&q=${encodeURIComponent(c.city)}`} title={`Les clients de ${c.partner.name} à ${c.city}`}>{c.city}</Link> : <span>…</span>}
-            </nav>
-            <h1>{c?.name ?? (err || '…')}</h1>
-            <div className="kpis">
-              <div className={`ringk ${stCls}`}><svg width="44" height="44" viewBox="0 0 42 42" aria-hidden="true"><circle className="bg" cx="21" cy="21" r="17" fill="none" strokeWidth="5" /><circle className="fg" cx="21" cy="21" r="17" fill="none" strokeWidth="5" pathLength={100} strokeDasharray={`${pct} 100`} /></svg>
-                <div style={{ display: 'flex', flexDirection: 'column' }}><small>Postes enregistrés</small><b>{postes ? `${reg} / ${total}` : '…'}</b></div></div>
-              <div className="kp2 t-call"><small>Numéro principal</small><b className="mono">{c?.mainNumber ?? '-'}</b></div>
-              <div className="kp2 t-user"><small>Utilisateurs</small><b>{cfg?.published.users.length ?? '…'}</b></div>
+          <div className="chl">
+            <div className="cht"><h1>{G[1]}</h1>{sub[2] && <Mode k={sub[2]} />}</div>
+            <div className="chs">
+              <span className={`chi st-${stCls}`}><span className={`dot ${stCls === 'ok' ? 'ok' : stCls === 'bad' ? 'off' : 'fail'}`} /><span>{postes ? <><span className="num">{reg}</span> postes sur <span className="num">{total}</span> enregistrés</> : 'Lecture des postes…'}</span></span>
+              <span className="chi">Numéro principal <b className="mono">{c?.mainNumber ?? '-'}</b></span>
+              <span className="chi">Utilisateurs <b className="num">{cfg?.published.users.length ?? '…'}</b></span>
             </div>
           </div>
           <div className="cacts">
@@ -233,7 +242,6 @@ function ClientView({ id }: { id: string }) {
               ? <a className="btn internal" href={c.synapseUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Synapse</a>
               : <button className="btn internal" disabled title={c?.synapseId ? 'Adresse de Synapse non configurée sur le serveur' : 'Pas encore relié : renseigne son identifiant Synapse dans Modifier'}><ExternalLink size={16} />Synapse</button>)}
             <button className="pvt2" onClick={() => setPview(!pview)}><Eye size={15} />Vue partenaire</button>
-            <ThemeToggle />
           </div>
         </div>
         {edit && c && <div style={{ margin: '0 0 4px' }}><ClientForm partners={edit} initial={{ id: c.id, name: c.name, city: c.city, partnerId: c.partner.id, mainNumber: c.mainNumber ?? '', internalNote: c.internalNote ?? '', synapseId: c.synapseId ?? '' }}
@@ -245,8 +253,8 @@ function ClientView({ id }: { id: string }) {
 
         <div className="cb2">
           {SX && <TopBarsView V={V} />}
-          <div className="gh"><span className="ni big"><GI size={19} /></span><h2>{G[1]}</h2>{sub[2] && <Mode k={sub[2]} />}</div>
-          {G[3].length > 1 && <nav className="sbn" aria-label="Sous-parties">{G[3].map(([t, l, m]) => <button key={t} className={tab === t ? 'on' : ''} aria-current={tab === t ? 'page' : 'false'} onClick={() => go(t)}>{l}{m && <Mode k={m} short />}</button>)}</nav>}
+          {err && !c && <p className="err">{err}</p>}
+          {G[3].length > 1 && <SubTabs items={G[3].map((x) => x[0])} cur={tab} onPick={go} render={(t) => { const x = G[3].find((y) => y[0] === t)!; return <>{x[1]}{x[2] && <Mode k={x[2]} short />}</>; }} />}
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
           <div className="tab2" key={tab}>
             {tab === 'dir' && c && <Phonebook id={id} say={say} />}
@@ -373,6 +381,7 @@ function ClientView({ id }: { id: string }) {
 
       {SX && <InspectorView V={V} />}
 
+      <CmdPalette open={pal} onClose={() => setPal(false)} items={palItems} />
       <Toast text={toast} />
     </div>
   );

@@ -1,11 +1,13 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Building2, ChevronRight, Eye, Loader2, LogOut, Pencil, Plus, Search, Users } from 'lucide-react';
+import { Building2, ChevronRight, Eye, Loader2, Pencil, Plus, Search, Users } from 'lucide-react';
 import { api } from '@/lib/api';
-import { AppRoot, ThemeToggle, Toast, useTheme } from '@/components/AppRoot';
-import { useLogout, useMe, type Partner } from '@/components/Shell';
+import { AppRoot, Toast, useTheme } from '@/components/AppRoot';
+import { useMe, type Partner } from '@/components/Shell';
+import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
+import { UserBlock } from '@/components/RailParts';
 import { Lockup } from '@/components/Brand';
 import { ClientForm, PartnerForm } from '@/components/directory/forms';
 
@@ -13,7 +15,6 @@ interface ClientRow { id: string; name: string; city: string; partner: { id: str
 
 function Espace() {
   const me = useMe();
-  const logout = useLogout();
   const { pview, setPview } = useTheme();
   const [partners, setPartners] = useState<Partner[]>([]);
   const [clients, setClients] = useState<ClientRow[] | null>(null);
@@ -23,6 +24,9 @@ function Espace() {
   const [form, setForm] = useState<null | 'partner' | 'editPartner' | 'client'>(null);
   const [toast, setToast] = useState('');
   const router = useRouter();
+  const [pal, setPal] = useState(false);
+  const openPal = useCallback(() => setPal(true), []);
+  useCmdK(openPal);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
   const loadPartners = () => api<Partner[]>('/partners').then(setPartners).catch(() => null);
   // Le partenaire choisi vit dans l'adresse (?p=), pour que le fil d'Ariane d'une fiche client y ramène.
@@ -57,10 +61,16 @@ function Espace() {
   const sp = partners.find((p) => p.id === scope);
   const total = partners.reduce((s, p) => s + p._count.clients, 0);
   const gc = me.kind === 'GC';
+  const palItems: CmdItem[] = [
+    ...(clients ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}${c.mainNumber ? ` · ${c.mainNumber}` : ''}`, go: () => router.push(`/clients/${c.id}`) })),
+    ...partners.map((p) => ({ kind: 'Partenaire', t: p.name, s: `${p._count.clients} clients`, go: () => setScope(p.id) })),
+    ...(gc ? [{ kind: 'Page', t: 'Comptes', s: 'Accès GC et partenaires', go: () => router.push('/comptes') }] : []),
+  ];
   return (
     <div className="sh scr" style={sp ? ({ ['--acc' as any]: sp.color } as React.CSSProperties) : undefined}>
       <aside className="side">
         <div className="sbl"><Lockup /></div>
+        <CmdButton onClick={openPal} />
         <div className="sw"><h3>Espace</h3>
           {me.kind === 'GC' && <button className={`sp ${!scope ? 'on' : ''}`} onClick={() => setScope(null)}><span className="mg gc">GC</span>GC Développement<span className="n">{total}</span></button>}
           {partners.map((p) => (
@@ -72,15 +82,13 @@ function Espace() {
         <button className="pvt" onClick={() => setPview(!pview)}><Eye size={16} /><span>Voir comme le partenaire</span><span className="sw2" /></button>
         {me.kind === 'GC' && <Link href="/comptes" className="sp"><Users size={16} />Comptes</Link>}
         <span style={{ flex: 1 }} />
-        <button className="sp" onClick={logout}><LogOut size={16} />Se déconnecter</button>
+        <UserBlock me={me} />
       </aside>
       <main className="main">
         <div className="hdr"><div className="hrow">
-          <span className="mg2">{sp ? sp.name.charAt(0) : 'GC'}</span>
-          <div><h1>{sp?.name ?? 'GC Développement'}</h1><p>{clients ? <>{alerts.length} points à traiter · <span className="num">{reg}</span> postes enregistrés</> : 'Chargement…'}</p></div>
+          <div><h1>{sp?.name ?? 'Tous les clients'}</h1><p>{clients ? <><span className="num">{scoped.length}</span> client{scoped.length > 1 ? 's' : ''} · <span className="num">{alerts.length}</span> à traiter · <span className="num">{reg}</span> postes enregistrés</> : 'Chargement…'}</p></div>
           {gc && sp && <button className="btn sm2" onClick={() => setForm('editPartner')}><Pencil size={14} />Modifier</button>}
           <label className="srch"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Client, ville, partenaire, numéro" aria-label="Rechercher" /></label>
-          <ThemeToggle />
         </div></div>
         {pview && <div className="banner"><Eye size={16} />Vue partenaire : informations internes masquées</div>}
         <div className="body">
@@ -115,6 +123,7 @@ function Espace() {
           </section>
         </div>
       </main>
+      <CmdPalette open={pal} onClose={() => setPal(false)} items={palItems} />
       <Toast text={toast} />
     </div>
   );

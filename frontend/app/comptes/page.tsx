@@ -3,10 +3,12 @@
 // renvoyer un lien d'accès, désactiver. Chaque action est tracée côté serveur.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Building2, Check, Copy, KeyRound, Loader2, LogOut, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
 import { api } from '@/lib/api';
-import { AppRoot, ThemeToggle, Toast } from '@/components/AppRoot';
-import { hueOf, initials, useLogout, useMe, type Partner } from '@/components/Shell';
+import { AppRoot, Toast } from '@/components/AppRoot';
+import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
+import { UserBlock } from '@/components/RailParts';
+import { hueOf, initials, useMe, type Partner } from '@/components/Shell';
 import { Lockup } from '@/components/Brand';
 
 interface Account { id: string; name: string; email: string; kind: 'GC' | 'PARTNER'; partner: { id: string; name: string; color: string } | null; active: boolean; mfa: boolean; lastLoginAt: string | null; me: boolean; pending: boolean; expired: boolean }
@@ -14,7 +16,11 @@ const when = (d: string | null) => (d ? new Date(d).toLocaleString('fr-FR', { da
 
 function Comptes() {
   const me = useMe();
-  const logout = useLogout();
+  const [pal, setPal] = useState(false);
+  const [cls, setCls] = useState<{ id: string; name: string; city: string; partner: { name: string } }[] | null>(null);
+  const openPal = useCallback(() => setPal(true), []);
+  useCmdK(openPal);
+  useEffect(() => { if (pal && !cls) api<any[]>('/clients').then(setCls).catch(() => setCls([])); }, [pal, cls]);
   const [rows, setRows] = useState<Account[] | null>(null);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [err, setErr] = useState('');
@@ -65,24 +71,27 @@ function Comptes() {
   }
 
   if (!me) return null;
+  const palItems: CmdItem[] = [
+    { kind: 'Page', t: 'Tous les clients', go: () => { window.location.href = '/'; } },
+    ...(cls ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}`, go: () => { window.location.href = `/clients/${c.id}`; } })),
+  ];
   const okForm = form && form.name.trim().length >= 2 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) && (form.kind === 'GC' || form.partnerId);
   return (
     <div className="sh scr">
       <aside className="side">
         <div className="sbl"><Lockup /></div>
+        <CmdButton onClick={openPal} />
         <div className="sw"><h3>Telora</h3>
           <Link href="/" className="sp"><Building2 size={16} />Clients</Link>
           <span className="sp on"><Users size={16} />Comptes<span className="n">{rows?.length ?? ''}</span></span>
         </div>
         <span style={{ flex: 1 }} />
-        <button className="sp" onClick={logout}><LogOut size={16} />Se déconnecter</button>
+        <UserBlock me={me} />
       </aside>
       <main className="main">
         <div className="hdr"><div className="hrow">
-          <span className="mg2"><Users size={20} /></span>
           <div><h1>Comptes</h1></div>
           <label className="srch"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, adresse, partenaire" aria-label="Rechercher un compte" /></label>
-          <ThemeToggle />
         </div></div>
         <div className="body acb">
           <section className="blk">
@@ -130,6 +139,7 @@ function Comptes() {
           </section>
         </div>
       </main>
+      <CmdPalette open={pal} onClose={() => setPal(false)} items={palItems} />
       <Toast text={toast} />
     </div>
   );
