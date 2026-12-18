@@ -8,6 +8,9 @@ import { assertInScope, scopeWhere } from '../common/scope';
 // borne : la ligne est un compte d'une borne DECT (position sur la borne, lignes portées, maximum).
 export interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; reload?: string; borne?: { pos: number | null; used: number; max: number }; }
 import { reloadView } from '../devices/reload-state';
+
+// Configuration du poste : envoyée, relue par le poste (appliquée), pas relue, en échec ou prévue cette nuit.
+export type SyncInfo = { state: string; at: number | null; fetchedAt: number | null; err: string | null };
 import { deviceInfo } from '../devices/models.catalog';
 
 @Injectable()
@@ -40,7 +43,16 @@ export class ClientsService {
     // Rechargement après le dernier envoi de réglages (voir devices/reload-state.ts).
     const rows: any[] = await (this.prisma as any).deviceSync?.findMany({ where: { clientId: c.id } }).catch(() => []) ?? [];
     const by = new Map(rows.map((r) => [r.deviceId, r]));
-    return list.map((p) => (p.deviceId && by.has(p.deviceId) ? { ...p, reload: reloadView(by.get(p.deviceId)) } : p));
+    // Envoi prévu cette nuit (réglages des postes enregistrés « plus tard ») : voir settings.service.ts.
+    const pend: string[] = Array.isArray((c as any).meta?.pendingSync) ? (c as any).meta.pendingSync.map(String) : [];
+    const ms = (d: any) => (d ? new Date(d).getTime() : null);
+    return list.map((p) => {
+      if (!p.deviceId) return p;
+      const r = by.get(p.deviceId);
+      const waiting = pend.includes('*') || pend.includes(p.deviceId);
+      const sync: SyncInfo = { state: waiting ? 'attente' : reloadView(r), at: ms(r?.at), fetchedAt: ms(r?.lastFetchAt), err: r?.err ?? null };
+      return { ...p, reload: reloadView(r), sync };
+    });
   }
 
   private async postesOf(tenant: string, states: Map<string, string>): Promise<Poste[]> {

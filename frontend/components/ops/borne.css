@@ -80,3 +80,6 @@
 .acf.pvf-in{margin:0;padding:0;border:0;background:none;box-shadow:none;grid-template-columns:1fr 1fr}
 .acf.pvf-in .acfa{margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
 @media (max-width:900px){.acf.pvf-in{grid-template-columns:1fr}}
+.bdx-note{font-size:11.5px;color:var(--mute);line-height:1.4}
+.bdx-sip{display:inline-flex;align-items:center;gap:5px;margin-left:8px;font-family:inherit;font-size:11px;color:var(--mute)}
+.bdx-node .cfs.mini{margin-left:6px}

@@ -61,7 +61,23 @@ export class WazoService {
     return this.token.value;
   }
 
+  // Envoi d'une configuration à un poste (synchronize) : signalé à qui écoute (devices/sync-tracker.ts),
+  // pour que Telora sache, partout et quel que soit l'écran d'où vient l'envoi, ce qui est parti.
+  private syncListeners: ((deviceId: string, tenant: string | undefined, err: string | null) => void)[] = [];
+  onDeviceSync(f: (deviceId: string, tenant: string | undefined, err: string | null) => void) { this.syncListeners.push(f); }
+  private emitSync(path: string, tenant: string | undefined, err: string | null) {
+    const m = /^\/confd\/1\.1\/devices\/([^/?]+)\/synchronize$/.exec(path);
+    if (!m) return;
+    for (const f of this.syncListeners) { try { f(decodeURIComponent(m[1]), tenant, err); } catch { /* informatif */ } }
+  }
+
   async call<T = any>(method: string, path: string, opts: { tenant?: string; body?: unknown } = {}): Promise<T> {
+    if (method !== 'GET' || !path.endsWith('/synchronize')) return this.send<T>(method, path, opts);
+    try { const r = await this.send<T>(method, path, opts); this.emitSync(path, opts.tenant, null); return r; }
+    catch (e) { this.emitSync(path, opts.tenant, (e as Error).message.slice(0, 160)); throw e; }
+  }
+
+  private async send<T = any>(method: string, path: string, opts: { tenant?: string; body?: unknown } = {}): Promise<T> {
     const headers: Record<string, string> = { 'X-Auth-Token': await this.getToken(), Accept: 'application/json' };
     if (opts.tenant) headers['Wazo-Tenant'] = opts.tenant;
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
