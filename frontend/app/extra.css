@@ -179,3 +179,7 @@ a.sbl:hover{background:var(--hov)}
 @keyframes hlpin{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.hlpt{animation:none}.hlpb.on{transform:none}}
 .hlph{display:flex;align-items:center;gap:0}
+
+/* Un bouton désactivé doit se voir comme tel (ex. « Enregistrer » tant que rien n'a changé). */
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none!important;filter:saturate(.5)}
+.btn:disabled:hover{border-color:var(--line)}

@@ -1,0 +1,16 @@
+/* États communs des postes (ConfigState.tsx). */
+.cfs{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent;
+  background:color-mix(in srgb,var(--mute) 12%,transparent);color:var(--mute)}
+.cfs small{font-weight:500;opacity:.8;font-family:var(--mono,ui-monospace,monospace);font-size:11px}
+.cfs.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.cfs.warn{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}
+.cfs.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.cfs.run{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+.cfs.mini{width:22px;height:22px;padding:0;justify-content:center;flex:none}
+.lph .cfst{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.cft{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:2px 0 0;font-size:12.5px;color:var(--mute)}
+.cft>small{flex-basis:100%;color:var(--mute)}
+.cft b{color:var(--ink);font-weight:600}
+.cfstep{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.cfstep+.cfstep::before{content:"";width:18px;height:1px;background:var(--line);margin-right:8px}
+.cfstep.ok svg{color:var(--ok)}.cfstep.warn svg{color:var(--warn)}.cfstep.bad svg{color:var(--bad)}.cfstep.run svg{color:var(--acc)}.cfstep.idle svg{color:var(--mute)}

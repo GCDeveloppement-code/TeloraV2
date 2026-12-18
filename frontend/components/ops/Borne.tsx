@@ -5,8 +5,9 @@
 // - BorneSchema : fiche de la borne, en schéma (bases, borne, comptes, combinés, utilisateurs).
 //   On glisse une ligne libre sur un compte, on change un combiné, puis on enregistre.
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Plus, Radio, RotateCcw, Smartphone, X } from 'lucide-react';
+import { Check, Loader2, Plus, Radio, RotateCcw, Smartphone, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import type { Sync } from './ConfigState';
 import './borne.css';
 
 export type Model = { id: string; brand: string; model: string; kind: 'filaire' | 'dect'; role?: 'poste' | 'borne' | 'base' | 'combine'; lines?: number; bases?: number; ipui?: boolean };
@@ -55,7 +56,8 @@ export function BorneFields({ m, handsetModels, free, hs, bs, onHs, onBs }: { m:
 type View = { name: string; mac: string; lines: number; bases: number; ipui: boolean; dm: boolean; handsets: (HRow & Line & { n: number })[]; radio: BRow[]; free: Line[] };
 
 // Fiche de la borne, en schéma.
-export function BorneSchema({ id, deviceId, say, onDone }: { id: string; deviceId: string; say: (t: string) => void; onDone: () => void }) {
+// lineSt : état SIP de chaque ligne (ok, off...). sync : état d'envoi de la configuration de la borne.
+export function BorneSchema({ id, deviceId, say, onDone, lineSt = {}, sync }: { id: string; deviceId: string; say: (t: string) => void; onDone: () => void; lineSt?: Record<number, string>; sync?: Sync }) {
   const [cat, setCat] = useState<Model[]>([]);
   const [v, setV] = useState<View | null>(null);
   const [hs, setHs] = useState<HRow[]>([]);
@@ -84,7 +86,7 @@ export function BorneSchema({ id, deviceId, say, onDone }: { id: string; deviceI
   const setB = (k: number, p: Partial<BRow>) => setBs(bs.map((b, i) => (i === k ? { ...b, ...p } : b)));
   async function save() {
     setBusy(true);
-    try { load(await api<View>(base, { method: 'PUT', body: { handsets: hs, bases: bs } })); say('Borne enregistrée, elle relit sa configuration'); onDone(); }
+    try { load(await api<View>(base, { method: 'PUT', body: { handsets: hs, bases: bs } })); say('Borne enregistrée : configuration envoyée, en attente de la borne'); onDone(); }
     catch (e: any) { say(e.message); }
     setBusy(false);
   }
@@ -104,11 +106,13 @@ export function BorneSchema({ id, deviceId, say, onDone }: { id: string; deviceI
               <span className="bdx-ic"><Radio size={18} /></span>
               <span className="bdx-t"><b>{b.name || `Base ${k + 1}`}</b><small className="mono">{b.mac.replace(/(..)(?=.)/g, '$1:')}</small></span>
               <span className="bdx-lvl">Niv. {b.sync}</span>
+              <BaseState saved={!!v.radio.find((r) => r.mac === b.mac)} sync={sync} />
             </div>}
             {k < bs.length - 1 && <i className="bdx-v" aria-hidden="true" />}
           </div>)}
           {bs.length < v.bases && <button className="chip add" onClick={() => { setEdBases(true); setBs([...bs, { mac: '', name: '', sync: Math.min(bs.length + 1, 3) }]); }}><Plus size={14} />Ajouter une base</button>}
           <small className="mute mono">{bs.length} / {v.bases}</small>
+          {bs.length > 0 && <small className="bdx-note">La synchro radio de chaque base n’est pas encore remontée dans Telora : elle se vérifie dans l’interface web du DM.</small>}
         </section>}
 
         <section className="bdx-core" aria-label="Borne">
@@ -132,7 +136,7 @@ export function BorneSchema({ id, deviceId, say, onDone }: { id: string; deviceI
               <div className={`bdx-drop ${l ? 'has' : ''} ${over === k ? 'over' : ''} ${fresh === k ? 'fresh' : ''}`}
                 onDragOver={(e) => { e.preventDefault(); setOver(k); }} onDragLeave={() => setOver(null)}
                 onDrop={(e) => { e.preventDefault(); setOver(null); const lid = Number(e.dataTransfer.getData('text/plain')); if (lid) place(k, lid); }}>
-                {l ? <span className="bdx-u"><span className="bdx-av">{ini(l.who)}</span><span className="bdx-t"><b>{l.who}</b><small className="mono">{l.ext}</small></span>
+                {l ? <span className="bdx-u"><span className="bdx-av">{ini(l.who)}</span><span className="bdx-t"><b>{l.who}</b><small className="mono">{l.ext}{lineSt[l.lineId] && <span className="bdx-sip" title={lineSt[l.lineId] === 'ok' ? 'Compte SIP enregistré' : 'Compte SIP non enregistré'}><span className={`dot ${lineSt[l.lineId]}`} />{lineSt[l.lineId] === 'ok' ? 'Enregistré' : 'Non enregistré'}</span>}</small></span>
                   <button className="bdx-x" aria-label={`Retirer ${l.who} du compte ${k + 1}`} onClick={() => setH(k, { lineId: null })}><X size={15} /></button></span>
                   : pick ? <button className="bdx-here" onClick={() => place(k, pick)}>Placer ici</button> : <span className="mute">Glisser une ligne</span>}
               </div>
@@ -150,9 +154,20 @@ export function BorneSchema({ id, deviceId, say, onDone }: { id: string; deviceI
           <span className="bdx-av sm">{ini(l.who)}</span>{l.who}<span className="mono mute">{l.ext}</span></button>)}
         {!tray.length && <span className="mute">Toutes les lignes ont un combiné.</span>}
         <span style={{ flex: 1 }} />
+        {dirty && <span className="cfs warn" role="status">Modifications non enregistrées</span>}
         {dirty && <button className="btn ghost" onClick={() => load(v)}><RotateCcw size={15} />Annuler</button>}
         <button className="btn pri" disabled={!dirty || busy} onClick={save}>{busy ? <Loader2 size={15} className="spin" /> : null}Enregistrer et resynchroniser</button>
       </div>
     </div>
   );
+}
+
+// État d'une base dans la fiche : ce que Telora sait vraiment, c'est si elle est dans la configuration
+// envoyée au DM et si le DM l'a relue. Sa synchro radio n'est pas remontée (voir la note).
+function BaseState({ saved, sync }: { saved: boolean; sync?: Sync }) {
+  if (!saved) return <span className="cfs mini warn" title="Pas encore enregistrée : elle partira au DM à l’enregistrement">!</span>;
+  if (sync?.state === 'recharge') return <span className="cfs mini ok" title="Dans la configuration relue par le DM"><Check size={12} /></span>;
+  if (sync?.state === 'envoye') return <span className="cfs mini run" title="Envoyée au DM, en attente de relecture"><Loader2 size={12} className="spin" /></span>;
+  if (sync?.state === 'pas_recharge' || sync?.state === 'echec') return <span className="cfs mini bad" title="Le DM n’a pas relu sa configuration"><X size={12} /></span>;
+  return null;
 }

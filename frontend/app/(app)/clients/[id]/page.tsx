@@ -22,6 +22,7 @@ import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
 import { DeviceAccess, DeviceLifecycle, PreparePoste, ProvisioningCard } from '@/components/ops/PostesTools';
+import { SyncChip, SyncMark, SyncTrail, syncIsProblem, syncNeedsWatch, type Sync } from '@/components/ops/ConfigState';
 import { BorneSchema } from '@/components/ops/Borne';
 import { RpsState } from '@/components/ops/RpsState';
 import { DeviceClock } from '@/components/ops/PostesClock';
@@ -44,7 +45,7 @@ const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
 });
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
-interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; borne?: { pos: number | null; used: number; max: number } }
+interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; borne?: { pos: number | null; used: number; max: number }; sync?: Sync }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
 interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null }
 type Ic = React.ComponentType<{ size?: number }>;
@@ -83,7 +84,10 @@ function ClientView({ id }: { id: string }) {
   const cfgKey = `/clients/${id}/config`;
   const { data: c0, error: cErr, status: cSt, reload: loadC } = useApi<Client>(me ? `/clients/${id}` : null);
   const c = c0 ?? null;
-  const { data: postes0, error: pErr, reload: loadPostes } = useApi<Poste[]>(me ? `/clients/${id}/postes` : null, { every: 15000 });
+  // Lecture rapprochée tant qu'un envoi attend la relecture du poste : on voit « appliqué » arriver.
+  const [watch, setWatch] = useState(false);
+  const { data: postes0, error: pErr, reload: loadPostes } = useApi<Poste[]>(me ? `/clients/${id}/postes` : null, { every: watch ? 4000 : 15000 });
+  useEffect(() => { setWatch(!!postes0?.some((p) => syncNeedsWatch(p.sync))); }, [postes0]);
   const postes = postes0 ?? null;
   const { data: logs0, reload: loadLogs } = useApi<Log[]>(me ? `/audit?clientId=${id}` : null);
   const logs = logs0 ?? null;
@@ -153,7 +157,7 @@ function ClientView({ id }: { id: string }) {
   async function act(p: Poste, action: 'synchronize' | 'autoprov') {
     if (!p.deviceId) return;
     setBusy(action);
-    try { await api(`/clients/${id}/postes/${p.deviceId}/${action}`, { method: 'POST', body: {} }); say(action === 'synchronize' ? `Poste ${p.ext} resynchronisé` : `Poste ${p.ext} remis en autoprovision`); loadPostes(); loadLogs(); }
+    try { await api(`/clients/${id}/postes/${p.deviceId}/${action}`, { method: 'POST', body: {} }); say(action === 'synchronize' ? `Poste ${p.ext} : configuration envoyée, en attente du poste` : `Poste ${p.ext} remis en autoprovision`); loadPostes(); loadLogs(); }
     catch (e: any) { say(`Échec : ${e.message}`); loadLogs(); }
     setBusy('');
   }
@@ -213,6 +217,15 @@ function ClientView({ id }: { id: string }) {
 
   const reg = postes?.filter((p) => p.st === 'ok').length ?? 0;
   const total = postes?.filter((p) => p.st !== 'none').length ?? 0;
+  // Écarts des postes, repris dans « Vérifications » de la vue d'ensemble : un clic ouvre le poste.
+  const postWarn = (postes ?? []).flatMap((p) => {
+    const open = () => { setState({ tab: 'postes' }); setSel(p); };
+    const r: { l: string; cls: string; go: () => void }[] = [];
+    if (p.sync?.state === 'echec') r.push({ l: `Poste ${p.ext} ${p.who} : l’envoi de sa configuration a échoué`, cls: 'err', go: open });
+    else if (p.sync?.state === 'pas_recharge') r.push({ l: `Poste ${p.ext} ${p.who} : configuration envoyée mais pas rechargée`, cls: 'warn', go: open });
+    if (p.st === 'off') r.push({ l: `Poste ${p.ext} ${p.who} : non enregistré`, cls: 'err', go: open });
+    return r;
+  }).slice(0, 6);
   const pct = total ? Math.round((reg / total) * 100) : 0;
   const stCls = postes?.some((p) => p.st === 'off') ? 'bad' : postes?.some((p) => p.st === 'fail') ? 'warn' : 'ok';
   const blf = useMemo(() => (postes ?? []).filter((p) => sel && p.lineId !== sel.lineId && p.st !== 'none').slice(0, 6), [postes, sel]);
@@ -308,13 +321,15 @@ function ClientView({ id }: { id: string }) {
 
             {tab === 'ov' && SX && (<>
               <div className="ovg stg">
-                <button className="ovc" onClick={() => go('postes')}><span className="ovk"><Phone size={15} />Postes enregistrés</span><b className="num">{postes ? `${reg} / ${total}` : '…'}</b><span className="ovs">Voir les postes <ChevronRight size={13} /></span></button>
+                <button className="ovc" onClick={() => go('postes')}><span className="ovk"><Phone size={15} />Postes enregistrés</span><b className="num">{postes ? `${reg} / ${total}` : '…'}</b><span className="ovs">{(() => { const n = (postes ?? []).filter((p) => syncIsProblem(p.sync)).length, w = (postes ?? []).filter((p) => p.sync?.state === 'envoye').length;
+                  return n ? `${n} poste${n > 1 ? 's' : ''} pas à jour` : w ? `${w} envoi${w > 1 ? 's' : ''} en cours` : 'Voir les postes'; })()} <ChevronRight size={13} /></span></button>
                 <button className="ovc" onClick={() => go('plan')}><span className="ovk"><GitFork size={15} />Plan d’appel</span><b>{SX.hz.open ? 'Ouvert' : 'Fermé'}</b><span className="ovs">{SX.hz.nowL}</span></button>
                 <button className="ovc" onClick={() => go('vm')}><span className="ovk"><Voicemail size={15} />Messageries</span><b className="num">{SX.vmCount}</b><span className="ovs">boîtes vocales</span></button>
                 <button className="ovc" onClick={() => SX.pb.toggle()}><span className="ovk"><SlidersHorizontal size={15} />Brouillon</span><b className="num">{SX.pb.n}</b><span className="ovs">changement{SX.pb.n > 1 ? 's' : ''} non publié{SX.pb.n > 1 ? 's' : ''}</span></button>
               </div>
               <div className="ov2"><section className="ovp"><h3 className="sub3">Vérifications</h3><div className="tl stg">
-                {SX.pb.probs.length === 0 && <p className="mute">Aucun problème détecté dans la configuration.</p>}
+                {SX.pb.probs.length === 0 && !postWarn.length && <p className="mute">Aucun problème détecté dans la configuration.</p>}
+                {postWarn.map((w, i) => <button key={`p${i}`} className={`pbq ${w.cls}`} onClick={w.go}><AlertTriangle size={14} /><span>{w.l}</span><ChevronRight size={13} /></button>)}
                 {SX.pb.probs.slice(0, 5).map((p: any, i: number) => <button key={i} className={`pbq ${p.cls}`} onClick={p.go}><AlertTriangle size={14} /><span>{p.l}</span><ChevronRight size={13} /></button>)}</div></section>
                 <section className="ovp"><h3 className="sub3">Dernières modifications</h3><div className="tl stg">
                   {(logs ?? []).slice(0, 4).map((l) => <div className="tle" key={l.id}><span className={`av ${hueOf(l.actorName)}`}>{iniOf(l.actorName)}</span><div><b>{l.action}</b><small><span className="mono">{new Date(l.at).toLocaleString('fr-FR')}</span> · {l.actorName}</small></div></div>)}
@@ -338,12 +353,12 @@ function ClientView({ id }: { id: string }) {
                 const warn = postes.filter((p) => p.st === 'off' || p.st === 'fail'), fine = postes.filter((p) => !(p.st === 'off' || p.st === 'fail'));
                 const cur = sel ?? warn[0] ?? postes[0];
                 const row = (p: Poste, i: number) => <LRow key={p.lineId} i={i} on={prep == null && cur?.lineId === p.lineId} onClick={() => setSel(p)} icon={<Phone size={17} />} title={p.who} mono={p.ext}
-                  sub={p.st === 'off' || p.st === 'fail' ? p.detail : `${p.model || p.detail}${p.borne?.pos ? ` · compte ${p.borne.pos}` : ''}`} subTone={p.st === 'off' ? 'bad' : p.st === 'fail' ? 'warn' : undefined} dot={p.st === 'none' ? '' : p.st} />;
+                  sub={p.st === 'off' || p.st === 'fail' ? p.detail : `${p.model || p.detail}${p.borne?.pos ? ` · compte ${p.borne.pos}` : ''}`} subTone={p.st === 'off' ? 'bad' : p.st === 'fail' ? 'warn' : undefined} dot={p.st === 'none' ? '' : p.st} right={<SyncMark s={p.sync} />} />;
                 return <LP panelKey={prep != null && me.kind === 'GC' ? 'prep' : cur?.lineId}
                   list={<>{warn.length > 0 && <><LGroup label="À régler" n={warn.length} />{warn.map(row)}</>}<LGroup label={warn.length ? 'Les autres' : 'Postes'} n={fine.length} />{fine.map((p, i) => row(p, i + warn.length))}</>}
                   panel={prep != null && me.kind === 'GC' ? prepPanel(postes) : cur && <>
                     <LHead big={<span className="lic big"><Phone size={21} /></span>} kind={`Poste ${cur.ext}${cur.model ? ` · ${cur.model}` : ''}`} title={cur.who}
-                      state={<span className="st"><span className={`dot ${cur.st}`} />{cur.detail}</span>} />
+                      state={<span className="cfst"><span className="st"><span className={`dot ${cur.st}`} />{cur.detail}</span>{cur.deviceId && <SyncChip s={cur.sync} />}</span>} />
                     <div className="lbody">
                       {cur.deviceId ? (<>
                         <LSec wide><div className="lrowf">
@@ -355,9 +370,10 @@ function ClientView({ id }: { id: string }) {
                               <button className="btn pri" disabled={!!busy} onClick={() => act(cur, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RefreshCw size={16} />}Resynchroniser</button>
                               <button className="btn" disabled={!!busy} onClick={() => act(cur, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
                             </div>
+                            <SyncTrail s={cur.sync} />
                           </div>
                         </div></LSec>
-                        {cur.borne && me.kind === 'GC' && <LSec wide label="Borne DECT"><BorneSchema id={id} deviceId={cur.deviceId} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
+                        {cur.borne && me.kind === 'GC' && <LSec wide label="Borne DECT"><BorneSchema id={id} deviceId={cur.deviceId} say={say} sync={cur.sync} lineSt={Object.fromEntries(postes.filter((p) => p.deviceId === cur.deviceId).map((p) => [p.lineId, p.st]))} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
                         <LSec><DeviceClock id={id} deviceId={cur.deviceId} /></LSec>
                         {me.kind === 'GC' && <LSec><DeviceSettings id={id} deviceId={cur.deviceId} say={say} onDone={loadLogs} /></LSec>}
                         {me.kind === 'GC' && <LSec><DeviceAccess id={id} deviceId={cur.deviceId} say={say} /></LSec>}
