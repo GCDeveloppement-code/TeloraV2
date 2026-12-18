@@ -1,4 +1,5 @@
 'use client';
+import { ThemeNav } from './ThemeNav';
 // Avancé d'une ligne SIP (comptes GC), comme les onglets « Advanced » et
 // « Security » d'une extension Yeastar : réglages par thème, codecs au
 // glisser-déposer, options PJSIP libres (liste blanche). Valeurs du modèle de la
@@ -104,15 +105,11 @@ function Adv({ f, up, d }: { f: any; up: (p: any) => void; d: any }) {
         <Lbl l="Transport"><select className="in" value={f.transport ?? ''} onChange={(e) => up({ transport: e.target.value || null })}>
           <option value="">Défaut Wazo</option>{d.transports.map((t: any) => <option key={t.uuid} value={t.uuid}>{t.name}</option>)}</select></Lbl>
       </div>
-      {THEMES.map((th, i) => {
-        const fs = th.f.filter((x) => !needle || `${x.l} ${x.k}`.toLowerCase().includes(needle)); if (!fs.length) return null;
-        const n = th.f.filter((x) => (f.typed[x.s][x.k] ?? '') !== '').length; const on = !!needle || open.has(th.k); const I = th.i;
-        return (
-          <section key={th.k} className={`rk-th ${on ? 'open' : ''}`} style={{ animationDelay: `${i * 0.035}s` }}>
-            <button className="rk-thh" aria-expanded={on} onClick={() => toggle(th.k)}><span className="ni"><I size={15} /></span><b>{th.l}</b>{n > 0 && <span className="rk-cnt">{n}</span>}<ChevronDown size={16} className="rk-chv" /></button>
-            {on && <div className="rk-tb">{fs.map((x) => <FieldL key={`${x.s}.${x.k}`} x={x} f={f} up={up} d={d} />)}</div>}
-          </section>);
-      })}
+      <ThemeNav needle={needle} items={THEMES.flatMap((th) => {
+        const fs = th.f.filter((x) => !needle || `${x.l} ${x.k}`.toLowerCase().includes(needle)); if (!fs.length) return [];
+        const n = th.f.filter((x) => (f.typed[x.s][x.k] ?? '') !== '').length; const I = th.i;
+        return [{ k: th.k, l: th.l, icon: <I size={15} />, n, body: fs.map((x) => <FieldL key={`${x.s}.${x.k}`} x={x} f={f} up={up} d={d} />) }];
+      })} />
     </div>
   );
 }

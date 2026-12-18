@@ -1,4 +1,5 @@
 'use client';
+import { ThemeNav } from './ThemeNav';
 // Fiche d'un trunk SIP : « Trunk » (formulaire court du modèle d'opérateur),
 // « Codecs » (ordre de préférence au glisser-déposer) et « Avancé » (tous les
 // réglages PJSIP rangés par thème, plus un éditeur libre par section).
@@ -191,21 +192,14 @@ function Advanced({ f, up, d, base }: { f: any; up: (p: any) => void; d: any; ba
   return (
     <div className="rk-adv">
       <div className="xsr rk-find"><Search size={15} /><input className="in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un réglage" aria-label="Rechercher un réglage" /></div>
-      {THEMES.map((th, ti) => {
-        const fs = th.f.filter(hit); if (!fs.length) return null;
-        const n = th.f.filter((x) => x.s !== 'p' && (f.typed[x.s][x.k] ?? '') !== '').length;
-        const on = !!needle || open.has(th.k); const I = th.i;
-        return (
-          <section key={th.k} className={`rk-th ${on ? 'open' : ''}`} style={{ animationDelay: `${ti * 0.03}s` }}>
-            <button className="rk-thh" aria-expanded={on} onClick={() => toggle(th.k)}><span className="ni"><I size={15} /></span><b>{th.l}</b>{n > 0 && <span className="rk-cnt">{n}</span>}<ChevronDown size={16} className="rk-chv" /></button>
-            {on && <div className="rk-tb">{fs.map((x) => <FieldV key={`${x.s}.${x.k}`} x={x} f={f} up={up} d={d} g={g} />)}</div>}
-          </section>);
-      })}
-      {rawHit && (
-        <section className={`rk-th ${needle || open.has('raw') ? 'open' : ''}`}>
-          <button className="rk-thh" aria-expanded={!!needle || open.has('raw')} onClick={() => toggle('raw')}><span className="ni"><Braces size={15} /></span><b>Options PJSIP</b>{freeN > 0 && <span className="rk-cnt">{freeN}</span>}<ChevronDown size={16} className="rk-chv" /></button>
-          {(needle || open.has('raw')) && <div className="rk-tb">{SECS.map((s) => <RawSec key={s} s={s} f={f} up={up} d={d} g={g} />)}</div>}
-        </section>)}
+      <ThemeNav needle={needle} items={[
+        ...THEMES.flatMap((th) => {
+          const fs = th.f.filter(hit); if (!fs.length) return [];
+          const n = th.f.filter((x) => x.s !== 'p' && (f.typed[x.s][x.k] ?? '') !== '').length; const I = th.i;
+          return [{ k: th.k, l: th.l, icon: <I size={15} />, n, body: fs.map((x) => <FieldV key={`${x.s}.${x.k}`} x={x} f={f} up={up} d={d} g={g} />) }];
+        }),
+        ...(rawHit ? [{ k: 'raw', l: 'Options PJSIP', icon: <Braces size={15} />, n: freeN, body: SECS.map((s) => <RawSec key={s} s={s} f={f} up={up} d={d} g={g} />) }] : []),
+      ]} />
     </div>
   );
 }

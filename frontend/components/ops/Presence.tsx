@@ -1,4 +1,5 @@
 'use client';
+import { Pop } from '@/components/Pop';
 // Présence et renvois d'un client : on glisse une personne d'une colonne à
 // l'autre (souris, doigt via la poignée, ou clavier) et l'état change dans Wazo.
 // Un clic ouvre l'inspecteur à droite : Ne pas déranger et les trois renvois,
@@ -326,7 +327,7 @@ function Picker({ base, p, b, onChoose, onClose }: { base: string; p: Person; b:
   const can = res && !loading && (res.status === 'ok' || (res.status === 'confirm' && ok));
   const tabs = [['user', 'Collègue', UserRound], ['group', 'Groupe', Users], ['vm', 'Messagerie', Voicemail], ['ext', 'Numéro', Hash]] as const;
   return (
-    <div className="pz-pick" role="dialog" aria-label="Choisir la destination" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+    <Pop onClose={onClose}><div className="pz-pick" role="dialog" aria-label="Choisir la destination" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <div className="seg" role="tablist">{tabs.map(([t, l, I]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}><I size={13} />{l}</button>)}</div>
       {tab === 'user' && (<>
         <label className="pz-q"><Search size={14} /><input className="in" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou poste" aria-label="Rechercher un collègue" /></label>
@@ -350,6 +351,6 @@ function Picker({ base, p, b, onChoose, onClose }: { base: string; p: Person; b:
         {!loading && res?.warn && res.status !== 'refused' && <small className="pz-w one" title={res.warn}><TriangleAlert size={12} /><span>{res.warn}</span></small>}
         <button className="btn pri sm2" disabled={!can} onClick={() => onChoose({ type: 'ext', number: num, label: res!.display }, res!.status === 'confirm')}><Check size={14} />Utiliser ce numéro</button>
       </>)}
-    </div>
+    </div></Pop>
   );
 }

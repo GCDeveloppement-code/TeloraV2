@@ -1,0 +1,101 @@
+/* ===== Coque fixe : le menu de gauche et l'en-tête restent en place au défilement ===== */
+/* L'animation d'entrée ne laisse plus de transformation derrière elle (elle cassait position:sticky/fixed). */
+.scr{animation-fill-mode:backwards}
+@media (min-width:861px){
+  .app.app .rail{position:sticky;top:0;height:100vh;height:100dvh;align-self:start}
+  .app.app .side{position:sticky;top:0;height:100vh;height:100dvh;align-self:flex-start;overflow-y:auto;scrollbar-width:none}
+  .app.app .side::before,.app.app .rail::before,.app.app .side::after,.app.app .rail::after{position:absolute}
+  .app.app .chd,.app.app .hdr{position:sticky;top:0;z-index:20;overflow:visible;
+    background:linear-gradient(90deg,rgba(200,50,61,.45),var(--line) 26%) bottom/100% 1px no-repeat,color-mix(in srgb,var(--bg) 82%,transparent)!important;
+    -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);transition:box-shadow .3s}
+  .app.app.sc .chd,.app.app.sc .hdr{box-shadow:0 18px 34px -26px rgba(0,0,0,.75)}
+  .app.app .topst{top:var(--chdh,0px)}
+  .app.app.app .llist{top:calc(var(--stk,0px) + 14px);max-height:calc(100dvh - var(--stk,0px) - 28px)}
+  .app.app.app .tnv-n{top:calc(var(--stk,0px) + 14px)}
+}
+
+/* ===== Fenêtres flottantes (sélecteurs de destination, actions de poste…) ===== */
+.app .pop{position:fixed;z-index:60;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:18px;border:1px solid var(--line);
+  background:color-mix(in srgb,var(--sf) 92%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);
+  box-shadow:0 34px 80px -28px rgba(0,0,0,.7),0 2px 0 0 rgba(255,255,255,.03) inset;color:var(--ink);transform-origin:20% 0;animation:popIn .26s cubic-bezier(.2,.9,.25,1) both}
+.app .pop.up{transform-origin:20% 100%;animation-name:popUp}
+.app .pop::before{content:"";position:absolute;left:18px;right:18px;top:0;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc) 70%,transparent),transparent);pointer-events:none}
+@keyframes popIn{from{opacity:0;transform:translateY(-8px) scale(.97);filter:blur(4px)}}
+@keyframes popUp{from{opacity:0;transform:translateY(8px) scale(.97);filter:blur(4px)}}
+.app .pop>.pbd2{border-top:0;animation:none;padding:4px 18px 18px}
+.app .pop>.dpk,.app .pop>.pz-pick,.app .pop>.pcy-p{margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;animation:none;max-width:none;padding:16px}
+.app .pop .dpl>*{animation:popItem .32s cubic-bezier(.2,.8,.2,1) both}
+.app .pop .dpl>*:nth-child(2){animation-delay:.02s}.app .pop .dpl>*:nth-child(3){animation-delay:.04s}.app .pop .dpl>*:nth-child(4){animation-delay:.06s}
+.app .pop .dpl>*:nth-child(5){animation-delay:.08s}.app .pop .dpl>*:nth-child(n+6){animation-delay:.1s}
+@keyframes popItem{from{opacity:0;transform:translateY(5px)}}
+/* le bouton qui a ouvert la fenêtre reste marqué */
+.app [aria-expanded="true"].dcb,.app [aria-expanded="true"].xlink,.app [aria-expanded="true"].pz-dest{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);border-color:var(--acc)}
+
+/* ===== Volet latéral (création, modification) ===== */
+.app .sht{position:fixed;inset:0;z-index:70;display:flex;justify-content:flex-end}
+.app .shtbg{position:absolute;inset:0;background:rgba(8,4,10,.52);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:shtFade .28s both}
+.app .shtp{position:relative;height:100%;display:flex;flex-direction:column;background:var(--sf);border-left:1px solid var(--line);box-shadow:-40px 0 90px -40px rgba(0,0,0,.8);animation:shtIn .42s cubic-bezier(.2,.9,.25,1) both}
+.app .shtp::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--grad,var(--acc));opacity:.8}
+.app .shth{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 26px 16px;border-bottom:1px solid var(--line)}
+.app .shth h2{font-size:21px;margin:0}
+.app .shtb{flex:1;overflow:auto;padding:22px 26px 30px}
+.app .shtb>.acf{margin:0;padding:0;border:0;background:none;box-shadow:none;animation:none;grid-template-columns:1fr}
+.app .shtb .dirh{display:none}
+.app .shtb .acfa{position:sticky;bottom:-30px;margin:6px -26px -30px;padding:14px 26px;background:var(--sf);border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px}
+.app .sht.out .shtp{animation:shtOut .22s cubic-bezier(.4,0,1,1) forwards}
+.app .sht.out .shtbg{animation:shtFadeO .22s forwards}
+@keyframes shtIn{from{opacity:.4;transform:translateX(48px)}}
+@keyframes shtOut{to{opacity:0;transform:translateX(48px)}}
+@keyframes shtFade{from{opacity:0}}
+@keyframes shtFadeO{to{opacity:0}}
+
+/* ===== Réglages par thème (au lieu des accordéons) ===== */
+.app .tnv{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.app .tnv-n{display:flex;flex-direction:column;gap:2px;position:sticky;top:14px}
+.app .tnv-n button{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;padding:6px 10px;border-radius:11px;color:var(--mute);text-align:left;font-size:13.5px;transition:background .2s,color .2s}
+.app .tnv-n button:hover{background:var(--hov);color:var(--ink)}
+.app .tnv-n button.on{background:color-mix(in srgb,var(--acc) 13%,transparent);color:var(--ink);font-weight:600}
+.app .tnv-n button.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;background:var(--acc);animation:tnvBar .3s cubic-bezier(.34,1.56,.64,1)}
+.app .tnv-n button.on .ni{color:var(--acc)}
+.app .tnv-n .ni,.app .tnv-b>h4 .ni,.app .tnv-s>h4 .ni{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--hov);flex:none}
+.app .tnv-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .tnv-b,.app .tnv-s{min-width:0;border:1px solid var(--line);border-radius:16px;padding:14px 16px 12px;background:var(--sf);animation:tnvIn .32s cubic-bezier(.2,.8,.2,1) both}
+.app .tnv-b>h4,.app .tnv-s>h4{display:flex;gap:9px;align-items:center;font-size:14.5px;margin:0 0 6px}
+.app .tnv-b>.rk-tb,.app .tnv-s>.rk-tb{padding:0;animation:none}
+.app .tnv-all{display:flex;flex-direction:column;gap:12px}
+@keyframes tnvIn{from{opacity:0;transform:translateX(10px)}}
+@keyframes tnvBar{from{transform:scaleY(0)}}
+@media (max-width:860px){.app .tnv{grid-template-columns:1fr}.app .tnv-n{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none}.app .tnv-n button{flex:none}}
+
+/* ===== Fiche dans le panneau : deux colonnes qui se remplissent sans trou ===== */
+.app.app.app .lped>.edw .edb{display:block;columns:2 380px;column-gap:28px}
+.app.app.app .lped>.edw .edb>*{break-inside:avoid;-webkit-column-break-inside:avoid;display:block;margin-bottom:18px}
+.app.app.app .lped>.edw .edb>.hint,.app.app.app .lped>.edw .edb>.loading{column-span:all}
+
+@media (prefers-reduced-motion:reduce){
+  .app .pop,.app .pop .dpl>*,.app .shtp,.app .shtbg,.app .tnv-b,.app .tnv-s,.app .tnv-n button.on::before{animation:none!important}
+}
+
+/* ===== Agencement : les grilles prennent toute la largeur, les panneaux sans trous ===== */
+.app.app .ovg{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.app.app .vog{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.app.app .recg{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:18px;align-items:stretch}
+.app.app .recg>.node{width:auto;max-width:none;margin:0}
+.app.app .pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:14px;margin-bottom:16px;align-items:start}
+.app.app .pcards>*{margin:0!important}
+@media (min-width:1100px){
+  .app.app.app .lbody{display:block;columns:2 380px;column-gap:26px}
+  .app.app.app .lbody>*{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:18px}
+  .app.app.app .lbody>.wide{column-span:all}
+}
+/* formulaire d'ajout de son dans le volet */
+.app .shtb .hbe{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:0;margin:0;border:0;background:none;box-shadow:none;animation:none}
+.app .shtb .hbe>b,.app .shtb .hbe .ract>.ib{display:none}
+.app .shtb .hbe .hti{display:flex;flex-direction:column;gap:6px}.app .shtb .hbe .hti .in{width:100%!important}
+.app .shtb .hbe .ract{display:flex;justify-content:flex-end;gap:10px;margin:0}
+/* éditeurs (raccordement, ligne SIP) : volet par-dessus la page */
+.app .edw.rk-dr{position:fixed;inset:0;width:auto;z-index:65;box-shadow:none;display:flex;justify-content:flex-end}
+.app .edw.rk-dr>.edp{width:min(720px,100vw);height:100%;max-height:none;border-radius:0;border:0;border-left:1px solid var(--line);animation:shtIn .42s cubic-bezier(.2,.9,.25,1) both}
+.app .edw.rk-dr.rk-wide>.edp{width:min(1080px,100vw)}
+.app .edw.rk-dr .edb{overflow-y:auto}
+.app .shtb .hbe .hti{align-items:stretch;text-align:left}

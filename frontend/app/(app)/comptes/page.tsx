@@ -3,10 +3,15 @@
 // renvoyer un lien d'accès, désactiver. Chaque action est tracée côté serveur.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Building2, Check, Copy, KeyRound, Loader2, LogOut, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
-import { AppRoot, ThemeToggle, Toast } from '@/components/AppRoot';
-import { hueOf, initials, useLogout, useMe, type Partner } from '@/components/Shell';
+import { useApi } from '@/lib/cache';
+import { Toast } from '@/components/AppRoot';
+import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
+import { UserBlock } from '@/components/RailParts';
+import { hueOf, initials, useMe, type Partner } from '@/components/Shell';
 import { Lockup } from '@/components/Brand';
 
 interface Account { id: string; name: string; email: string; kind: 'GC' | 'PARTNER'; partner: { id: string; name: string; color: string } | null; active: boolean; mfa: boolean; lastLoginAt: string | null; me: boolean; pending: boolean; expired: boolean }
@@ -14,10 +19,11 @@ const when = (d: string | null) => (d ? new Date(d).toLocaleString('fr-FR', { da
 
 function Comptes() {
   const me = useMe();
-  const logout = useLogout();
-  const [rows, setRows] = useState<Account[] | null>(null);
-  const [partners, setPartners] = useState<Partner[]>([]);
-  const [err, setErr] = useState('');
+  const [pal, setPal] = useState(false);
+  const { data: cls } = useApi<{ id: string; name: string; city: string; partner: { name: string } }[]>(pal ? '/clients' : null, { fresh: 60000 });
+  const router = useRouter();
+  const openPal = useCallback(() => setPal(true), []);
+  useCmdK(openPal);
   const [q, setQ] = useState('');
   const [form, setForm] = useState<{ name: string; email: string; kind: 'GC' | 'PARTNER'; partnerId: string } | null>(null);
   const [busy, setBusy] = useState('');
@@ -26,8 +32,10 @@ function Comptes() {
   const [toast, setToast] = useState('');
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
 
-  const load = useCallback(() => api<Account[]>('/accounts').then(setRows).catch((e) => setErr(e.status === 403 ? 'Cette page est réservée aux équipes GC.' : e.message)), []);
-  useEffect(() => { if (!me) return; load(); api<Partner[]>('/partners').then(setPartners).catch(() => null); }, [me, load]);
+  const acc = useApi<Account[]>(me ? '/accounts' : null);
+  const rows = acc.data ?? null, load = acc.reload;
+  const err = acc.status === 403 ? 'Cette page est réservée aux équipes GC.' : acc.error ?? '';
+  const { data: partners = [] } = useApi<Partner[]>(me ? '/partners' : null);
 
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -65,28 +73,31 @@ function Comptes() {
   }
 
   if (!me) return null;
+  const palItems: CmdItem[] = [
+    { kind: 'Page', t: 'Tous les clients', go: () => router.push('/') },
+    ...(cls ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}`, go: () => router.push(`/clients/${c.id}`) })),
+  ];
   const okForm = form && form.name.trim().length >= 2 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) && (form.kind === 'GC' || form.partnerId);
   return (
     <div className="sh scr">
       <aside className="side">
         <div className="sbl"><Lockup /></div>
+        <CmdButton onClick={openPal} />
         <div className="sw"><h3>Telora</h3>
           <Link href="/" className="sp"><Building2 size={16} />Clients</Link>
           <span className="sp on"><Users size={16} />Comptes<span className="n">{rows?.length ?? ''}</span></span>
         </div>
         <span style={{ flex: 1 }} />
-        <button className="sp" onClick={logout}><LogOut size={16} />Se déconnecter</button>
+        <UserBlock me={me} />
       </aside>
       <main className="main">
         <div className="hdr"><div className="hrow">
-          <span className="mg2"><Users size={20} /></span>
           <div><h1>Comptes</h1></div>
           <label className="srch"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, adresse, partenaire" aria-label="Rechercher un compte" /></label>
-          <ThemeToggle />
         </div></div>
         <div className="body acb">
           <section className="blk">
-            <div className="acth"><h2>Tous les comptes</h2>{!form && me.kind === 'GC' && <button className="btn pri" onClick={() => setForm({ name: '', email: '', kind: 'GC', partnerId: '' })}><UserPlus size={16} />Ajouter un compte</button>}</div>
+            <div className="acth"><h2>Tous les comptes</h2>{me.kind === 'GC' && <button className="btn pri" onClick={() => setForm({ name: '', email: '', kind: 'GC', partnerId: '' })}><UserPlus size={16} />Ajouter un compte</button>}</div>
 
             {link && (
               <div className="alink" role="status">
@@ -97,7 +108,7 @@ function Comptes() {
                 <button className="ico" onClick={() => setLink(null)} aria-label="Fermer"><X size={16} /></button>
               </div>)}
 
-            {form && (
+            {form && (<Sheet title="Nouveau compte" onClose={() => setForm(null)}>
               <form className="acf" onSubmit={create}>
                 <div className="seg2" role="radiogroup" aria-label="Type de compte">
                   <button type="button" role="radio" aria-checked={form.kind === 'GC'} className={form.kind === 'GC' ? 'on' : ''} onClick={() => setForm({ ...form, kind: 'GC' })}><span className="mg gc">GC</span>Équipe GC<small>Voit tous les clients</small></button>
@@ -111,7 +122,7 @@ function Comptes() {
                   <button type="button" className="btn ghost" onClick={() => setForm(null)}>Annuler</button>
                   <button type="submit" className="btn pri" disabled={!okForm || !!busy}>{busy === 'new' ? <Loader2 size={15} className="spin" /> : <Plus size={15} />}Créer et obtenir le lien</button>
                 </div>
-              </form>)}
+              </form></Sheet>)}
 
             {err && <p className="err">{err}</p>}
             {!rows && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Chargement…</p>}
@@ -130,9 +141,10 @@ function Comptes() {
           </section>
         </div>
       </main>
+      <CmdPalette open={pal} onClose={() => setPal(false)} items={palItems} />
       <Toast text={toast} />
     </div>
   );
 }
 
-export default function Page() { return <AppRoot extra="sc-all br-gc"><Comptes /></AppRoot>; }
+export default function Page() { return <Comptes />; }

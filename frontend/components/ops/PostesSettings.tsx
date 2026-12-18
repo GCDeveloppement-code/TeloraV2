@@ -1,4 +1,5 @@
 'use client';
+import { ThemeNav } from './ThemeNav';
 // Réglages des postes (comptes GC), comme l'onglet « Phone » d'un Yeastar :
 // un niveau commun au client et un niveau propre à chaque poste, qui l'emporte.
 // Guidé (toutes marques, puis Yealink) et paramètres bruts Yealink. Une valeur
@@ -140,15 +141,11 @@ function SettingsEd({ cat, title, sub, mine, up, brand, busy, close, save }: { c
         {tab === 'g' ? (
           <div className="rk-adv">
             <div className="xsr rk-find"><Search size={15} /><input className="in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un réglage" aria-label="Rechercher un réglage" /></div>
-            {groups.map((g, gi) => {
-              const fs = g.f.filter(hit); if (!fs.length) return null;
-              const n = g.f.filter((f) => set[f.k] !== undefined).length; const on = !!needle || open.has(g.k); const I = ICON[g.k] ?? SlidersHorizontal;
-              return (
-                <section key={g.k} className={`rk-th ${on ? 'open' : ''}`} style={{ animationDelay: `${gi * 0.035}s` }}>
-                  <button className="rk-thh" aria-expanded={on} onClick={() => toggle(g.k)}><span className="ni"><I size={15} /></span><b>{g.l}</b>{g.brand && <span className="chip pst-brand">Yealink</span>}{n > 0 && <span className="rk-cnt">{n}</span>}<ChevronDown size={16} className="rk-chv" /></button>
-                  {on && <div className="rk-tb">{fs.map((f) => <FieldS key={f.k} f={f} v={set[f.k] ?? ''} upv={up?.set[f.k]} put={put} />)}</div>}
-                </section>);
-            })}
+            <ThemeNav needle={needle} items={groups.flatMap((g) => {
+              const fs = g.f.filter(hit); if (!fs.length) return [];
+              const n = g.f.filter((f) => set[f.k] !== undefined).length; const I = ICON[g.k] ?? SlidersHorizontal;
+              return [{ k: g.k, l: g.l, icon: <I size={15} />, n, tag: g.brand ? <span className="chip pst-brand">Yealink</span> : undefined, body: fs.map((f) => <FieldS key={f.k} f={f} v={set[f.k] ?? ''} upv={up?.set[f.k]} put={put} />) }];
+            })} />
           </div>
         ) : (
           <div className="rk-raw pst-raw">
