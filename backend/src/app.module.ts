@@ -13,12 +13,13 @@ import { PhonebookModule } from './phonebook/phonebook.module';
 import { DevicesModule } from './devices/devices.module';
 import { SyncModule } from './sync/sync.module';
 import { RpsModule } from './rps/rps.module';
+import { LocauxModule } from './locaux/locaux.module';
 import { HealthController } from './health/health.controller';
 import { SessionGuard } from './auth/session.guard';
 import { OriginMiddleware } from './common/origin.middleware';
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), PrismaModule, AuditModule, AuthModule, WazoModule, ClientsModule, ConfigModule, OpsModule, AccountsModule, PhonebookModule, DevicesModule, SyncModule, RpsModule],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), PrismaModule, AuditModule, AuthModule, WazoModule, ClientsModule, ConfigModule, OpsModule, AccountsModule, PhonebookModule, DevicesModule, SyncModule, RpsModule, LocauxModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
