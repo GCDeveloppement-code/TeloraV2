@@ -2,12 +2,14 @@
 import { Fragment, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BarChart3, Building2, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, MapPin, Pencil, Phone,
   Map as MapIcon, RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { AppRoot, Toast, useTheme } from '@/components/AppRoot';
+import { load, peek, useApi } from '@/lib/cache';
+import { Toast, useTheme } from '@/components/AppRoot';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { SubTabs, UserBlock } from '@/components/RailParts';
 import { useMe, type Partner } from '@/components/Shell';
@@ -22,10 +24,12 @@ import { RpsState } from '@/components/ops/RpsState';
 import { DeviceClock } from '@/components/ops/PostesClock';
 import { DeviceSettings, PhoneSettingsCard } from '@/components/ops/PostesSettings';
 import { Help } from '@/components/Help';
-import { FilesView, GrpView, HorView, InspectorView, NumsView, SndView, SviView, TopBarsView, UsersView, VmView } from '@/components/services/views';
+import { InspectorView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
 import { PlanEditor } from '@/components/schema/PlanEditor';
 import { Lines } from '@/components/ops/Lines';
+import { EngineLP, HorLP, LP_TABS, NumsLP, type LpTab } from '@/components/lp/EngineLP';
+import { LGroup, LHead, LP, LPhone, LRow, LSec } from '@/components/lp/ListPanel';
 import { Presence } from '@/components/ops/Presence';
 import { RiskAllow } from '@/components/ops/RiskAllow';
 import { UserForwards } from '@/components/ops/UserForwards';
@@ -71,10 +75,19 @@ const groupOf = (tab: string) => ITEMS.find((g) => g[3].some((x) => x[0] === tab
 function ClientView({ id }: { id: string }) {
   const me = useMe();
   const { pview, setPview, night } = useTheme();
-  const [c, setC] = useState<Client | null>(null);
-  const [postes, setPostes] = useState<Poste[] | null>(null);
-  const [logs, setLogs] = useState<Log[] | null>(null);
-  const [cfg, setCfg] = useState<CfgResp | null>(null);
+  // Lectures en cache : une fiche déjà ouverte (ou lue d'avance au survol dans
+  // l'accueil) s'affiche tout de suite, puis se met à jour en arrière-plan.
+  const cfgKey = `/clients/${id}/config`;
+  const { data: c0, error: cErr, status: cSt, reload: loadC } = useApi<Client>(me ? `/clients/${id}` : null);
+  const c = c0 ?? null;
+  const { data: postes0, error: pErr, reload: loadPostes } = useApi<Poste[]>(me ? `/clients/${id}/postes` : null, { every: 15000 });
+  const postes = postes0 ?? null;
+  const { data: logs0, reload: loadLogs } = useApi<Log[]>(me ? `/audit?clientId=${id}` : null);
+  const logs = logs0 ?? null;
+  // En attendant la fiche : nom, ville et partenaire repris de la liste de l'accueil.
+  const [row] = useState(() => peek<{ id: string; name: string; city: string; mainNumber: string | null; partner: Client['partner'] }[]>('/clients')?.find((x) => x.id === id) ?? null);
+  const hd = c ?? row;
+  const [cfg, setCfg] = useState<CfgResp | null>(() => peek<CfgResp>(cfgKey) ?? null);
   const [cfgErr, setCfgErr] = useState('');
   const [sel, setSel] = useState<Poste | null>(null);
   const pcard = useRef<HTMLElement>(null);
@@ -90,15 +103,16 @@ function ClientView({ id }: { id: string }) {
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<Partner[] | null>(null);
   // État des écrans « services » : mêmes clés que la maquette.
-  const [s, setS] = useState<any>({ tab: 'ov', view: 'sch', draft: null });
+  const [s, setS] = useState<any>(() => ({ tab: 'ov', view: 'sch', draft: peek<CfgResp>(cfgKey)?.draft ?? null }));
+  const seeded = useRef(s.draft);
   const setState = useCallback((u: any) => setS((st: any) => { const p = typeof u === 'function' ? u(st) : u; return p ? { ...st, ...p } : st; }), []);
   const fileRef = useRef<HTMLInputElement>(null);
   // Palette « Aller à » : la liste des clients n'est lue qu'à la première ouverture.
   const [pal, setPal] = useState(false);
-  const [others, setOthers] = useState<{ id: string; name: string; city: string; partner: { name: string } }[] | null>(null);
+  const { data: others } = useApi<{ id: string; name: string; city: string; partner: { name: string } }[]>(pal ? '/clients' : null, { fresh: 60000 });
+  const router = useRouter();
   const openPal = useCallback(() => setPal(true), []);
   useCmdK(openPal);
-  useEffect(() => { if (pal && !others) api<any[]>('/clients').then(setOthers).catch(() => setOthers([])); }, [pal, others]);
   const saveT = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); }, []);
@@ -107,18 +121,15 @@ function ClientView({ id }: { id: string }) {
     const r = document.querySelector<HTMLElement>('.rail'); const m = r?.querySelector<HTMLElement>('.mi.on');
     if (r && m && r.scrollWidth > r.clientWidth) r.scrollTo({ left: r.scrollLeft + m.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - m.offsetWidth) / 2, behavior: 'smooth' });
   }, [s.tab]);
-  const loadPostes = useCallback(() => api<Poste[]>(`/clients/${id}/postes`).then((p) => { setPostes(p); setSel((x) => (x ? p.find((y) => y.lineId === x.lineId) ?? null : null)); }).catch((e) => setErr(e.message)), [id]);
-  const loadC = useCallback(() => api<Client>(`/clients/${id}`).then(setC).catch((e) => setErr(e.status === 404 ? 'Client introuvable.' : e.message)), [id]);
-  const loadLogs = useCallback(() => api<Log[]>(`/audit?clientId=${id}`).then(setLogs).catch(() => null), [id]);
-  const loadCfg = useCallback(() => api<CfgResp>(`/clients/${id}/config`).then((r) => { setCfg(r); setCfgErr(''); setState({ draft: r.draft }); }).catch((e) => setCfgErr(e.message)), [id, setState]);
-
-  useEffect(() => {
-    if (!me) return;
-    loadC();
-    loadPostes(); loadLogs(); loadCfg();
-    const t = setInterval(loadPostes, 15000);
-    return () => clearInterval(t);
-  }, [me, id, loadC, loadPostes, loadLogs, loadCfg]);
+  useEffect(() => { if (postes) setSel((x) => (x ? postes.find((y) => y.lineId === x.lineId) ?? null : null)); }, [postes]);
+  // `keep` : au premier chargement, ne pas écraser un brouillon déjà touché
+  // pendant que la version en cache était affichée.
+  const loadCfg = useCallback((keep = false) => load<CfgResp>(cfgKey).then((r) => {
+    setCfg(r); setCfgErr('');
+    setState((st: any) => (keep && st.draft !== seeded.current ? null : { draft: r.draft }));
+  }).catch((e) => setCfgErr(e.message)), [cfgKey, setState]);
+  useEffect(() => { if (me) loadCfg(true); }, [me, loadCfg]);
+  useEffect(() => { setErr(cSt === 404 ? 'Client introuvable.' : cErr || pErr || ''); }, [cSt, cErr, pErr]);
   const openEdit = () => api<Partner[]>('/partners').then(setEdit).catch((e) => say(e.message));
 
   async function act(p: Poste, action: 'synchronize' | 'autoprov') {
@@ -209,7 +220,7 @@ function ClientView({ id }: { id: string }) {
   const palItems: CmdItem[] = [
     ...grFor(isGc).flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
     ...(postes ?? []).map((p) => ({ kind: 'Poste', t: `${p.ext} ${p.who}`, s: [p.model, p.mac].filter(Boolean).join(' · '), go: () => { go('postes'); setSel(p); } })),
-    ...(others ?? []).filter((o) => o.id !== id).map((o) => ({ kind: 'Client', t: o.name, s: `${o.partner.name}, ${o.city}`, go: () => { window.location.href = `/clients/${o.id}`; } })),
+    ...(others ?? []).filter((o) => o.id !== id).map((o) => ({ kind: 'Client', t: o.name, s: `${o.partner.name}, ${o.city}`, go: () => router.push(`/clients/${o.id}`) })),
   ];
   const needsCfg = ['users', 'plan', 'nums', 'hor', 'grp', 'files', 'svi', 'vm', 'vmopt', 'snd', 'backup', 'ov'].includes(tab);
   // Les fiches posées dans la page (fente ied-slot) ne décalent pas le contenu : seul le volet latéral le fait.
@@ -220,9 +231,9 @@ function ClientView({ id }: { id: string }) {
   return (
     <div className={`cl scr cp-${c?.partner.id ?? ''} ${dyn}`} style={pview && c ? ({ ['--acc' as any]: c.partner.color } as React.CSSProperties) : undefined}>
       <nav className="rail" aria-label="Menu Wazo du client">
-        <Link href="/" className="sbl" aria-label="Accueil Telora"><Lockup /></Link>
-        <Link href={c ? `/?p=${c.partner.id}` : '/'} className="back"><ArrowLeft size={15} />Espace {c?.partner.name ?? ''}</Link>
-        <div className="cid"><span className="mg2" style={{ background: c?.partner.color }}>{c?.partner.name.charAt(0) ?? '·'}</span><span><b>{c?.name ?? '…'}</b><small>{c ? <Link href={`/?p=${c.partner.id}&q=${encodeURIComponent(c.city)}`} title={`Les clients de ${c.partner.name} à ${c.city}`}>{c.city}</Link> : null}{(c?.sites?.length ?? 0) > 1 ? ` · ${c!.sites.length} sites` : ''}</small></span></div>
+        <Link href="/" prefetch className="sbl" aria-label="Accueil Telora"><Lockup /></Link>
+        <Link href={hd ? `/?p=${hd.partner.id}` : '/'} prefetch className="back"><ArrowLeft size={15} />Espace {hd?.partner.name ?? ''}</Link>
+        <div className="cid"><span className="mg2" style={{ background: hd?.partner.color }}>{hd?.partner.name.charAt(0) ?? '·'}</span><span><b>{hd?.name ?? '…'}</b><small>{hd ? <Link href={`/?p=${hd.partner.id}&q=${encodeURIComponent(hd.city)}`} title={`Les clients de ${hd.partner.name} à ${hd.city}`}>{hd.city}</Link> : null}{(c?.sites?.length ?? 0) > 1 ? ` · ${c!.sites.length} sites` : ''}</small></span></div>
         <CmdButton onClick={openPal} />
         {grFor(me.kind === 'GC').map(([head, items]) => (
           <div key={head} style={{ display: 'contents' }}>
@@ -240,7 +251,7 @@ function ClientView({ id }: { id: string }) {
             <div className="cht"><h1>{G[1]}</h1>{G[0] === 'locaux' && <span className="beta">BETA</span>}{sub[2] && <Mode k={sub[2]} />}</div>
             <div className="chs">
               <span className={`chi st-${stCls}`}><span className={`dot ${stCls === 'ok' ? 'ok' : stCls === 'bad' ? 'off' : 'fail'}`} /><span>{postes ? <><span className="num">{reg}</span> postes sur <span className="num">{total}</span> enregistrés</> : 'Lecture des postes…'}</span></span>
-              <span className="chi">Numéro principal <b className="mono">{c?.mainNumber ?? '-'}</b></span>
+              <span className="chi">Numéro principal <b className="mono">{hd?.mainNumber ?? '-'}</b></span>
               <span className="chi">Utilisateurs <b className="num">{cfg?.published.users.length ?? '…'}</b></span>
             </div>
           </div>
@@ -302,45 +313,44 @@ function ClientView({ id }: { id: string }) {
               {postes && <ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />}
               {postes && me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
-              {postes && postes.length > 0 && (
-                <div className="tree3">
-                  <div className="node t-call root"><span className="ni"><Building2 size={17} /></span><span className="nt"><span className="pk">Client</span><b>{c?.name}</b><small>{reg} sur {total} postes enregistrés</small></span></div>
-                  <div className="brs stg"><div className="br3">
-                    <div className="node t-route site"><span className="ni"><MapPin size={17} /></span><span className="nt"><span className="pk">Site</span><b>Site principal</b><small>{reg} / {total} enregistrés</small></span></div>
-                    <div className="leaves">{postes.map((p) => (
-                      <Fragment key={p.lineId}><button className={`node leaf r-${p.st} ${sel?.lineId === p.lineId ? 'sel' : ''}`} onClick={() => setSel(p)}>
-                        <span className={`dot ${p.st === 'none' ? '' : p.st}`} /><span className="mono lx">{p.ext}</span>
-                        <span className="lw"><b>{p.who}</b><small>{p.model || p.detail}</small></span>
-                        {(p.st === 'off' || p.st === 'fail') && <span className="flag"><AlertTriangle size={14} /></span>}
-                      </button>
-                      {sel?.lineId === p.lineId && <aside className="drawer pcard" aria-label="Détail du poste" ref={pcard}>
-          <div className="dwh"><div><span className="big">{sel.ext}</span><h3>{sel.who}</h3><span className="st" style={{ marginTop: 6 }}><span className={`dot ${sel.st}`} />{sel.detail}</span></div>
-            <button className="ico" onClick={() => setSel(null)} aria-label="Fermer"><X size={18} /></button></div>
-          {sel.deviceId ? (<>
-            <button className="bigbtn" disabled={!!busy} onClick={() => act(sel, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={17} /></span> : <RefreshCw size={17} />}Resynchroniser le poste</button>
-            <button className="btn" disabled={!!busy} onClick={() => act(sel, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
-            <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{sel.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
-            {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision</p>
-              <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
-            <DeviceClock id={id} deviceId={sel.deviceId} />
-            {me.kind === 'GC' && <DeviceSettings id={id} deviceId={sel.deviceId} say={say} onDone={loadLogs} />}
-            {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
-            {me.kind === 'GC' && <RpsState id={id} deviceId={sel.deviceId} say={say} />}
-            {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
-          </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
-        </aside>}</Fragment>))}</div>
-                  </div></div>
-                </div>)}
+              {postes && postes.length > 0 && (() => {
+                const warn = postes.filter((p) => p.st === 'off' || p.st === 'fail'), fine = postes.filter((p) => !(p.st === 'off' || p.st === 'fail'));
+                const cur = sel ?? warn[0] ?? postes[0];
+                const row = (p: Poste, i: number) => <LRow key={p.lineId} i={i} on={cur?.lineId === p.lineId} onClick={() => setSel(p)} icon={<Phone size={17} />} title={p.who} mono={p.ext}
+                  sub={p.st === 'off' || p.st === 'fail' ? p.detail : (p.model || p.detail)} subTone={p.st === 'off' ? 'bad' : p.st === 'fail' ? 'warn' : undefined} dot={p.st === 'none' ? '' : p.st} />;
+                return <LP panelKey={cur?.lineId}
+                  list={<>{warn.length > 0 && <><LGroup label="À régler" n={warn.length} />{warn.map(row)}</>}<LGroup label={warn.length ? 'Les autres' : 'Postes'} n={fine.length} />{fine.map((p, i) => row(p, i + warn.length))}</>}
+                  panel={cur && <>
+                    <LHead big={<span className="lic big"><Phone size={21} /></span>} kind={`Poste ${cur.ext}${cur.model ? ` · ${cur.model}` : ''}`} title={cur.who}
+                      state={<span className="st"><span className={`dot ${cur.st}`} />{cur.detail}</span>} />
+                    <div className="lbody">
+                      {cur.deviceId ? (<>
+                        <LSec wide><div className="lrowf">
+                          <LPhone ext={cur.ext} who={cur.who} screen={cur.st === 'off' ? 'Pas de réseau' : cur.st === 'fail' ? 'En attente de configuration' : 'Prêt'} tone={cur.st === 'off' || cur.st === 'none' ? 'off' : ''}
+                            keys={postes.filter((p) => p.lineId !== cur.lineId && p.st !== 'none').slice(0, 6).map((k) => ({ l: `${k.ext} ${k.who}`, st: k.st }))} />
+                          <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                            <dl className="lkv"><dt>Modèle</dt><dd>{cur.model}</dd><dt>Adresse MAC</dt><dd className="mono">{cur.mac}</dd><dt>Adresse IP</dt><dd className="mono">{cur.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{cur.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {cur.ext}</dd></dl>
+                            <div className="lacts">
+                              <button className="btn pri" disabled={!!busy} onClick={() => act(cur, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RefreshCw size={16} />}Resynchroniser</button>
+                              <button className="btn" disabled={!!busy} onClick={() => act(cur, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
+                            </div>
+                          </div>
+                        </div></LSec>
+                        <LSec><DeviceClock id={id} deviceId={cur.deviceId} /></LSec>
+                        {me.kind === 'GC' && <LSec><DeviceSettings id={id} deviceId={cur.deviceId} say={say} onDone={loadLogs} /></LSec>}
+                        {me.kind === 'GC' && <LSec><DeviceAccess id={id} deviceId={cur.deviceId} say={say} /></LSec>}
+                        {me.kind === 'GC' && <LSec><RpsState id={id} deviceId={cur.deviceId} say={say} /></LSec>}
+                        {me.kind === 'GC' && <LSec wide><DeviceLifecycle id={id} deviceId={cur.deviceId} mac={cur.mac} ext={cur.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
+                      </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
+                    </div>
+                  </>} />;
+              })()}
             </>)}
 
-            {SX && tab === 'users' && <UsersView V={V} />}
+            {SX && LP_TABS.includes(tab) && tab !== 'snd' && <EngineLP V={V} tab={tab as LpTab} />}
             {SX && tab === 'plan' && <PlanEditor V={V} night={night} client={id} />}
-            {SX && tab === 'nums' && <NumsView V={V} />}
-            {SX && tab === 'hor' && <HorView V={V} />}
-            {SX && tab === 'grp' && <GrpView V={V} />}
-            {SX && tab === 'files' && <FilesView V={V} />}
-            {SX && tab === 'svi' && <SviView V={V} />}
-            {SX && tab === 'vm' && <VmView V={V} />}
+            {SX && tab === 'nums' && <NumsLP V={V} />}
+            {SX && tab === 'hor' && <HorLP V={V} />}
 
             {SX && tab === 'vmopt' && (SX.vmo ? (<>
               <div className="vohead"><span className="node t-svc"><span className="ni"><Voicemail size={16} /></span><span className="nt"><span className="pk">Boîte réglée</span><b>{SX.vmo.name}</b><small className="mono">Boîte {SX.vmo.ext}</small></span></span>
@@ -366,29 +376,41 @@ function ClientView({ id }: { id: string }) {
                     <button className="ib" onClick={() => setState({ up: null })} aria-label="Fermer"><X size={14} /></button></span>
                   <p className="mute" style={{ flexBasis: '100%', margin: 0, fontSize: 12 }}>WAV, 10 Mo au plus.</p>
                 </div>)}
-              <SndView V={V} />
+              <EngineLP V={V} tab="snd" />
             </>)}
 
             {tab === 'jr' && (<>
               {logs && logs.length === 0 && <p className="mute">Aucune action sur ce client pour l’instant.</p>}
-              <div className="tl stg">{(logs ?? []).map((l) => (
-                <div className="tle" key={l.id}><span className={`av ${l.ok ? hueOf(l.actorName) : 'h0'}`}>{iniOf(l.actorName)}</span>
-                  <div><b>{l.action}{l.target ? ` · ${l.target}` : ''}{l.ok ? '' : ' (échec)'}</b><small><span className="mono">{new Date(l.at).toLocaleString('fr-FR')}</span> · {l.actorName}</small></div></div>))}</div>
+              {logs && logs.length > 0 && (() => {
+                const cur = logs.find((l) => l.id === s.jsel) ?? logs[0];
+                return <LP panelKey={cur.id}
+                  list={logs.map((l, i) => <LRow key={l.id} i={i} on={l.id === cur.id} onClick={() => setState({ jsel: l.id })} who={l.actorName} title={`${l.action}${l.target ? ` · ${l.target}` : ''}`} sub={`${l.actorName}${l.ok ? '' : ' · échec'}`} subTone={l.ok ? undefined : 'bad'} mono={new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} />)}
+                  panel={<>
+                    <LHead big={<span className={`av big ${l2h(cur)}`}>{iniOf(cur.actorName)}</span>} kind={new Date(cur.at).toLocaleString('fr-FR')} title={cur.action} state={<span className="st"><span className={`dot ${cur.ok ? 'ok' : 'bad'}`} />{cur.ok ? 'Fait' : 'Échec'}</span>} />
+                    <div className="lbody"><LSec wide><dl className="lkv"><dt>Action</dt><dd>{cur.action}</dd><dt>Sur</dt><dd>{cur.target || '-'}</dd><dt>Par</dt><dd>{cur.actorName}</dd><dt>Quand</dt><dd>{new Date(cur.at).toLocaleString('fr-FR')}</dd></dl></LSec></div>
+                  </>} />;
+              })()}
             </>)}
 
             {SX && tab === 'backup' && (<>
-              <h3 className="sub3 hlph" style={{ marginTop: 0 }}>Publications<Help align="start" label="À propos des versions" text="Chaque publication enregistre une version complète. « Restaurer » la remet dans le brouillon : rien ne change chez Wazo avant de publier." /></h3>
               {SX.vers.length === 0 && <p className="mute">Aucune publication depuis Telora pour l’instant.</p>}
-              <div className="vers stg">{SX.vers.map((v: any, i: number) => (
-                <div className="ver" key={v.id}><span className="vd" /><div className="vb"><div className="vh"><span><b>{v.what}</b><small>{v.t} · {v.who}</small></span>
-                  {i === 0 ? <span className="chip">Version actuelle</span> : <button className="btn vrb" onClick={v.restore}><RotateCcw size={14} />Restaurer</button>}</div>
-                  <div className="diffs">{v.diff.map((d: any, j: number) => <span key={j} className={`df ${d.cls}`}><b className="mono">{d.s}</b>{d.l}</span>)}</div></div></div>))}</div>
+              {SX.vers.length > 0 && (() => {
+                const cur = SX.vers.find((v: any) => v.id === s.vsel) ?? SX.vers[0];
+                const first = cur === SX.vers[0];
+                return <LP panelKey={cur.id}
+                  list={SX.vers.map((v: any, i: number) => <LRow key={v.id} i={i} on={v.id === cur.id} onClick={() => setState({ vsel: v.id })} icon={<RotateCcw size={17} />} title={v.what} sub={`${v.who} · ${v.diff.length} changement${v.diff.length > 1 ? 's' : ''}`} mono={v.t} dot={i === 0 ? 'ok' : ''} />)}
+                  panel={<>
+                    <LHead big={<span className="lic big"><RotateCcw size={21} /></span>} kind={`${cur.t} · ${cur.who}`} title={cur.what}
+                      state={first ? <span className="chip">Version actuelle</span> : <button className="btn pri vrb" onClick={cur.restore}><RotateCcw size={14} />Restaurer</button>} />
+                    <div className="lbody"><LSec wide label="Ce qui a changé"><div className="diffs">{cur.diff.map((d: any, j: number) => <span key={j} className={`df ${d.cls}`}><b className="mono">{d.s}</b>{d.l}</span>)}</div></LSec></div>
+                  </>} />;
+              })()}
             </>)}
           </div>
         </div>
       </div>
 
-      {SX && <InspectorView V={V} />}
+      {SX && !LP_TABS.includes(tab) && <InspectorView V={V} />}
 
       <CmdPalette open={pal} onClose={() => setPal(false)} items={palItems} />
       <Toast text={toast} />
@@ -396,6 +418,7 @@ function ClientView({ id }: { id: string }) {
   );
 }
 
+const l2h = (l: { ok: boolean; actorName: string }) => (l.ok ? hueOf(l.actorName) : 'h0');
 function Sw({ l, sub, v }: { l: string; sub?: string; v: any }) {
   return <div className="vor"><span className="vol"><b>{l}</b>{sub && <small>{sub}</small>}</span><button className={`swo ${v.cls}`} role="switch" aria-checked={v.a} aria-label={l} onClick={v.t}><i /></button></div>;
 }
@@ -405,5 +428,5 @@ function Seg({ l, o }: { l: string; o: any[] }) {
 
 export default function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  return <AppRoot extra="sc-all br-gc"><ClientView id={id} /></AppRoot>;
+  return <ClientView id={id} />;
 }

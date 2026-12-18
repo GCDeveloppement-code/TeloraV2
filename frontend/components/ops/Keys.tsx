@@ -4,6 +4,7 @@
 // pages de 12), avec ajout, modification, suppression et glisser-déposer entre
 // positions. Données et écritures : /clients/:id/funckeys (wazo-confd func keys).
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { LP, LRow } from '@/components/lp/ListPanel';
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowRightLeft, BellOff, BookUser, Car, Check, ChevronLeft, ChevronRight, CircleDot, CircleHelp, Filter, GripVertical, Hash, Headset, ListOrdered, Loader2, Lock, Megaphone,
@@ -242,9 +243,10 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
       {sent && sent.etat !== 'sans-objet' && <span className={`fksync ${sent.etat}`} role="status"><i />{sent.etat === 'envoye' ? 'Envoyé au poste, rechargement demandé' : sent.etat === 'inchange' ? 'Poste déjà à jour' : 'Poste non mis à jour'}
         {sent.detail && <Tip t={sent.detail} />}</span>}
     </Bar>
+    <LP narrow panelKey={sel.uuid} list={d.choices.map((c, i) => <LRow key={c.uuid} i={i} on={c.uuid === sel.uuid} onClick={() => setUser(c.uuid)} who={c.who} title={c.who} mono={c.ext} />)} panel={<div className="kpan">
     <div className="flow">
       <span className="node t-call wide"><span className="ni"><PhoneCall size={17} /></span><span className="nt"><span className="pk">Poste</span>
-        <select className="in" value={sel.uuid} onChange={(e) => setUser(e.target.value)} aria-label="Poste à afficher">{d.choices.map((c) => <option key={c.uuid} value={c.uuid}>{c.ext} · {c.who}</option>)}</select>
+        <b>{sel.ext} · {sel.who}</b>
         <small>{ph?.name ?? sel.model}{dect ? '' : ` · ${d.keys.length} touche${d.keys.length > 1 ? 's' : ''} programmée${d.keys.length > 1 ? 's' : ''}`}</small></span>
         <button className="btn sm2" disabled={!!busy} onClick={() => run('blf', 'Touches de supervision mises à jour', () => api(`${base}/${sel.uuid}/blf`, { method: 'POST', body: {} }))}>{busy === 'blf' ? <Loader2 size={14} className="spin" /> : dect ? <BookUser size={14} /> : <Sparkles size={14} />}Ajouter les collègues</button>
         <Tip t={dect ? 'Combiné sans fil : pas de touches de supervision. Les collègues sont ajoutés à l’annuaire du combiné.' : 'Une touche de supervision par collègue sur les touches libres. Jamais de touche vers le poste lui-même.'} />
@@ -347,6 +349,7 @@ export function Keys({ id, say }: { id: string; say: (t: string) => void }) {
         </div>
       </aside>)}
     </div>
+    </div>} />
   </>);
 }
 

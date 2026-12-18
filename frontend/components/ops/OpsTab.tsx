@@ -14,6 +14,7 @@ import { Keys } from './Keys';
 import { Presence } from './Presence';
 import { Help } from '@/components/Help';
 import { FEATURE_ADD, FEATURE_TAB, FeatureEditor, type FKind } from './FeatureEditor';
+import { LGroup, LHead, LP, LPhone, LRow, LSec } from '@/components/lp/ListPanel';
 
 type P = { uuid: string | null; who: string; ext: string; st: string };
 const LIVE = ['live', 'sb', 'park', 'conf'];
@@ -24,6 +25,15 @@ function Soft({ err }: { err?: string | null }) { return err ? <p className="hin
 function Empty({ children }: { children: React.ReactNode }) { return <p className="mute empty2">{children}</p>; }
 function Everyone({ n }: { n: number }) {
   return <span className="node t-user"><span className="ni"><Users size={16} /></span><span className="nt"><b>Tout le monde</b><small>{n} personne{n > 1 ? 's' : ''}</small></span></span>;
+}
+function Mem({ p }: { p: P }) { return <span className="lmem"><Av who={p.who} /><b>{p.who}</b>{p.ext && <span className="mono">{p.ext}</span>}{p.st && <span className={`dot ${p.st}`} />}</span>; }
+function Kpis({ rows }: { rows: [string, string][] }) { return <div className="lkpis">{rows.map(([l, v]) => <div key={l}><small>{l}</small><b>{v}</b></div>)}</div>; }
+// Frise d'étapes (parcours d'un appel), rejouable avec « Tester ».
+export function Steps({ steps, test }: { steps: { t: string; l: string; s?: string; end?: boolean }[]; test?: boolean }) {
+  const [play, setPlay] = useState(0);
+  return (<div className="lstps">{test && <button className="btn sm2 ghost ltest" onClick={() => setPlay(play ? 0 : 1)}>{play ? 'Arrêter' : 'Tester'}</button>}
+    <div key={play} className={`ltl ${play ? 'play' : ''}`} style={{ ['--dur' as any]: `${(steps.length - 1) * 0.75}s` }}><span className="fill" />
+      {steps.map((x, i) => <div key={i} className={`lstp ${x.end ? 'end' : ''}`} style={{ ['--dl' as any]: `${i * 0.75}s` }}><span className="t num">{x.t}</span><span><b>{x.l}</b> {x.s}</span></div>)}</div></div>);
 }
 function Person({ p, pk }: { p: P; pk?: string }) {
   return <span className="node t-user"><Av who={p.who} /><span className="nt">{pk && <span className="pk">{pk}</span>}<b>{p.who}</b>{p.ext && <small className="mono">{p.ext}</small>}</span>{p.st !== 'none' && <span className={`dot ${p.st}`} />}</span>;
@@ -38,6 +48,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
   const [ed, setEd] = useState<{ kind: FKind; fid: string | null } | null>(null);
   const [fx, setFx] = useState<{ id: string | null; num: string; email: string } | null>(null);
   const [fxDel, setFxDel] = useState<string | null>(null);
+  const [pk, setPk] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const base = `/clients/${id}/ops`;
 
@@ -52,7 +63,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
   // Les écrans « en direct » se rafraîchissent seuls toutes les 5 secondes.
   useEffect(() => { if (!LIVE.includes(tab)) return; const t = setInterval(() => load(true), 5000); return () => clearInterval(t); }, [tab, load]);
   useEffect(() => () => { audio.current?.pause(); }, [tab]);
-  useEffect(() => { setEd(null); setFx(null); }, [tab]);
+  useEffect(() => { setEd(null); setFx(null); setPk(null); }, [tab]);
 
   async function run(label: string, ok: string, fn: () => Promise<any>) {
     setBusy(label);
@@ -79,10 +90,19 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
         {tab === 'fax' && <button className="btn pri sm2 addb" onClick={() => { setFxDel(null); setFx({ id: null, num: '', email: '' }); }}><Plus size={14} />Nouveau fax</button>}
         {FEATURE_TAB[tab] && <button className="btn pri sm2 addb" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: null })}><Plus size={14} />{FEATURE_ADD[FEATURE_TAB[tab]]}</button>}
       </span>
-    </div>{edEl}</>
+    </div>{ed && ed.fid === null && edEl}</>
   );
   // Bouton « Modifier » d'un élément, et fiche d'édition ouverte.
-  const edit = (fid: string | number, name: string) => FEATURE_TAB[tab] && <button className="ib fedit" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: String(fid) })} aria-label={`Modifier ${name}`}><Pencil size={15} /></button>;
+  const edit = (fid: string | number, name: string) => FEATURE_TAB[tab] && <button className="btn sm2" onClick={() => setEd({ kind: FEATURE_TAB[tab], fid: String(fid) })} aria-label={`Modifier ${name}`}><Pencil size={14} />Modifier</button>;
+  // Liste + panneau : la liste à gauche, l'élément choisi (le premier par défaut) à droite.
+  function lp(items: any[], o: { id: (x: any) => string; row: (x: any) => any; panel: (x: any) => React.ReactNode; empty: string; groups?: [string, (x: any) => boolean][] }) {
+    if (!items.length) return <Empty>{o.empty}</Empty>;
+    const cur = items.find((x) => o.id(x) === pk) ?? items[0], cid = o.id(cur);
+    let n = 0;
+    const one = (x: any) => { const r = o.row(x); const k = o.id(x); return <LRow key={k} i={n++} on={k === cid} onClick={() => setPk(k)} {...r} />; };
+    const list = o.groups ? o.groups.map(([l, f]) => { const xs = items.filter(f); return xs.length ? <div key={l} style={{ display: 'contents' }}><LGroup label={l} n={xs.length} />{xs.map(one)}</div> : null; }) : items.map(one);
+    return <LP panelKey={cid} list={list} panel={<>{o.panel(cur)}{ed && ed.fid === cid && <div className="lbody"><div className="lsec2 wide">{edEl}</div></div>}</>} />;
+  }
   if (tab === 'keys') return <Keys id={id} say={say} />;
   if (tab === 'pres') return <Presence id={id} say={say} />;
   if (err) return <>{head}<p className="err">{err}</p></>;
@@ -92,98 +112,109 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     // ===== À attribuer =====
     case 'prov': {
       const steps = ['Le poste est branché', 'Il demande sa configuration', 'On l’attribue à une ligne', 'Wazo lui envoie ses réglages', 'Il s’enregistre'];
-      return (<>{head}
-        <Soft err={d.netErr} />
-        <h3 className="sub3">Détectés, en attente d’attribution</h3>
-        {d.detected.length === 0 ? <Empty>Aucun poste en attente.</Empty> : (
-          <div className="pairs stg">{d.detected.map((x: any) => (
-            <div className="hrow" key={x.id}>
-              <span className="node t-ext"><span className="ni"><Cpu size={16} /></span><span className="nt"><span className="pk">{x.src === 'reseau' ? 'Détecté sur le réseau' : 'Chez ce client'}</span><b className="mono">{x.mac}</b><small>{x.model} · {x.ip}</small></span></span>
-              <span className="hw" />
-              <span className="node t-user asg"><span className="ni"><UserRound size={16} /></span><span className="nt"><span className="pk">Attribuer à</span>
-                <select className="in" value={asg[x.id] ?? ''} onChange={(e) => setAsg({ ...asg, [x.id]: e.target.value })} aria-label={`Ligne pour le poste ${x.mac}`}>
-                  <option value="">Choisir une ligne libre</option>{d.free.map((l: any) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}
-                </select></span>
-                <button className="btn pri sm2" disabled={!asg[x.id] || !!busy} onClick={() => run('asg', `Poste ${x.mac} attribué`, () => api(`${base}/prov/assign`, { method: 'POST', body: { deviceId: x.id, lineId: Number(asg[x.id]) } }))}>{busy === 'asg' ? <Loader2 size={14} className="spin" /> : 'Attribuer'}</button>
-              </span>
-            </div>))}</div>)}
-        {d.free.length === 0 && d.detected.length > 0 && <p className="hint">Aucune ligne libre : crée d’abord un utilisateur.</p>}
-        {d.running.length > 0 && (<><h3 className="sub3">En cours de mise en service</h3><div className="pairs">{d.running.map((r: any) => (
-          <div className="prun" key={r.id}><span className="ni"><Wifi size={16} /></span><span className="nt"><b>{r.who}</b><small className="mono">{r.mac} · {r.model}</small></span>
-            <span className="dots">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < r.step ? 'ok' : i === r.step ? 'cur' : ''} />)}</span><span className="stp">{r.waiting ? 'Le poste ne s’est pas encore présenté au serveur' : steps[r.step]}</span></div>))}</div>
-          {d.running.some((r: any) => r.waiting) && <p className="hint">Un poste préparé attend son premier contact. Vérifie l’adresse de provisioning dans le poste (ou l’option DHCP 66) : elle doit être le lien ci-dessus, avec la clé du client et le « / » final.</p>}</>)}
+      const items = [...d.detected.map((x: any) => ({ k: 'd' + x.id, det: x })), ...d.running.map((r: any) => ({ k: 'r' + r.id, run: r }))];
+      return (<>{head}<Soft err={d.netErr} />
+        {lp(items, { id: (x: any) => x.k, empty: 'Aucun poste en attente.',
+          groups: [['Détectés, en attente d’attribution', (x: any) => !!x.det], ['En cours de mise en service', (x: any) => !!x.run]],
+          row: (x: any) => x.det ? { icon: <Cpu size={17} />, title: <span className="mono">{x.det.mac}</span>, sub: `${x.det.model} · ${x.det.src === 'reseau' ? 'détecté sur le réseau' : 'chez ce client'}`, dot: 'warn' }
+            : { icon: <Wifi size={17} />, title: x.run.who, sub: x.run.waiting ? 'Pas encore présenté au serveur' : steps[x.run.step], subTone: x.run.waiting ? 'warn' : undefined, dot: x.run.waiting ? 'warn' : 'ring' },
+          panel: (x: any) => x.det ? (<>
+            <LHead big={<span className="lic big"><Cpu size={21} /></span>} kind={`${x.det.model} · ${x.det.ip}`} title={<span className="mono">{x.det.mac}</span>} state={<span className="st"><span className="dot warn" />À attribuer</span>} />
+            <div className="lbody">
+              <LSec wide><div className="lrowf"><LPhone ext="?" who="Non attribué" screen="En attente de configuration" />
+                <div className="hrow lasg" style={{ flex: 1, minWidth: 260 }}><span className="mono" hidden>{x.det.mac}</span>
+                  <label className="fl"><span>Attribuer à</span><select className="in" value={asg[x.det.id] ?? ''} onChange={(e) => setAsg({ ...asg, [x.det.id]: e.target.value })} aria-label={`Ligne pour le poste ${x.det.mac}`}>
+                    <option value="">Choisir une ligne libre</option>{d.free.map((l: any) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}</select></label>
+                  <button className="btn pri" disabled={!asg[x.det.id] || !!busy} onClick={() => run('asg', `Poste ${x.det.mac} attribué`, () => api(`${base}/prov/assign`, { method: 'POST', body: { deviceId: x.det.id, lineId: Number(asg[x.det.id]) } }))}>{busy === 'asg' ? <Loader2 size={14} className="spin" /> : null}Attribuer</button>
+                  {d.free.length === 0 && <p className="hint">Aucune ligne libre : crée d’abord un utilisateur.</p>}
+                </div></div></LSec>
+            </div></>) : (<>
+            <LHead big={<span className="lic big"><Wifi size={21} /></span>} kind={`${x.run.model} · ${x.run.mac}`} title={x.run.who} state={<span className="st"><span className={`dot ${x.run.waiting ? 'warn' : 'ring'}`} />Mise en service</span>} />
+            <div className="lbody"><LSec wide label="Étapes">
+              <Steps steps={steps.map((l, i) => ({ t: `${i + 1}`, l, s: i < x.run.step ? 'fait' : i === x.run.step ? (x.run.waiting ? 'en attente' : 'en cours') : '', end: i === x.run.step }))} />
+              {x.run.waiting && <p className="hint">Vérifie l’adresse de provisioning dans le poste (ou l’option DHCP 66) : elle doit être le lien de provisioning, avec la clé du client et le « / » final.</p>}
+            </LSec></div></>) })}
       </>);
     }
-
 
     // ===== Filtrage d'appels =====
     case 'filt':
       return (<>{head}
-        <h3 className="sub3 hlph" style={{ marginTop: 0 }}>Filtrage d’appels<Help align="start" label="Qu’est-ce que le filtrage d’appels"
-          text="Les appels destinés à une personne sonnent d’abord chez ses assistants, qui décident de les lui passer. La personne peut activer ou couper le filtrage depuis une touche de son poste." /></h3>
-        {d.filters.length === 0 ? <Empty>Aucun filtrage d’appels chez ce client.</Empty> : <div className="gcols stg">{d.filters.map((f: any) => (
-          <div className="flow fw" key={f.id}>{edit(f.id, f.name)}
-            <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Un appel pour</span><b>{f.boss.map((b: P) => b.who).join(', ') || 'Aucune personne'}</b>{f.boss[0]?.ext && <small>Poste {f.boss[0].ext}</small>}</span></div><span className="vw" />
-            <div className={`node t-sec ${f.enabled ? '' : 'off2'}`}><span className="ni"><Filter size={17} /></span><span className="nt"><span className="pk">Filtrage{f.enabled ? '' : ' désactivé'}</span><b>{f.name}</b><small>{f.strategy}</small></span></div>
-            <div className="fork">
-              <div className="branch"><span className="bl">{f.secr.length > 1 ? 'Assistants' : 'Assistant'}{f.timeout ? `, ${f.timeout} s` : ''}</span><span className="vw" />{f.secr.length ? f.secr.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Aucun</span>}</div>
-              <div className="branch"><span className="bl">Personne filtrée</span><span className="vw" />{f.boss.map((p: P, i: number) => <Person key={i} p={p} />)}</div>
-            </div>
-          </div>))}</div>}
+        {lp(d.filters, { id: (f: any) => String(f.id), empty: 'Aucun filtrage d’appels chez ce client.',
+          row: (f: any) => ({ icon: <Filter size={17} />, title: f.boss.map((b: P) => b.who).join(', ') || f.name, sub: `Filtré par ${f.secr.map((p: P) => p.who).join(', ') || 'personne'}${f.enabled ? '' : ' · désactivé'}`, mono: f.boss[0]?.ext, dot: f.enabled ? 'ok' : 'off' }),
+          panel: (f: any) => (<>
+            <LHead big={<span className="lic big"><Filter size={21} /></span>} kind={`Filtrage · ${f.strategy}`} title={f.name} state={<>{edit(f.id, f.name)}<span className="st"><span className={`dot ${f.enabled ? 'ok' : 'off'}`} />{f.enabled ? 'Actif' : 'Désactivé'}</span></>} />
+            <div className="lbody">
+              <LSec wide label="Parcours d’un appel"><Steps test steps={[{ t: '0 s', l: `Un appel pour ${f.boss.map((b: P) => b.who).join(', ') || 'personne'}`, s: 'arrive' },
+                { t: '0 s', l: f.secr.map((p: P) => p.who).join(', ') || 'Aucun assistant', s: f.secr.length > 1 ? 'sonnent d’abord' : 'sonne d’abord' },
+                { t: f.timeout ? `${f.timeout} s` : 'ensuite', l: f.boss.map((b: P) => b.who).join(', '), s: 'si l’assistant le passe', end: true }]} /></LSec>
+              <LSec label={f.secr.length > 1 ? 'Assistants' : 'Assistant'}><div className="lmems">{f.secr.length ? f.secr.map((p: P, i: number) => <Mem key={i} p={p} />) : <span className="mute">Aucun</span>}</div></LSec>
+              <LSec label="Personne filtrée"><div className="lmems">{f.boss.map((p: P, i: number) => <Mem key={i} p={p} />)}</div></LSec>
+            </div></>) })}
       </>);
 
     // ===== Standard =====
     case 'sb':
       return (<>{head}<Soft err={d.err} />
-        {d.boards.length === 0 ? <Empty>Pas de standard chez ce client.</Empty> : <div className="gcols stg">{d.boards.map((b: any) => (
-          <div className="flow fw" key={b.uuid}>{edit(b.uuid, b.name)}
-            {b.num && <><div className="node t-call"><span className="ni"><Hash size={17} /></span><span className="nt"><span className="pk">Numéro du standard</span><b className="mono">{b.num}</b></span></div><span className="vw" /></>}
-            <div className="node t-route wide"><span className="ni"><Headphones size={17} /></span><span className="nt"><span className="pk">Standard</span><b>{b.name}</b>
-              <small>{b.wait === null ? 'Attente non disponible' : <><b className="num">{b.wait}</b> en attente · <b className="num">{b.held}</b> en garde</>}</small></span></div>
-            <div className="fork">{b.ops.length === 0 ? <div className="branch"><span className="vw" /><span className="mute">Aucune opératrice</span></div> : b.ops.map((p: P, i: number) => <div className="branch" key={i}><span className="vw" /><Person p={p} pk="Opératrice" /></div>)}</div>
-          </div>))}</div>}
+        {lp(d.boards, { id: (b: any) => String(b.uuid), empty: 'Pas de standard chez ce client.',
+          row: (b: any) => ({ icon: <Headphones size={17} />, title: b.name, sub: `${b.ops.length} opératrice${b.ops.length > 1 ? 's' : ''}${b.wait ? ` · ${b.wait} en attente` : ''}`, subTone: b.wait ? 'acc' : undefined, mono: b.num, dot: b.wait ? 'ring' : 'ok' }),
+          panel: (b: any) => (<>
+            <LHead big={<span className="lic big"><Headphones size={21} /></span>} kind={b.num ? `Standard · ${b.num}` : 'Standard'} title={b.name} state={edit(b.uuid, b.name)} />
+            <div className="lbody">
+              <LSec wide><Kpis rows={[['En attente', b.wait === null ? '-' : String(b.wait)], ['En garde', b.held === null || b.held === undefined ? '-' : String(b.held)], ['Opératrices', String(b.ops.length)]]} /></LSec>
+              <LSec wide label="Opératrices"><div className="lmems">{b.ops.length ? b.ops.map((p: P, i: number) => <Mem key={i} p={p} />) : <span className="mute">Aucune opératrice</span>}</div></LSec>
+            </div></>) })}
       </>);
 
     // ===== Interception =====
     case 'pick':
       return (<>{head}<Soft err={d.err} />
-        {d.pickups.length === 0 ? <Empty>Aucun groupe d’interception chez ce client.</Empty> : d.pickups.map((g: any, i: number) => (
-          <div className={`pk2 fw ftl ${g.auto ? 'auto' : ''}`} key={g.id} style={{ ['--i' as string]: i }}>{!g.auto && edit(g.id, g.name)}
-            <div className="col2"><span className="bl">Peuvent intercepter avec {d.code}</span><div className="stg cstack">{g.auto ? <Everyone n={g.who.length} /> : g.who.length ? g.who.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Personne</span>}</div></div>
-            <div className="mid2"><span className="hw long" /><span className="node t-route"><span className="ni"><PhoneCall size={16} /></span><span className="nt"><span className="pk">{g.auto ? 'Automatique' : 'Groupe'}{g.auto && <Help align="start" size={13} label="Groupe Tous" text="Créé et tenu à jour tout seul : chaque personne du client peut intercepter l’appel d’un collègue. Pour une règle particulière, crée un autre groupe." />}</span><b>{g.name}</b><small>Code {d.code}</small></span></span><span className="hw long" /></div>
-            <div className="col2"><span className="bl">Postes interceptables</span><div className="stg cstack">{g.auto ? <Everyone n={g.targets.length} /> : g.targets.length ? g.targets.map((p: P, i: number) => <Person key={i} p={p} />) : <span className="mute">Aucun</span>}</div></div>
-          </div>))}
+        {lp(d.pickups, { id: (g: any) => String(g.id), empty: 'Aucun groupe d’interception chez ce client.',
+          row: (g: any) => ({ icon: <PhoneCall size={17} />, title: g.name, sub: g.auto ? 'Automatique · tout le monde' : `${g.who.length} peuvent intercepter ${g.targets.length} poste${g.targets.length > 1 ? 's' : ''}`, mono: d.code, dot: 'ok' }),
+          panel: (g: any) => (<>
+            <LHead big={<span className="lic big"><PhoneCall size={21} /></span>} kind={g.auto ? 'Groupe automatique' : `Interception avec ${d.code}`} title={g.name} state={!g.auto && edit(g.id, g.name)} />
+            <div className="lbody">
+              <LSec label={`Peuvent intercepter avec ${d.code}`}><div className="lmems">{g.auto ? <Everyone n={g.who.length} /> : g.who.length ? g.who.map((p: P, i: number) => <Mem key={i} p={p} />) : <span className="mute">Personne</span>}</div></LSec>
+              <LSec label="Postes interceptables"><div className="lmems">{g.auto ? <Everyone n={g.targets.length} /> : g.targets.length ? g.targets.map((p: P, i: number) => <Mem key={i} p={p} />) : <span className="mute">Aucun</span>}</div></LSec>
+            </div></>) })}
       </>);
 
     // ===== Conférences =====
     case 'conf':
       return (<>{head}<Soft err={d.err} />
-        {d.rooms.length === 0 ? <Empty>Aucune salle de conférence.</Empty> : <div className="gcols stg">{d.rooms.map((c: any) => (
-          <div className="flow fw" key={c.id}>{edit(c.id, c.name)}
-            <div className="node t-svc"><span className="ni"><Video size={17} /></span><span className="nt"><span className="pk">Salle {c.num}</span><b>{c.name}</b><small>{c.pin} · {c.now.length} en ligne{c.max ? ` sur ${c.max}` : ''}</small></span></div><span className="vw" />
-            <div className="room">{c.now.map((u: any, i: number) => <span key={i} className={`av ${hueOf(u.who)} live`} title={u.who}>{iniOf(u.who)}</span>)}{c.now.length === 0 && <span className="mute rm">Personne pour l’instant</span>}</div>
-          </div>))}</div>}
+        {lp(d.rooms, { id: (c: any) => String(c.id), empty: 'Aucune salle de conférence.',
+          row: (c: any) => ({ icon: <Video size={17} />, title: c.name, sub: `${c.now.length} en ligne${c.max ? ` sur ${c.max}` : ''} · ${c.pin}`, mono: c.num, dot: c.now.length ? 'call' : 'ok' }),
+          panel: (c: any) => (<>
+            <LHead big={<span className="lic big"><Video size={21} /></span>} kind={`Salle ${c.num}`} title={c.name} state={edit(c.id, c.name)} />
+            <div className="lbody">
+              <LSec wide><Kpis rows={[['En ligne', `${c.now.length}${c.max ? ` / ${c.max}` : ''}`], ['Code', c.pin], ['Numéro', c.num]]} /></LSec>
+              <LSec wide label="Dans la salle"><div className="room">{c.now.map((u: any, i: number) => <span key={i} className={`av ${hueOf(u.who)} live`} title={u.who}>{iniOf(u.who)}</span>)}{c.now.length === 0 && <span className="mute rm">Personne pour l’instant</span>}</div></LSec>
+            </div></>) })}
       </>);
 
     // ===== Parking =====
     case 'park':
       return (<>{head}<Soft err={d.err} />
-        {d.lots.length === 0 ? <Empty>Pas de parking d’appels chez ce client.</Empty> : d.lots.map((l: any) => (
-          <div className="fw ftl" key={l.id}>{edit(l.id, l.name)}<h3 className="sub3">{l.name}{l.num ? ` · ${l.num}` : ''}{l.timeout ? ` · revient après ${l.timeout} s` : ''}</h3>
-            <div className="lots stg">{l.slots.map((p: any) => (
+        {lp(d.lots, { id: (l: any) => String(l.id), empty: 'Pas de parking d’appels chez ce client.',
+          row: (l: any) => { const n = l.slots.filter((x: any) => x.busy).length; return { icon: <Car size={17} />, title: l.name, sub: `${n} place${n > 1 ? 's' : ''} occupée${n > 1 ? 's' : ''} sur ${l.slots.length}`, subTone: n ? 'acc' : undefined, mono: l.num, dot: n ? 'ring' : 'ok' }; },
+          panel: (l: any) => (<>
+            <LHead big={<span className="lic big"><Car size={21} /></span>} kind={`Parking${l.num ? ` ${l.num}` : ''}${l.timeout ? ` · revient après ${l.timeout} s` : ''}`} title={l.name} state={edit(l.id, l.name)} />
+            <div className="lbody"><LSec wide label="Places"><div className="lots stg">{l.slots.map((p: any) => (
               <div className={`lot ${p.busy ? 'busy' : ''}`} key={p.n}><span className="mono ln2">{p.n}</span>
-                {p.busy && <span className="car"><Car size={16} /><span className="mono">{p.caller}</span><small>{p.by ? `Garé par ${p.by}` : 'Garé'}{p.since && <> · <b className="mono">{p.since}</b></>}</small></span>}</div>))}</div></div>))}
+                {p.busy && <span className="car"><Car size={16} /><span className="mono">{p.caller}</span><small>{p.by ? `Garé par ${p.by}` : 'Garé'}{p.since && <> · <b className="mono">{p.since}</b></>}</small></span>}</div>))}</div></LSec></div></>) })}
       </>);
 
     // ===== Interphone =====
     case 'page':
       return (<>{head}
-        {d.pagings.length === 0 ? <Empty>Aucun interphone chez ce client.</Empty> : <div className="gcols stg">{d.pagings.map((p: any) => (
-          <div className="flow fw" key={p.id}>{edit(p.id, p.name)}
-            <div className="node t-user"><span className="ni"><Mic size={17} /></span><span className="nt"><span className="pk">Annonce depuis</span><b>{p.from.map((u: P) => u.who).join(', ') || 'Tous les postes'}</b><small>Numéro {p.num}</small></span></div><span className="vw" />
-            <div className="node t-svc"><span className="ni"><Megaphone size={17} /></span><span className="nt"><span className="pk">Interphone{p.enabled ? '' : ' désactivé'}</span><b>{p.name}</b><small>{p.duplex ? 'Les postes peuvent répondre' : 'Haut-parleur des postes, sans décrocher'}</small></span></div>
-            <div className="fork">{p.to.map((u: P, i: number) => <div className="branch" key={i}><span className="vw" /><span className="node t-user wave"><span className="ni"><Megaphone size={15} /></span><span className="nt"><b>{u.who}</b><small className="mono">{u.ext}</small></span></span></div>)}</div>
-          </div>))}</div>}
+        {lp(d.pagings, { id: (x: any) => String(x.id), empty: 'Aucun interphone chez ce client.',
+          row: (x: any) => ({ icon: <Megaphone size={17} />, title: x.name, sub: `${x.to.length} haut-parleur${x.to.length > 1 ? 's' : ''}${x.enabled ? '' : ' · désactivé'}`, mono: x.num, dot: x.enabled ? 'ok' : 'off' }),
+          panel: (x: any) => (<>
+            <LHead big={<span className="lic big"><Megaphone size={21} /></span>} kind={`Interphone ${x.num} · ${x.duplex ? 'les postes peuvent répondre' : 'annonce seule'}`} title={x.name} state={edit(x.id, x.name)} />
+            <div className="lbody">
+              <LSec label="Annonce depuis"><div className="lmems">{x.from.length ? x.from.map((u: P, i: number) => <Mem key={i} p={u} />) : <span className="mute">Tous les postes</span>}</div></LSec>
+              <LSec label="Haut-parleurs"><div className="lmems">{x.to.map((u: P, i: number) => <Mem key={i} p={u} />)}</div></LSec>
+            </div></>) })}
       </>);
 
     // ===== Annuaire =====
@@ -207,39 +238,53 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
             {fx.id && <button className="btn ghost" disabled={!!busy} onClick={() => { if (fxDel !== fx.id) { setFxDel(fx.id); return; } run('fax', 'Fax supprimé', async () => { await api(`/clients/${id}/features/fax/${fx.id}`, { method: 'DELETE' }); setFx(null); setFxDel(null); return { ok: true }; }); }}>{fxDel === fx.id ? 'Confirmer la suppression' : 'Supprimer'}</button>}
             <button className="ib" onClick={() => { setFx(null); setFxDel(null); }} aria-label="Fermer"><X size={14} /></button></span>
         </div>);
-      return (<>{head}{fxForm}
-        {d.lines.length === 0 ? <Empty>Aucun numéro ne reçoit de fax chez ce client.</Empty> : d.lines.map((f: any, i: number) => (
-          <div className="hrow fw" key={f.id ?? i} style={{ marginBottom: 14 }}>
-            <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Numéro de fax</span><b className="mono">{f.num}</b></span></div><span className="hw" />
-            <div className="node t-svc"><span className="ni"><FileText size={17} /></span><span className="nt"><span className="pk">Conversion</span><b>Fax vers PDF</b></span></div><span className="hw" />
-            <div className="node t-user"><span className="ni"><Mail size={17} /></span><span className="nt"><span className="pk">Envoyé à</span><b>{f.to}</b></span></div>
-            {f.id && <button className="ib fedit" onClick={() => { setFxDel(null); setFx({ id: String(f.id), num: f.num, email: f.to }); }} aria-label={`Modifier le fax ${f.num}`}><Pencil size={15} /></button>}
-          </div>))}
+      return (<>{head}{fx && !fx.id && fxForm}
+        {lp(d.lines, { id: (f: any) => String(f.id ?? f.num), empty: 'Aucun numéro ne reçoit de fax chez ce client.',
+          row: (f: any) => ({ icon: <FileText size={17} />, title: <span className="mono">{f.num}</span>, sub: `Fax vers PDF → ${f.to}`, dot: 'ok' }),
+          panel: (f: any) => (<>
+            <LHead big={<span className="lic big"><FileText size={21} /></span>} kind="Numéro de fax" title={<span className="mono">{f.num}</span>}
+              state={f.id && <button className="btn sm2" onClick={() => { setFxDel(null); setFx({ id: String(f.id), num: f.num, email: f.to }); }} aria-label={`Modifier le fax ${f.num}`}><Pencil size={14} />Modifier</button>} />
+            <div className="lbody">
+              <LSec wide label="Parcours d’un fax"><Steps steps={[{ t: '0 s', l: f.num, s: 'reçoit le fax' }, { t: '', l: 'Fax vers PDF', s: 'converti' }, { t: '', l: f.to, s: 'reçoit le PDF', end: true }]} /></LSec>
+              {fx && fx.id === String(f.id) && <LSec wide>{fxForm}</LSec>}
+            </div></>) })}
       </>);
     }
 
     // ===== Codes de service =====
     case 'codes':
-      return (<>{head}{d.codes.length === 0 ? <Empty>Aucun code de service actif.</Empty> : <div className="codes stg">{d.codes.map((c: any, i: number) => <span className="node t-ext code" key={i}><b className="mono">{c.c}</b><small>{c.l}</small></span>)}</div>}</>);
+      return (<>{head}
+        {lp(d.codes, { id: (c: any) => String(c.c), empty: 'Aucun code de service actif.',
+          row: (c: any) => ({ icon: <Hash size={17} />, title: c.l, mono: c.c, dot: 'ok' }),
+          panel: (c: any) => (<>
+            <LHead big={<span className="lic big"><Hash size={21} /></span>} kind="Code de service" title={<span className="mono">{c.c}</span>} state={<span className="st"><span className="dot ok" />Actif</span>} />
+            <div className="lbody"><LSec wide label="Sur un poste"><Steps steps={[{ t: '1', l: `Composer ${c.c}`, s: '' }, { t: '2', l: c.l, s: '', end: true }]} /></LSec></div></>) })}
+      </>);
 
     // ===== En direct =====
     case 'live':
       return (<>{head}<Soft err={d.err} />
-        {d.calls.length === 0 ? <Empty>Aucun appel en cours.</Empty> : <div className="pairs stg">{d.calls.map((c: any) => (
-          <div className={`lv2 ${c.ringing ? 'ring' : ''}`} key={c.id}>
-            <span className="node t-call"><span className="ni">{c.dir === 'Sortant' ? <ArrowUpRight size={16} /> : <ArrowDownLeft size={16} />}</span><span className="nt"><span className="pk">{c.dir}{c.ringing ? ', sonne' : ''}</span><b>{c.a}</b></span></span><span className="hw" />
-            <span className="node t-user"><Av who={c.to} /><span className="nt"><b>{c.to}</b></span></span><span className="dur mono">{c.d}</span>
-          </div>))}</div>}
+        {lp(d.calls, { id: (c: any) => String(c.id), empty: 'Aucun appel en cours.',
+          row: (c: any) => ({ icon: c.dir === 'Sortant' ? <ArrowUpRight size={17} /> : <ArrowDownLeft size={17} />, title: `${c.a} → ${c.to}`, sub: `${c.dir}${c.ringing ? ', sonne' : ''}`, subTone: c.ringing ? 'acc' : undefined, mono: c.d, dot: c.ringing ? 'ring' : 'call' }),
+          panel: (c: any) => (<>
+            <LHead big={<span className="lic big">{c.dir === 'Sortant' ? <ArrowUpRight size={21} /> : <ArrowDownLeft size={21} />}</span>} kind={`Appel ${c.dir.toLowerCase()}`} title={`${c.a} → ${c.to}`} state={<span className="st"><span className={`dot ${c.ringing ? 'ring' : 'call'}`} />{c.ringing ? 'Sonne' : 'En cours'}</span>} />
+            <div className="lbody">
+              <LSec wide><Kpis rows={[['Durée', c.d], ['Sens', c.dir], ['État', c.ringing ? 'Sonne' : 'Décroché']]} /></LSec>
+              <LSec wide label="Parcours"><Steps steps={[{ t: '', l: c.a, s: 'appelle' }, { t: c.d, l: c.to, s: c.ringing ? 'sonne' : 'en ligne', end: true }]} /></LSec>
+            </div></>) })}
       </>);
 
     // ===== Journal d'appels =====
     case 'cdr':
       return (<>{head}<Soft err={d.err} />
-        {d.calls.length === 0 ? <Empty>Aucun appel dans le journal.</Empty> : <div className="cdr stg">{d.calls.map((c: any) => (
-          <div className={`cr ${c.miss ? 'miss' : c.dir}`} key={c.id}><span className="mono mute">{c.t}</span>
-            <span className="ci">{c.miss ? <PhoneMissed size={15} /> : c.dir === 'out' ? <ArrowUpRight size={15} /> : <ArrowDownLeft size={15} />}</span>
-            <span className="nt"><b className="mono">{c.num}</b><small>{c.lbl}{c.who ? ` · ${c.who}` : ''} {c.ext}</small></span>
-            <span className="dbar"><i style={{ width: `${c.pct}%` }} /></span><span className="mono dd">{c.dur}</span></div>))}</div>}
+        {lp(d.calls, { id: (c: any) => String(c.id), empty: 'Aucun appel dans le journal.',
+          row: (c: any) => ({ icon: c.miss ? <PhoneMissed size={17} /> : c.dir === 'out' ? <ArrowUpRight size={17} /> : <ArrowDownLeft size={17} />, title: <span className="mono">{c.num}</span>, sub: `${c.lbl}${c.who ? ` · ${c.who}` : ''} ${c.ext || ''}`, subTone: c.miss ? 'warn' : undefined, mono: c.t, dot: c.miss ? 'warn' : 'ok' }),
+          panel: (c: any) => (<>
+            <LHead big={<span className="lic big">{c.miss ? <PhoneMissed size={21} /> : c.dir === 'out' ? <ArrowUpRight size={21} /> : <ArrowDownLeft size={21} />}</span>} kind={`${c.t} · ${c.lbl}`} title={<span className="mono">{c.num}</span>} state={<span className="st"><span className={`dot ${c.miss ? 'warn' : 'ok'}`} />{c.miss ? 'Sans réponse' : 'Décroché'}</span>} />
+            <div className="lbody">
+              <LSec wide><Kpis rows={[['Heure', c.t], ['Durée', c.dur], ['Qui', c.who ? `${c.who} ${c.ext || ''}` : '-']]} /></LSec>
+              <LSec wide label="Parcours de l’appel"><Steps steps={[{ t: c.t, l: c.num, s: c.dir === 'out' ? 'appelé' : 'appelle' }, { t: c.dur, l: c.who || c.lbl, s: c.miss ? 'n’a pas répondu' : 'a répondu', end: true }]} /></LSec>
+            </div></>) })}
       </>);
 
     // ===== Enregistrements =====
@@ -249,14 +294,18 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
           <span className="nt"><span className="pk">Message d’information<Help align="start" size={13} label="À propos du message d’information" text="Joué à l’appelant avant chaque enregistrement. Il faut le choisir avant d’activer l’enregistrement." /></span><b>{d.announce ?? 'Aucun message chargé'}</b>
             <select className="in" value="" onChange={(e) => e.target.value && run('ann', 'Message d’information enregistré', () => api(`${base}/rec/announce`, { method: 'PUT', body: { sound: e.target.value } }))} aria-label="Choisir le message d’information">
               <option value="">{d.sounds.length ? 'Choisir une annonce' : 'Ajoute d’abord une annonce dans Musiques et annonces'}</option>{d.sounds.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></span></div>
-        <div className="vgrid stg" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>{d.rules.map((r: any) => (
+        <div className="vgrid stg" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', marginBottom: 18 }}>{d.rules.map((r: any) => (
           <button key={r.k} className={`node t-svc permN okN ${r.st === 'on' ? 'on' : r.st}`} disabled={busy === r.k || (!d.announce && r.st === 'off')} aria-pressed={r.st === 'on'}
             onClick={() => run(r.k, r.st === 'on' ? 'Enregistrement coupé' : 'Enregistrement activé', () => api(`${base}/rec/rules/${r.k}`, { method: 'PUT', body: { enabled: r.st !== 'on' } }))}>
             <span className="ni"><Mic size={15} /></span><span className="nt"><b>{r.l}</b>{!d.announce && r.st === 'off' && <small>Choisis d’abord le message d’information</small>}</span><span className="sw3"><i /></span><span className="pt">{r.st === 'on' ? 'Enregistrés' : r.st === 'part' ? 'Pour certains' : 'Non enregistrés'}</span></button>))}</div>
-        <h3 className="sub3">Derniers enregistrements</h3>
-        {d.list.length === 0 ? <Empty>Aucun appel enregistré.</Empty> : <div className="pairs stg">{d.list.map((x: any) => { const k = `${x.id}/${x.recs[0]}`; return (
-          <button key={x.id} className={`node t-svc sndN ${play === k ? 'play' : ''}`} onClick={() => listen(x.id, x.recs[0])} aria-label={play === k ? 'Arrêter' : `Écouter l’appel de ${x.num}`}>
-            <span className="ni">{play === k ? <Pause size={15} /> : <Play size={15} />}</span><span className="mono mute">{x.t}</span><Av who={x.who || x.num} /><span className="nt"><b>{x.who || x.num}</b><small className="mono">{x.num} · {x.dur}</small></span><span className="eq"><i /><i /><i /><i /><i /></span></button>); })}</div>}
+        {lp(d.list, { id: (x: any) => String(x.id), empty: 'Aucun appel enregistré.',
+          row: (x: any) => ({ who: x.who || x.num, title: x.who || x.num, sub: `${x.num} · ${x.dur}`, mono: x.t }),
+          panel: (x: any) => { const k = `${x.id}/${x.recs[0]}`; return (<>
+            <LHead big={<span className={`av big ${hueOf(x.who || x.num)}`}>{iniOf(x.who || x.num)}</span>} kind={`Enregistrement · ${x.t}`} title={x.who || x.num} />
+            <div className="lbody"><LSec wide label="Écouter">
+              <button className={`node t-svc sndN laud ${play === k ? 'play' : ''}`} onClick={() => listen(x.id, x.recs[0])} aria-label={play === k ? 'Arrêter' : `Écouter l’appel de ${x.num}`}>
+                <span className="ni">{play === k ? <Pause size={15} /> : <Play size={15} />}</span><span className="nt"><b className="mono">{x.num}</b><small>{x.dur}</small></span><span className="eq"><i /><i /><i /><i /><i /></span></button>
+            </LSec></div></>); } })}
       </>);
 
     // ===== Rapports =====
@@ -271,32 +320,43 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     // ===== Droits d'appel =====
     case 'perm':
       return (<>{head}
-        {d.rules.length === 0 ? <Empty>Aucun droit d’appel défini.</Empty> : <div className="vgrid stg" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>{d.rules.map((r: any) => (
-          <div className="fw" key={r.id}>{edit(r.id, r.name)}<button className={`node t-sec permN ${r.on ? 'on' : ''}`} aria-pressed={r.on} disabled={busy === `p${r.id}`}
-            onClick={() => run(`p${r.id}`, r.on ? `${r.name} désactivé` : `${r.name} activé`, () => api(`${base}/perm/${r.id}`, { method: 'PUT', body: { enabled: !r.on } }))}>
-            <span className="ni"><Shield size={16} /></span><span className="nt"><b>{r.name}</b><small>{r.mode} <span className="mono">{r.m}</span> · {r.who}</small></span><span className="sw3"><i /></span><span className="pt">{r.on ? 'Actif' : 'Inactif'}</span></button></div>))}</div>}
+        {lp(d.rules, { id: (r: any) => String(r.id), empty: 'Aucun droit d’appel défini.',
+          row: (r: any) => ({ icon: <Shield size={17} />, title: r.name, sub: `${r.mode} ${r.m} · ${r.who}`, dot: r.on ? 'ok' : 'off' }),
+          panel: (r: any) => (<>
+            <LHead big={<span className="lic big"><Shield size={21} /></span>} kind="Droit d’appel" title={r.name} state={edit(r.id, r.name)} />
+            <div className="lbody">
+              <LSec wide><button className={`node t-sec permN ${r.on ? 'on' : ''}`} aria-pressed={r.on} disabled={busy === `p${r.id}`}
+                onClick={() => run(`p${r.id}`, r.on ? `${r.name} désactivé` : `${r.name} activé`, () => api(`${base}/perm/${r.id}`, { method: 'PUT', body: { enabled: !r.on } }))}>
+                <span className="ni"><Shield size={16} /></span><span className="nt"><b>{r.name}</b><small>{r.mode} <span className="mono">{r.m}</span></small></span><span className="sw3"><i /></span><span className="pt">{r.on ? 'Actif' : 'Inactif'}</span></button></LSec>
+              <LSec wide><dl className="lkv"><dt>Règle</dt><dd>{r.mode} <span className="mono">{r.m}</span></dd><dt>Pour</dt><dd>{r.who}</dd></dl></LSec>
+            </div></>) })}
       </>);
 
     // ===== Liste noire =====
     case 'block':
       return (<>{head}<Soft err={d.err} />
-        <div className="flow">
-          <div className="node t-call"><span className="ni"><PhoneIncoming size={17} /></span><span className="nt"><span className="pk">Un appel entrant</span><b>Avant de sonner</b></span></div><span className="vw" />
-          <div className="node t-sec"><span className="ni"><Ban size={17} /></span><span className="nt"><span className="pk">Liste noire<Help align="start" size={13} label="Pourquoi la liste est en lecture seule" text="Dans Wazo, chaque utilisateur tient sa liste noire depuis son application. Telora peut la lire, pas la modifier." /></span><b>{d.numbers.length} numéro{d.numbers.length > 1 ? 's' : ''} bloqué{d.numbers.length > 1 ? 's' : ''}</b></span></div>
-          <div className="fork stg">{d.numbers.map((b: any) => <div className="branch" key={b.n}><span className="vw" /><span className="node t-sec"><span className="nt"><b className="mono">{b.n}</b><small>{b.l}</small></span></span></div>)}</div>
-        </div>
+        {lp(d.numbers, { id: (b: any) => String(b.n), empty: 'Aucun numéro bloqué.',
+          row: (b: any) => ({ icon: <Ban size={17} />, title: <span className="mono">{b.n}</span>, sub: b.l, dot: 'bad' }),
+          panel: (b: any) => (<>
+            <LHead big={<span className="lic big"><Ban size={21} /></span>} kind="Liste noire" title={<span className="mono">{b.n}</span>}
+              state={<Help align="end" size={14} label="Pourquoi la liste est en lecture seule" text="Dans Wazo, chaque utilisateur tient sa liste noire depuis son application. Telora peut la lire, pas la modifier." />} />
+            <div className="lbody"><LSec wide label="Parcours d’un appel"><Steps steps={[{ t: '0 s', l: b.n, s: 'appelle' }, { t: '0 s', l: 'Liste noire', s: `refusé${b.l ? ` (${b.l})` : ''}`, end: true }]} /></LSec></div></>) })}
       </>);
 
     // ===== Alertes =====
     case 'alerts':
       return (<>{head}<Soft err={d.err} />
-        <div className="vgrid stg" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' }}>{d.rules.map((r: any) => (
-          <button key={r.k} className={`node t-call permN alN ${r.on ? 'on' : ''}`} aria-pressed={r.on} disabled={busy === r.k}
-            onClick={() => run(r.k, r.on ? 'Alerte désactivée' : 'Alerte activée', () => api(`${base}/alerts/${r.k}`, { method: 'PUT', body: { enabled: !r.on } }))}>
-            <span className="ni"><ShieldAlert size={15} /></span><span className="nt"><b>{r.l}</b></span><span className="sw3"><i /></span><span className="pt">{r.on ? 'Surveillé' : 'Ignoré'}</span></button>))}</div>
-        <h3 className="sub3">Appels suspects détectés</h3>
-        {d.recent.length === 0 ? <Empty>Rien de suspect sur les 7 derniers jours.</Empty> : <div className="tl stg">{d.recent.map((a: any, i: number) => (
-          <div className="tle" key={i}><span className="ni" style={{ ['--tc' as any]: 'var(--warn)' }}><ShieldAlert size={15} /></span><div><b>{a.l}</b><small><span className="mono">{a.t}</span>{a.who ? ` · depuis ${a.who}` : ''}</small></div></div>))}</div>}
+        {lp(d.rules, { id: (r: any) => String(r.k), empty: 'Aucune alerte.',
+          row: (r: any) => ({ icon: <ShieldAlert size={17} />, title: r.l, sub: r.on ? 'Surveillé' : 'Ignoré', dot: r.on ? 'ok' : 'off' }),
+          panel: (r: any) => (<>
+            <LHead big={<span className="lic big"><ShieldAlert size={21} /></span>} kind="Alerte" title={r.l} />
+            <div className="lbody">
+              <LSec wide><button className={`node t-call permN alN ${r.on ? 'on' : ''}`} aria-pressed={r.on} disabled={busy === r.k}
+                onClick={() => run(r.k, r.on ? 'Alerte désactivée' : 'Alerte activée', () => api(`${base}/alerts/${r.k}`, { method: 'PUT', body: { enabled: !r.on } }))}>
+                <span className="ni"><ShieldAlert size={15} /></span><span className="nt"><b>{r.l}</b></span><span className="sw3"><i /></span><span className="pt">{r.on ? 'Surveillé' : 'Ignoré'}</span></button></LSec>
+              <LSec wide label="Appels suspects détectés">{d.recent.length === 0 ? <Empty>Rien de suspect sur les 7 derniers jours.</Empty> : <div className="tl stg">{d.recent.map((a: any, i: number) => (
+                <div className="tle" key={i}><span className="ni" style={{ ['--tc' as any]: 'var(--warn)' }}><ShieldAlert size={15} /></span><div><b>{a.l}</b><small><span className="mono">{a.t}</span>{a.who ? ` · depuis ${a.who}` : ''}</small></div></div>))}</div>}</LSec>
+            </div></>) })}
       </>);
   } return null; })();
   return <>{view}</>;
