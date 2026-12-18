@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BarChart3, Building2, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, MapPin, Pencil, Phone,
   Map as MapIcon, RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
+  PackagePlus,
 } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
@@ -20,7 +21,7 @@ import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
-import { DeviceAccess, DeviceLifecycle, ProvisioningCard } from '@/components/ops/PostesTools';
+import { DeviceAccess, DeviceLifecycle, PreparePoste, ProvisioningCard } from '@/components/ops/PostesTools';
 import { BorneSchema } from '@/components/ops/Borne';
 import { RpsState } from '@/components/ops/RpsState';
 import { DeviceClock } from '@/components/ops/PostesClock';
@@ -91,7 +92,21 @@ function ClientView({ id }: { id: string }) {
   const hd = c ?? row;
   const [cfg, setCfg] = useState<CfgResp | null>(() => peek<CfgResp>(cfgKey) ?? null);
   const [cfgErr, setCfgErr] = useState('');
-  const [sel, setSel] = useState<Poste | null>(null);
+  const [sel, setSel0] = useState<Poste | null>(null);
+  // Préparation d'un poste : affichée dans le panneau de droite de l'écran Postes, à la place de la fiche.
+  const [prep, setPrep] = useState<string | null>(null);
+  const setSel: typeof setSel0 = (v) => { setPrep(null); setSel0(v); };
+  const prepPanel = (ps: Poste[]) => <>
+    <LHead big={<span className="lic big"><PackagePlus size={21} /></span>} kind="Nouveau poste" title={prep} />
+    <div className="lbody"><LSec wide><PreparePoste id={id} freeLines={ps.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say}
+      onTitle={(t) => setPrep(t)} onCancel={() => setPrep(null)} onDone={() => { setPrep(null); loadPostes(); loadLogs(); }} /></LSec></div>
+  </>;
+  useEffect(() => {
+    if (prep == null) return;
+    requestAnimationFrame(() => document.querySelector('.lpan')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setPrep(null); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [prep == null]); // eslint-disable-line react-hooks/exhaustive-deps
   const pcard = useRef<HTMLElement>(null);
   const selId = sel?.lineId;
   useEffect(() => {
@@ -123,7 +138,7 @@ function ClientView({ id }: { id: string }) {
     const r = document.querySelector<HTMLElement>('.rail'); const m = r?.querySelector<HTMLElement>('.mi.on');
     if (r && m && r.scrollWidth > r.clientWidth) r.scrollTo({ left: r.scrollLeft + m.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - m.offsetWidth) / 2, behavior: 'smooth' });
   }, [s.tab]);
-  useEffect(() => { if (postes) setSel((x) => (x ? postes.find((y) => y.lineId === x.lineId) ?? null : null)); }, [postes]);
+  useEffect(() => { if (postes) setSel0((x) => (x ? postes.find((y) => y.lineId === x.lineId) ?? null : null)); }, [postes]);
   // `keep` : au premier chargement, ne pas écraser un brouillon déjà touché
   // pendant que la version en cache était affichée.
   const loadCfg = useCallback((keep = false) => load<CfgResp>(cfgKey).then((r) => {
@@ -314,17 +329,18 @@ function ClientView({ id }: { id: string }) {
             {tab === 'postes' && (<>
               {!postes && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de Wazo…</p>}
               {err && <p className="err">{err}</p>}
-              {postes && <div className="pcards"><ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />
+              {postes && <div className="pcards"><ProvisioningCard id={id} isGc={me.kind === 'GC'} onPrepare={() => setPrep('Préparer un poste')} />
               {me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}</div>}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
+              {postes && prep != null && me.kind === 'GC' && postes.length === 0 && <div className="lp"><div className="lpan">{prepPanel(postes)}</div></div>}
               {postes && postes.length > 0 && (() => {
                 const warn = postes.filter((p) => p.st === 'off' || p.st === 'fail'), fine = postes.filter((p) => !(p.st === 'off' || p.st === 'fail'));
                 const cur = sel ?? warn[0] ?? postes[0];
-                const row = (p: Poste, i: number) => <LRow key={p.lineId} i={i} on={cur?.lineId === p.lineId} onClick={() => setSel(p)} icon={<Phone size={17} />} title={p.who} mono={p.ext}
+                const row = (p: Poste, i: number) => <LRow key={p.lineId} i={i} on={prep == null && cur?.lineId === p.lineId} onClick={() => setSel(p)} icon={<Phone size={17} />} title={p.who} mono={p.ext}
                   sub={p.st === 'off' || p.st === 'fail' ? p.detail : `${p.model || p.detail}${p.borne?.pos ? ` · compte ${p.borne.pos}` : ''}`} subTone={p.st === 'off' ? 'bad' : p.st === 'fail' ? 'warn' : undefined} dot={p.st === 'none' ? '' : p.st} />;
-                return <LP panelKey={cur?.lineId}
+                return <LP panelKey={prep != null && me.kind === 'GC' ? 'prep' : cur?.lineId}
                   list={<>{warn.length > 0 && <><LGroup label="À régler" n={warn.length} />{warn.map(row)}</>}<LGroup label={warn.length ? 'Les autres' : 'Postes'} n={fine.length} />{fine.map((p, i) => row(p, i + warn.length))}</>}
-                  panel={cur && <>
+                  panel={prep != null && me.kind === 'GC' ? prepPanel(postes) : cur && <>
                     <LHead big={<span className="lic big"><Phone size={21} /></span>} kind={`Poste ${cur.ext}${cur.model ? ` · ${cur.model}` : ''}`} title={cur.who}
                       state={<span className="st"><span className={`dot ${cur.st}`} />{cur.detail}</span>} />
                     <div className="lbody">

@@ -5,7 +5,6 @@ import { Pop } from '@/components/Pop';
 // mot de passe d'administration de chaque poste.
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRightLeft, Check, Copy, Eye, EyeOff, KeyRound, Link2, Loader2, PackagePlus, Radar, RefreshCw, ShieldAlert, ShieldCheck, Trash2, Unlink, Wrench, X } from 'lucide-react';
-import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { Q } from './rk-ui';
 import { BorneFields, type BRow, type HRow, type Model } from './Borne';
@@ -21,38 +20,11 @@ function useCopy() {
 const TILES = ['W70B', 'W60B', 'W75DM', 'W80DM', 'W90 DM', 'DP750', 'DP752'];
 type Form = { mac: string; sn: string; kind: string; model: string; lineId: string; hs: HRow[]; bs: BRow[] };
 
-export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: string; isGc: boolean; freeLines: { lineId: number; ext: string; who: string }[]; say: (t: string) => void; onDone: () => void }) {
+// Lien de provisioning du client, et bouton qui ouvre la préparation d'un poste dans le panneau de droite.
+export function ProvisioningCard({ id, isGc, onPrepare }: { id: string; isGc: boolean; onPrepare: () => void }) {
   const [prov, setProv] = useState<{ url: string; ready: boolean; keyed?: boolean; strict?: boolean } | null>(null);
-  const [form, setForm] = useState<Form | null>(null);
-  const [models, setModels] = useState<Model[]>([]);
-  const [busy, setBusy] = useState(false);
   const { k, copy } = useCopy();
   useEffect(() => { api<{ url: string; ready: boolean; keyed: boolean; strict: boolean }>(`/clients/${id}/devices/provisioning`).then(setProv).catch(() => setProv({ url: '', ready: false })); }, [id]);
-  useEffect(() => { if (form && !models.length) api<Model[]>(`/clients/${id}/devices/models`).then(setModels).catch(() => null); }, [form, models.length, id]);
-  const bornes = models.filter((m) => m.role === 'borne' && TILES.includes(m.model));
-  const desk = models.filter((m) => !m.role || m.role === 'poste');
-  const cur = form && form.kind !== 'poste' ? models.find((m) => m.id === form.kind) ?? null : null;
-  const chosen = cur ?? (form?.model ? models.find((m) => m.id === form.model) ?? null : null);
-  const yealink = chosen?.brand === 'Yealink';
-  const handsetModels = cur ? models.filter((m) => m.role === 'combine' && m.brand === cur.brand).map((m) => m.model) : [];
-  const macOk = form && /^[0-9a-fA-F]{12}$/.test(form.mac.replace(/[^0-9a-fA-F]/g, ''));
-  const open = () => setForm({ mac: '', sn: '', kind: 'poste', model: '', lineId: '', hs: [], bs: [] });
-  const pickKind = (kind: string) => form && setForm({ ...form, kind, hs: kind === 'poste' ? [] : form.hs.length ? form.hs : [{ model: models.find((m) => m.role === 'combine' && m.brand === models.find((x) => x.id === kind)?.brand)?.model ?? 'W73H', ipui: '', lineId: freeLines[0]?.lineId ?? null }], bs: kind === 'poste' ? [] : form.bs });
-
-  async function prepare(e: React.FormEvent) {
-    e.preventDefault(); if (!form || !macOk || busy || (yealink && !form.sn.trim())) return;
-    setBusy(true);
-    try {
-      const body = cur
-        ? { mac: form.mac, sn: form.sn || undefined, model: cur.id, handsets: form.hs, bases: (cur.bases ?? 0) > 0 ? form.bs : [] }
-        : { mac: form.mac, sn: form.sn || undefined, model: form.model || undefined, lineId: form.lineId ? Number(form.lineId) : undefined };
-      const r = await api<{ mac: string; assigned: boolean }>(`/clients/${id}/devices`, { method: 'POST', body });
-      say(cur ? `Borne ${r.mac} prête : ses comptes s’enregistrent dès qu’elle est branchée` : r.assigned ? `Poste ${r.mac} prêt : il prendra sa ligne dès qu’il sera branché` : `Poste ${r.mac} déclaré : attribue-le à une ligne dans « À attribuer »`);
-      setForm(null); onDone();
-    } catch (err: any) { say(err.message); }
-    setBusy(false);
-  }
-
   return (
     <div className="pvc">
       <div className="pvl">
@@ -61,29 +33,63 @@ export function ProvisioningCard({ id, isGc, freeLines, say, onDone }: { id: str
           {prov?.ready ? <span className="pst-prov"><code className="mono" title={prov.url}>{prov.url}</code>
             <button className={`btn sm2 ${k === 'url' ? 'ok2' : ''}`} onClick={() => copy(prov.url, 'url')}>{k === 'url' ? <><Check size={14} />Copié</> : <><Copy size={14} />Copier</>}</button></span>
             : <small className="err">{prov ? 'Adresse publique du serveur non réglée dans Wazo' : 'Lecture…'}</small>}</div>
-        {isGc && <button className="btn pri sm2" onClick={open}><PackagePlus size={14} />Préparer un poste</button>}
+        {isGc && <button className="btn pri sm2" onClick={onPrepare}><PackagePlus size={14} />Préparer un poste</button>}
       </div>
-      {form && (
-        <Sheet title={cur ? `Préparer une borne ${cur.model}` : 'Préparer un poste'} onClose={() => setForm(null)}><form className="acf pvf" onSubmit={prepare}>
-          <div className="mdl-tiles" role="group" aria-label="Modèle">
-            <button type="button" className="mdl-tile" aria-pressed={form.kind === 'poste'} onClick={() => pickKind('poste')}><b>Poste de bureau</b><small>1 ligne</small></button>
-            {bornes.map((m) => <button type="button" key={m.id} className="mdl-tile" aria-pressed={form.kind === m.id} onClick={() => pickKind(m.id)}>
-              <b>{m.model.replace(' ', '')}</b><small>{(m.bases ?? 0) > 0 ? `Multicellule · ${m.lines} comptes` : `Borne · ${m.lines} comptes`}</small></button>)}
-          </div>
-          <label className="fl"><span>Adresse MAC</span><input className="in mono" autoFocus value={form.mac} onChange={(e) => setForm({ ...form, mac: e.target.value })} placeholder="80:5E:C0:55:08:0D" maxLength={32} /></label>
-          <label className="fl"><span>Numéro de série{yealink ? '' : ' (facultatif)'}</span><input className="in mono" required={yealink} value={form.sn} onChange={(e) => setForm({ ...form, sn: e.target.value })} maxLength={64} /></label>
-          {!cur && <>
-            <label className="fl"><span>Modèle</span><select className="in" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
-              <option value="">Je ne sais pas</option>
-              {(['Yealink', 'Grandstream', 'Fanvil'] as const).map((br) => <optgroup key={br} label={br}>{desk.filter((m) => m.brand === br).map((m) => <option key={m.id} value={m.id}>{m.model}{m.kind === 'dect' ? ' (sans fil)' : ''}</option>)}</optgroup>)}</select></label>
-            <label className="fl"><span>Ligne</span><select className="in" value={form.lineId} onChange={(e) => setForm({ ...form, lineId: e.target.value })}>
-              <option value="">Plus tard (dans « À attribuer »)</option>{freeLines.map((l) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}</select></label>
-          </>}
-          {cur && <BorneFields m={cur} handsetModels={handsetModels.length ? handsetModels : ['W73H']} free={freeLines} hs={form.hs} bs={form.bs} onHs={(hs) => setForm({ ...form, hs })} onBs={(bs) => setForm({ ...form, bs })} />}
-          {form.mac && !macOk && <p className="hint err" style={{ gridColumn: '1/-1', margin: 0 }}>Adresse MAC : 12 caractères hexadécimaux (0 à 9, A à F).</p>}
-          <div className="acfa"><button type="button" className="btn ghost" onClick={() => setForm(null)}>Annuler</button><button className="btn pri" disabled={!macOk || busy || (yealink && !form.sn.trim())}>{busy ? <Loader2 size={15} className="spin" /> : <PackagePlus size={15} />}{cur ? 'Préparer la borne' : 'Préparer'}</button></div>
-        </form></Sheet>)}
     </div>
+  );
+}
+
+// Préparation d'un poste ou d'une borne depuis le stock, affichée dans le panneau de droite
+// de l'écran Postes (plus de volet par-dessus la page). onTitle remonte le titre au panneau.
+export function PreparePoste({ id, freeLines, say, onDone, onCancel, onTitle }: { id: string; freeLines: { lineId: number; ext: string; who: string }[]; say: (t: string) => void; onDone: () => void; onCancel: () => void; onTitle?: (t: string) => void }) {
+  const [form, setForm] = useState<Form>({ mac: '', sn: '', kind: 'poste', model: '', lineId: '', hs: [], bs: [] });
+  const [models, setModels] = useState<Model[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<Model[]>(`/clients/${id}/devices/models`).then(setModels).catch(() => null); }, [id]);
+  const bornes = models.filter((m) => m.role === 'borne' && TILES.includes(m.model));
+  const desk = models.filter((m) => !m.role || m.role === 'poste');
+  const cur = form.kind !== 'poste' ? models.find((m) => m.id === form.kind) ?? null : null;
+  const chosen = cur ?? (form.model ? models.find((m) => m.id === form.model) ?? null : null);
+  const yealink = chosen?.brand === 'Yealink';
+  const handsetModels = cur ? models.filter((m) => m.role === 'combine' && m.brand === cur.brand).map((m) => m.model) : [];
+  const macOk = /^[0-9a-fA-F]{12}$/.test(form.mac.replace(/[^0-9a-fA-F]/g, ''));
+  useEffect(() => { onTitle?.(cur ? `Préparer une borne ${cur.model.replace(' ', '')}` : 'Préparer un poste'); }, [cur?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickKind = (kind: string) => setForm({ ...form, kind, hs: kind === 'poste' ? [] : form.hs.length ? form.hs : [{ model: models.find((m) => m.role === 'combine' && m.brand === models.find((x) => x.id === kind)?.brand)?.model ?? 'W73H', ipui: '', lineId: freeLines[0]?.lineId ?? null }], bs: kind === 'poste' ? [] : form.bs });
+
+  async function prepare(e: React.FormEvent) {
+    e.preventDefault(); if (!macOk || busy || (yealink && !form.sn.trim())) return;
+    setBusy(true);
+    try {
+      const body = cur
+        ? { mac: form.mac, sn: form.sn || undefined, model: cur.id, handsets: form.hs, bases: (cur.bases ?? 0) > 0 ? form.bs : [] }
+        : { mac: form.mac, sn: form.sn || undefined, model: form.model || undefined, lineId: form.lineId ? Number(form.lineId) : undefined };
+      const r = await api<{ mac: string; assigned: boolean }>(`/clients/${id}/devices`, { method: 'POST', body });
+      say(cur ? `Borne ${r.mac} prête : ses comptes s’enregistrent dès qu’elle est branchée` : r.assigned ? `Poste ${r.mac} prêt : il prendra sa ligne dès qu’il sera branché` : `Poste ${r.mac} déclaré : attribue-le à une ligne dans « À attribuer »`);
+      onDone();
+    } catch (err: any) { say(err.message); }
+    setBusy(false);
+  }
+
+  return (
+    <form className="acf pvf pvf-in" onSubmit={prepare}>
+      <div className="mdl-tiles" role="group" aria-label="Modèle">
+        <button type="button" className="mdl-tile" aria-pressed={form.kind === 'poste'} onClick={() => pickKind('poste')}><b>Poste de bureau</b><small>1 ligne</small></button>
+        {bornes.map((m) => <button type="button" key={m.id} className="mdl-tile" aria-pressed={form.kind === m.id} onClick={() => pickKind(m.id)}>
+          <b>{m.model.replace(' ', '')}</b><small>{(m.bases ?? 0) > 0 ? `Multicellule · ${m.lines} comptes` : `Borne · ${m.lines} comptes`}</small></button>)}
+      </div>
+      <label className="fl"><span>Adresse MAC</span><input className="in mono" autoFocus value={form.mac} onChange={(e) => setForm({ ...form, mac: e.target.value })} placeholder="80:5E:C0:55:08:0D" maxLength={32} /></label>
+      <label className="fl"><span>Numéro de série{yealink ? '' : ' (facultatif)'}</span><input className="in mono" required={yealink} value={form.sn} onChange={(e) => setForm({ ...form, sn: e.target.value })} maxLength={64} /></label>
+      {!cur && <>
+        <label className="fl"><span>Modèle</span><select className="in" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
+          <option value="">Je ne sais pas</option>
+          {(['Yealink', 'Grandstream', 'Fanvil'] as const).map((br) => <optgroup key={br} label={br}>{desk.filter((m) => m.brand === br).map((m) => <option key={m.id} value={m.id}>{m.model}{m.kind === 'dect' ? ' (sans fil)' : ''}</option>)}</optgroup>)}</select></label>
+        <label className="fl"><span>Ligne</span><select className="in" value={form.lineId} onChange={(e) => setForm({ ...form, lineId: e.target.value })}>
+          <option value="">Plus tard (dans « À attribuer »)</option>{freeLines.map((l) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}</select></label>
+      </>}
+      {cur && <BorneFields m={cur} handsetModels={handsetModels.length ? handsetModels : ['W73H']} free={freeLines} hs={form.hs} bs={form.bs} onHs={(hs) => setForm({ ...form, hs })} onBs={(bs) => setForm({ ...form, bs })} />}
+      {form.mac && !macOk && <p className="hint err" style={{ gridColumn: '1/-1', margin: 0 }}>Adresse MAC : 12 caractères hexadécimaux (0 à 9, A à F).</p>}
+      <div className="acfa"><button type="button" className="btn ghost" onClick={onCancel}>Annuler</button><button className="btn pri" disabled={!macOk || busy || (yealink && !form.sn.trim())}>{busy ? <Loader2 size={15} className="spin" /> : <PackagePlus size={15} />}{cur ? 'Préparer la borne' : 'Préparer'}</button></div>
+    </form>
   );
 }
 
