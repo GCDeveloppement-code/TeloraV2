@@ -283,7 +283,7 @@ with sync_playwright() as p:
     pg.get_by_label('Adresse MAC').fill('80-5E-C0-AA-BB-CC'); pg.get_by_label('Numéro de série (facultatif)').fill('SN1234')
     pg.locator('.pvf').get_by_role('button', name='Préparer').click(); pg.wait_for_timeout(900)
     check(pg.locator('.pvf').count() == 0, 'poste préparé depuis le stock')
-    pg.locator('.node.leaf').first.click(); pg.wait_for_selector('.dacc'); pg.wait_for_timeout(500)
+    pg.locator('.lrow').first.click(); pg.wait_for_selector('.dacc'); pg.wait_for_timeout(500)
     check('commun' in pg.locator('.dacs', has_text='Mot de passe').inner_text(), 'poste signalé avec le mot de passe commun')
     pg.locator('.dacc').get_by_role('button', name='Donner un mot de passe propre').click(); pg.wait_for_timeout(900)
     check('propre à ce poste' in pg.locator('.dacs', has_text='Mot de passe').inner_text(), 'mot de passe propre donné au poste')

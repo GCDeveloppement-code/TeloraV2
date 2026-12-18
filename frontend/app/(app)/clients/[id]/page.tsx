@@ -28,6 +28,7 @@ import { Mode, type ModeK } from '@/components/Mode';
 import { PlanEditor } from '@/components/schema/PlanEditor';
 import { Lines } from '@/components/ops/Lines';
 import { EngineLP, LP_TABS, type LpTab } from '@/components/lp/EngineLP';
+import { LGroup, LHead, LP, LPhone, LRow, LSec } from '@/components/lp/ListPanel';
 import { Presence } from '@/components/ops/Presence';
 import { RiskAllow } from '@/components/ops/RiskAllow';
 import { UserForwards } from '@/components/ops/UserForwards';
@@ -303,35 +304,38 @@ function ClientView({ id }: { id: string }) {
               {postes && <ProvisioningCard id={id} isGc={me.kind === 'GC'} freeLines={postes.filter((p) => !p.deviceId).map((p) => ({ lineId: p.lineId, ext: p.ext, who: p.who }))} say={say} onDone={loadPostes} />}
               {postes && me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
-              {postes && postes.length > 0 && (
-                <div className="tree3">
-                  <div className="node t-call root"><span className="ni"><Building2 size={17} /></span><span className="nt"><span className="pk">Client</span><b>{c?.name}</b><small>{reg} sur {total} postes enregistrés</small></span></div>
-                  <div className="brs stg"><div className="br3">
-                    <div className="node t-route site"><span className="ni"><MapPin size={17} /></span><span className="nt"><span className="pk">Site</span><b>Site principal</b><small>{reg} / {total} enregistrés</small></span></div>
-                    <div className="leaves">{postes.map((p) => (
-                      <Fragment key={p.lineId}><button className={`node leaf r-${p.st} ${sel?.lineId === p.lineId ? 'sel' : ''}`} onClick={() => setSel(p)}>
-                        <span className={`dot ${p.st === 'none' ? '' : p.st}`} /><span className="mono lx">{p.ext}</span>
-                        <span className="lw"><b>{p.who}</b><small>{p.model || p.detail}</small></span>
-                        {(p.st === 'off' || p.st === 'fail') && <span className="flag"><AlertTriangle size={14} /></span>}
-                      </button>
-                      {sel?.lineId === p.lineId && <aside className="drawer pcard" aria-label="Détail du poste" ref={pcard}>
-          <div className="dwh"><div><span className="big">{sel.ext}</span><h3>{sel.who}</h3><span className="st" style={{ marginTop: 6 }}><span className={`dot ${sel.st}`} />{sel.detail}</span></div>
-            <button className="ico" onClick={() => setSel(null)} aria-label="Fermer"><X size={18} /></button></div>
-          {sel.deviceId ? (<>
-            <button className="bigbtn" disabled={!!busy} onClick={() => act(sel, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={17} /></span> : <RefreshCw size={17} />}Resynchroniser le poste</button>
-            <button className="btn" disabled={!!busy} onClick={() => act(sel, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
-            <dl className="dl2"><dt>Modèle</dt><dd>{sel.model}</dd><dt>Adresse MAC</dt><dd className="mono">{sel.mac}</dd><dt>Adresse IP</dt><dd className="mono">{sel.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{sel.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {sel.ext}</dd></dl>
-            {blf.length > 0 && <div><p className="mute" style={{ fontSize: 12.5, marginBottom: 8 }}>Touches de supervision</p>
-              <div className="blfk stg">{blf.map((k) => <span className="bk" key={k.lineId}><span className={`av ${hueOf(k.who)}`}>{iniOf(k.who)}</span>{k.who}<span className={`dot ${k.st}`} /></span>)}</div></div>}
-            <DeviceClock id={id} deviceId={sel.deviceId} />
-            {me.kind === 'GC' && <DeviceSettings id={id} deviceId={sel.deviceId} say={say} onDone={loadLogs} />}
-            {me.kind === 'GC' && <DeviceAccess id={id} deviceId={sel.deviceId} say={say} />}
-            {me.kind === 'GC' && <RpsState id={id} deviceId={sel.deviceId} say={say} />}
-            {me.kind === 'GC' && <DeviceLifecycle id={id} deviceId={sel.deviceId} mac={sel.mac} ext={sel.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} />}
-          </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
-        </aside>}</Fragment>))}</div>
-                  </div></div>
-                </div>)}
+              {postes && postes.length > 0 && (() => {
+                const warn = postes.filter((p) => p.st === 'off' || p.st === 'fail'), fine = postes.filter((p) => !(p.st === 'off' || p.st === 'fail'));
+                const cur = sel ?? warn[0] ?? postes[0];
+                const row = (p: Poste, i: number) => <LRow key={p.lineId} i={i} on={cur?.lineId === p.lineId} onClick={() => setSel(p)} icon={<Phone size={17} />} title={p.who} mono={p.ext}
+                  sub={p.st === 'off' || p.st === 'fail' ? p.detail : (p.model || p.detail)} subTone={p.st === 'off' ? 'bad' : p.st === 'fail' ? 'warn' : undefined} dot={p.st === 'none' ? '' : p.st} />;
+                return <LP panelKey={cur?.lineId}
+                  list={<>{warn.length > 0 && <><LGroup label="À régler" n={warn.length} />{warn.map(row)}</>}<LGroup label={warn.length ? 'Les autres' : 'Postes'} n={fine.length} />{fine.map((p, i) => row(p, i + warn.length))}</>}
+                  panel={cur && <>
+                    <LHead big={<span className="lic big"><Phone size={21} /></span>} kind={`Poste ${cur.ext}${cur.model ? ` · ${cur.model}` : ''}`} title={cur.who}
+                      state={<span className="st"><span className={`dot ${cur.st}`} />{cur.detail}</span>} />
+                    <div className="lbody">
+                      {cur.deviceId ? (<>
+                        <LSec wide><div className="lrowf">
+                          <LPhone ext={cur.ext} who={cur.who} screen={cur.st === 'off' ? 'Pas de réseau' : cur.st === 'fail' ? 'En attente de configuration' : 'Prêt'} tone={cur.st === 'off' || cur.st === 'none' ? 'off' : ''}
+                            keys={postes.filter((p) => p.lineId !== cur.lineId && p.st !== 'none').slice(0, 6).map((k) => ({ l: `${k.ext} ${k.who}`, st: k.st }))} />
+                          <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                            <dl className="lkv"><dt>Modèle</dt><dd>{cur.model}</dd><dt>Adresse MAC</dt><dd className="mono">{cur.mac}</dd><dt>Adresse IP</dt><dd className="mono">{cur.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{cur.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {cur.ext}</dd></dl>
+                            <div className="lacts">
+                              <button className="btn pri" disabled={!!busy} onClick={() => act(cur, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RefreshCw size={16} />}Resynchroniser</button>
+                              <button className="btn" disabled={!!busy} onClick={() => act(cur, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
+                            </div>
+                          </div>
+                        </div></LSec>
+                        <LSec><DeviceClock id={id} deviceId={cur.deviceId} /></LSec>
+                        {me.kind === 'GC' && <LSec><DeviceSettings id={id} deviceId={cur.deviceId} say={say} onDone={loadLogs} /></LSec>}
+                        {me.kind === 'GC' && <LSec><DeviceAccess id={id} deviceId={cur.deviceId} say={say} /></LSec>}
+                        {me.kind === 'GC' && <LSec><RpsState id={id} deviceId={cur.deviceId} say={say} /></LSec>}
+                        {me.kind === 'GC' && <LSec wide><DeviceLifecycle id={id} deviceId={cur.deviceId} mac={cur.mac} ext={cur.ext} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
+                      </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
+                    </div>
+                  </>} />;
+              })()}
             </>)}
 
             {SX && LP_TABS.includes(tab) && tab !== 'snd' && <EngineLP V={V} tab={tab as LpTab} />}
