@@ -75,3 +75,8 @@
 @keyframes bdxShake{0%,100%{transform:none}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
 @media (prefers-reduced-motion:reduce){.bdx *,.bdx-sec,.bdx-sec *,.mdl-tile{animation:none!important;transition:none!important}}
 :root.no-anim .bdx *,:root.no-anim .bdx-sec,:root.no-anim .bdx-sec *{animation:none!important}
+
+/* Préparation dans le panneau de droite de l'écran Postes (plus de volet par-dessus la page). */
+.acf.pvf-in{margin:0;padding:0;border:0;background:none;box-shadow:none;grid-template-columns:1fr 1fr}
+.acf.pvf-in .acfa{position:sticky;bottom:0;z-index:2;margin-top:4px;padding:12px 0;background:linear-gradient(transparent,var(--bg) 35%)}
+@media (max-width:900px){.acf.pvf-in{grid-template-columns:1fr}}
