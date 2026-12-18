@@ -11,7 +11,7 @@
 
 /* 2. Rail nuit ---------------------------------------------------------- */
 .app.app .side,.app.app .rail{--ink:#f6f1f7;--mute:#c8bccd;--line:#33203a;--hov:rgba(255,255,255,.07);--sf:#10071a;--bg:#10071a;--acc:#ff6b5e;background:#170b1f!important;color:var(--ink);border-color:#3a1f35!important;position:relative;isolation:isolate;clip-path:inset(0)}
-.app.app .side::before,.app.app .rail::before{content:"";position:fixed;left:-90px;bottom:-100px;width:360px;height:380px;border-radius:50%;background:#5c1035;opacity:.75;filter:blur(70px);z-index:-1;pointer-events:none;animation:rfRail 11s ease-in-out infinite alternate}
+.app.app .side::before,.app.app .rail::before{content:"";position:fixed;left:-90px;bottom:0;width:360px;height:300px;border-radius:50%;background:#5c1035;transform-origin:50% 100%;opacity:.75;filter:blur(70px);z-index:-1;pointer-events:none;animation:rfRail 11s ease-in-out infinite alternate}
 .app.app .side::after,.app.app .rail::after{content:"";position:fixed;left:110px;top:-50px;width:240px;height:220px;border-radius:50%;background:#c8323d;opacity:.28;filter:blur(60px);z-index:-1;pointer-events:none;animation:rfRail 8s ease-in-out infinite alternate-reverse}
 @keyframes rfRail{to{transform:translate(40px,-60px) scale(1.2)}}
 .app.app .side .sp.on,.app.app .rail .mi.on{background:linear-gradient(90deg,rgba(200,50,61,.45),rgba(200,50,61,.12) 70%,rgba(200,50,61,0))!important;color:#fff!important;box-shadow:inset 2px 0 0 #ff6b5e}
@@ -145,3 +145,8 @@
 @keyframes lgsIn{from{opacity:0;transform:translateY(10px);filter:blur(4px)}}
 @media (max-width:760px){.lgi-col{gap:12px}.lg .lgs{font-size:18px;margin-left:0}}
 @media (prefers-reduced-motion:reduce){.lg .lgs{animation:none}}
+
+/* Pas de bande blanche sous l'écran : le fond de la page suit le thème (visible
+   aussi quand on tire la page au-delà du bas sur Mac ou au téléphone). */
+html{background:#0a080e;color-scheme:dark}
+html:has(.app.app:not(.night)){background:#f6f5f9;color-scheme:light}
