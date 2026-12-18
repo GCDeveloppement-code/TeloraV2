@@ -1,75 +1,12 @@
 'use client';
-// Intro de l'écran de connexion : un phénix traverse l'écran et le logo Telora
-// apparaît dans son sillage. Elle ne joue qu'une fois par session de navigateur,
-// jamais si le système demande de réduire les animations, et ne bloque jamais
-// le formulaire (qui reste utilisable pendant le vol).
-import { useEffect, useRef, useState } from 'react';
+// Logo de l'écran de connexion. Le phénix en vol est mis de côté pour la V2 :
+// le logo apparaît seul, posé sur la nuit Telora.
 import { AnimatedSymbol, Wordmark } from './Brand';
 
-const KEY = 'telora.intro';
-const FLIGHT_MS = 3400;
-type Mode = 'wait' | 'play' | 'still';
-
-// Étincelles qui suivent le phénix, chacune un peu en retard et déviée.
-const SPARKS = Array.from({ length: 14 }, (_, i) => ({
-  delay: 0.2 + 0.035 * (i + 1),
-  dx: ((i * 53) % 21) - 10,
-  dy: ((i * 37) % 17) + 6,
-  size: 3 + (i % 3),
-}));
-
 export function LoginIntro() {
-  const [mode, setMode] = useState<Mode>('wait');
-  const [flying, setFlying] = useState(false);
-  const [path, setPath] = useState('');
-  const lockup = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem(KEY) === '1';
-      sessionStorage.setItem(KEY, '1');
-    } catch { /* stockage indisponible : on joue l'intro */ }
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const r = lockup.current?.getBoundingClientRect();
-    if (seen || calm || !r) { setMode('still'); return; }
-
-    // Trajectoire calée sur la position réelle du logo : le phénix entre en bas à
-    // gauche, passe sur le début du mot, puis ressort en haut à droite de l'écran.
-    const W = window.innerWidth;
-    const w = r.width, x0 = r.left, cy = r.top + r.height / 2;
-    const n = (v: number) => Math.round(v);
-    setPath(`M -300 ${n(cy + 300)} C ${n(x0 - 0.08 * w)} ${n(cy + 240)} ${n(x0 + 0.13 * w)} ${n(cy + 28)} ${n(x0 + 0.41 * w)} ${n(cy)} S ${n(x0 + 1.14 * w)} ${n(cy - 100)} ${n(W + 160)} -110`);
-    setMode('play');
-    setFlying(true);
-    const t = window.setTimeout(() => setFlying(false), FLIGHT_MS);
-    return () => window.clearTimeout(t);
-  }, []);
-
-  const offset = { offsetPath: `path('${path}')` } as React.CSSProperties;
-
   return (
-    <div className={`lgi lgi-${mode}`}>
-      {flying && (
-        <div className="lgi-sky" aria-hidden="true">
-          <svg className="lgi-trail">
-            <defs>
-              <linearGradient id="lgi-tg" x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0" stopColor="#5c1035" stopOpacity="0" />
-                <stop offset=".6" stopColor="#c8323d" />
-                <stop offset="1" stopColor="#f08a5d" />
-              </linearGradient>
-            </defs>
-            <path className="g" pathLength={1000} d={path} />
-            <path className="c" pathLength={1000} d={path} />
-          </svg>
-          {SPARKS.map((s, i) => (
-            <span key={i} className="lgi-spk" style={{ ...offset, animationDelay: `${s.delay}s`, width: s.size, height: s.size, ['--dx' as string]: `${s.dx}px`, ['--dy' as string]: `${s.dy}px` }} />
-          ))}
-          <div className="lgi-bird" style={offset}><img src="/phenix-vol.svg" alt="" width={340} height={217} /></div>
-        </div>
-      )}
-      <div className="lgi-lk" ref={lockup}>
+    <div className="lgi lgi-still">
+      <div className="lgi-lk">
         <span className="lgi-sym"><AnimatedSymbol /></span>
         <span className="lgi-wm"><Wordmark className="lgi-w" /></span>
         <span className="lgi-v2" aria-label="version 2">V2</span>

@@ -1,0 +1,56 @@
+/* Refonte, direction A avec le rail nuit.
+   Chargée en dernier : elle pose les jetons du Design System Telora par-dessus
+   les couches précédentes, sans toucher à la structure des écrans. */
+
+/* 1. Jetons ------------------------------------------------------------- */
+.app.app.app{--bg:#f6f5f9;--sf:#ffffff;--ink:#0b0d12;--mute:#504e5f;--line:#e5e3ec;--hov:#f0eef5;--acc:#c8323d;--on:#ffffff;--ok:#0f8a5f;--warn:#a15c07;--bad:#a8191f;--rail:#170b1f;--grad:linear-gradient(135deg,#5c1035 0%,#c8323d 55%,#f08a5d 100%);--glow:0 10px 30px -10px rgba(200,50,61,.5);--sh2:0 14px 34px -14px rgba(92,16,53,.22)}
+.app.app.app.night{--bg:#0a080e;--sf:#13111b;--ink:#f3f5f8;--mute:#b1afbf;--line:#292537;--hov:#1b1926;--acc:#ff6b5e;--on:#1f0a0c;--ok:#2fd193;--warn:#f0a35a;--bad:#ff6b6b;--rail:#170b1f;--glow:0 10px 30px -10px rgba(255,107,94,.45);--sh2:0 14px 34px -14px rgba(0,0,0,.75)}
+/* L'accent reste celui de Telora : la couleur d'un partenaire ne vit que dans
+   sa pastille. Seule la vue partenaire garde sa couleur. */
+.app.app:not(.pview) .sh[class],.app.app:not(.pview) .cl[class]{--acc:inherit!important}
+
+/* 2. Rail nuit ---------------------------------------------------------- */
+.app.app .side,.app.app .rail{--ink:#f6f1f7;--mute:#c8bccd;--line:#33203a;--hov:rgba(255,255,255,.07);--sf:#10071a;--bg:#10071a;--acc:#ff6b5e;background:#170b1f!important;color:var(--ink);border-color:#3a1f35!important;position:relative;isolation:isolate;clip-path:inset(0)}
+.app.app .side::before,.app.app .rail::before{content:"";position:absolute;left:-90px;bottom:-100px;width:360px;height:380px;border-radius:50%;background:#5c1035;opacity:.75;filter:blur(70px);z-index:-1;pointer-events:none;animation:rfRail 11s ease-in-out infinite alternate}
+.app.app .side::after,.app.app .rail::after{content:"";position:absolute;right:-90px;top:-50px;width:240px;height:220px;border-radius:50%;background:#c8323d;opacity:.28;filter:blur(60px);z-index:-1;pointer-events:none;animation:rfRail 8s ease-in-out infinite alternate-reverse}
+@keyframes rfRail{to{transform:translate(40px,-60px) scale(1.2)}}
+.app.app .side .sp.on,.app.app .rail .mi.on{background:linear-gradient(90deg,rgba(200,50,61,.45),rgba(200,50,61,.12) 70%,rgba(200,50,61,0))!important;color:#fff!important;box-shadow:inset 2px 0 0 #ff6b5e}
+.app.app .side .sp.on svg,.app.app .rail .mi.on svg{color:#ffb3a8}
+
+/* 3. Pages : lueur discrète et en-têtes sobres ------------------------- */
+.app.app .main,.app.app .cm{position:relative;isolation:isolate}
+.app.app .main::before,.app.app .cm::before{content:"";position:absolute;left:-120px;top:-120px;width:520px;height:340px;border-radius:50%;background:#5c1035;opacity:.18;filter:blur(100px);z-index:-1;pointer-events:none}
+.app.app:not(.night) .main::before,.app.app:not(.night) .cm::before{opacity:.05}
+.app.app .hdr,.app.app .chd{background:linear-gradient(90deg,rgba(200,50,61,.45),var(--line) 26%) bottom/100% 1px no-repeat!important;border-bottom-color:transparent}
+.app.app .hdr::before,.app.app .chd::before,.app.app .chd::after{display:none}
+.app.app .chd h1,.app.app .hrow h1{font-family:var(--fd);font-stretch:112%;font-weight:650;letter-spacing:-.015em}
+.app.app .chd h1{font-size:28px;line-height:1.15}
+.app.app .hrow .mg2{display:none}
+/* Chiffres clés : posés sur la page, sans cadres colorés. */
+.app.app .kpis{gap:8px 22px;margin-top:12px}
+.app.app .kpis>div{background:none;border:0;box-shadow:none;padding:0;border-radius:0}
+.app.app .kpis small{color:var(--mute)}
+.app.app .ringk svg{width:30px;height:30px}
+/* Titre de module : l'icône reste neutre, le dégradé est réservé à l'action. */
+.app.app:not(.pview) .gh .ni.big{background:var(--hov);color:var(--acc);box-shadow:none;width:34px;height:34px;border-radius:10px}
+.app.app .gh h2{font-family:var(--fd);font-stretch:112%;font-weight:650;font-size:21px}
+
+/* 4. Connexion : la nuit Telora, sans le phénix ------------------------ */
+.app.app .lg{position:relative;isolation:isolate;overflow:hidden;background:#170b1f;color:#f3f5f8;align-items:center}
+.app.app .lg::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:26px 26px;-webkit-mask-image:radial-gradient(70% 70% at 30% 50%,#000,transparent);mask-image:radial-gradient(70% 70% at 30% 50%,#000,transparent)}
+.app.app .brandp{background:transparent!important;color:#fff;overflow:visible;align-self:stretch}
+.app.app .brandp::before{background:#c8323d;opacity:.34;width:480px;height:480px;right:auto;left:30%;top:-120px;filter:blur(90px)}
+.app.app .brandp::after{background:#5c1035;opacity:.8;width:640px;height:640px;left:-8%;bottom:-25%;filter:blur(100px)}
+.app.app .lr{--sf:#10121a;--bg:#07080b;--ink:#f3f5f8;--mute:#a9b0be;--line:#2a2030;--hov:#1c1f2b;--acc:#ff6b5e;position:relative;margin:24px 56px 24px 0;align-self:center;padding:32px;border-radius:22px;background:rgba(16,18,26,.94);border:1px solid #2a2030;box-shadow:0 40px 90px -30px rgba(0,0,0,.85);color:var(--ink);gap:20px}
+.app.app .lr::before{content:"";position:absolute;left:24px;right:24px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,#c8323d 30%,#f08a5d 70%,transparent)}
+.app.app .lr h2{font-family:var(--fd);font-stretch:112%;font-weight:650;font-size:26px}
+.app.app .lr .in{background:#07080b;border-color:#2a2030;color:#f3f5f8}
+.app.app .lr .in:focus{border-color:#ff6b5e;box-shadow:0 0 0 4px rgba(255,107,94,.15)}
+
+@media (max-width:760px){
+  .app.app .side::before,.app.app .side::after,.app.app .rail::before,.app.app .rail::after{display:none}
+  .app.app .lr{margin:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  .app.app .side::before,.app.app .side::after,.app.app .rail::before,.app.app .rail::after{animation:none}
+}

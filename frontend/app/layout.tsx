@@ -4,6 +4,7 @@ import './extra.css';
 import './schemas.css';
 import './rangement.css';
 import './ergonomie.css';
+import './refonte.css';
 
 export const metadata: Metadata = { title: 'Telora', description: 'Téléphonie Wazo opérée par GC Développement', robots: { index: false, follow: false } };
 
