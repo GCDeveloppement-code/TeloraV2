@@ -91,6 +91,7 @@ model Client {
   draft           ConfigDraft?
   versions        ConfigVersion[]
   closures        Closure[]
+  sitePlans       SitePlan[]
 }
 
 // Brouillon de configuration d'un client : rien n'est envoyé à Wazo tant
@@ -177,4 +178,46 @@ model DeviceSync {
   lastFetchAt DateTime?
 
   @@index([clientId])
+}
+
+// BETA « Locaux » : plan des bureaux d'un site. Bâtiment repris des données publiques
+// (RNB pour le contour, BD TOPO pour la hauteur) et ce que le chef de projet dessine
+// dessus (niveaux occupés, pièces, emplacement des postes, calage des plans).
+model SitePlan {
+  id        String      @id @default(uuid())
+  clientId  String
+  client    Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  // Site du client (meta.sites) ou « main » quand il n'y en a qu'un.
+  siteKey   String
+  address   String?
+  banKey    String?
+  lng       Float?
+  lat       Float?
+  rnbId     String?
+  bdtopoId  String?
+  // Contour du bâtiment, GeoJSON MultiPolygon en WGS84.
+  footprint Json?
+  heightM   Float?
+  levels    Int         @default(1)
+  data      Json
+  updatedAt DateTime    @updatedAt
+  updatedBy String
+  images    PlanImage[]
+
+  @@unique([clientId, siteKey])
+}
+
+// Plan d'évacuation photographié, un par niveau. Gardé en base (pas de fichier
+// sur le disque) pour qu'une migration de serveur n'oublie rien.
+model PlanImage {
+  id         String   @id @default(uuid())
+  sitePlanId String
+  sitePlan   SitePlan @relation(fields: [sitePlanId], references: [id], onDelete: Cascade)
+  level      Int
+  mime       String
+  bytes      Bytes
+  createdAt  DateTime @default(now())
+  createdBy  String
+
+  @@unique([sitePlanId, level])
 }

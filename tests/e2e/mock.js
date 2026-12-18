@@ -135,11 +135,29 @@ async function opsRoute(req, res, u, b) {
     send(res, 200, r ?? { ok: true });
   } catch (e) { console.error('OPS', u, e.message); send(res, e.getStatus ? e.getStatus() : 500, { message: e.message }); }
 }
+// Plan des locaux (BETA) : le vrai LocauxService sur une base en mémoire. La recherche
+// d'adresse et de bâtiment interroge les vrais services publics (BAN, RNB, BD TOPO).
+const { LocauxService } = require(path.join(B, 'dist/locaux/locaux.service.js'));
+const locaux = new LocauxService(require(path.join(B, 'test/fake-locaux.js')).fakeLocauxDb(), { get: async () => ({ id: client.id, city: client.city, partnerId: 'p1', meta: null }) }, auditLog);
+function locauxRoute(req, res, m, b, raw) {
+  const [, a, lv, qs] = m; const M = req.method, ip = '127.0.0.1';
+  if (lv !== undefined) {
+    if (M === 'PUT') return wrap(res, locaux.putImage(ME, 'x', a, Number(lv), raw, ip));
+    if (M === 'DELETE') return wrap(res, locaux.delImage(ME, 'x', a, Number(lv), ip));
+    return locaux.getImage(ME, 'x', a, Number(lv)).then((f) => { res.writeHead(200, { 'Content-Type': f.mime }); res.end(Buffer.from(f.bytes)); }).catch((e) => send(res, 404, { message: e.message }));
+  }
+  if (!a) return wrap(res, locaux.get(ME, 'x'));
+  if (a === 'adresses') return wrap(res, locaux.search(ME, 'x', new URLSearchParams(qs ?? '').get('q') ?? ''));
+  if (a === 'batiments') return wrap(res, locaux.buildings(ME, 'x', b));
+  return wrap(res, M === 'DELETE' ? locaux.remove(ME, 'x', a, ip) : locaux.save(ME, 'x', a, b, ip));
+}
 const client = { id: '11111111-1111-4111-8111-111111111111', name: 'Cabinet médical des Arcades', city: 'Angers', mainNumber: '02 41 87 30 12', partner: { id: 'p1', name: 'VIP Telecom', color: '#3563C9' }, internalNote: null };
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 http.createServer((req, res) => {
-  let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => {
+  const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
+    const raw = Buffer.concat(chunks); const body = raw.toString('utf8');
     const u = req.url.replace(/^\/api/, ''); const b = body && req.headers['content-type']?.includes('json') ? JSON.parse(body) : {};
+    let lm; if ((lm = u.match(/^\/clients\/[\w-]+\/locaux(?:\/([\w-]+))?(?:\/plans\/(\d+))?(?:\?(.*))?$/))) return locauxRoute(req, res, lm, b, raw);
     if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true });
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;

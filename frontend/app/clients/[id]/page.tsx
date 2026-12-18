@@ -1,9 +1,10 @@
 'use client';
 import { Fragment, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   AlertTriangle, ArrowLeft, BarChart3, Building2, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, MapPin, Pencil, Phone,
-  RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
+  Map as MapIcon, RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AppRoot, Toast, useTheme } from '@/components/AppRoot';
@@ -29,6 +30,12 @@ import { Presence } from '@/components/ops/Presence';
 import { RiskAllow } from '@/components/ops/RiskAllow';
 import { UserForwards } from '@/components/ops/UserForwards';
 
+// Plan des locaux (BETA) : la carte ne se charge que si l'on ouvre l'onglet.
+const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
+  ssr: false,
+  loading: () => <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Chargement de la carte…</p>,
+});
+
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
 interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
@@ -43,7 +50,8 @@ const GR: [string, [string, string, Ic, Sub[]][]][] = [
   ['Le client', [
     ['ov', 'Vue d’ensemble', Home, [['ov', 'Vue d’ensemble', '']]],
     ['users', 'Utilisateurs', Users, [['users', 'Utilisateurs', 'd'], ['pres', 'Présence et renvois', 'i'], ['filt', 'Filtrage d’appels', 'i']]],
-    ['postes', 'Postes', Phone, [['postes', 'Postes', 'i'], ['lines', 'Lignes SIP', ''], ['prov', 'À attribuer', 'i'], ['keys', 'Touches de fonction', 'i']]]]],
+    ['postes', 'Postes', Phone, [['postes', 'Postes', 'i'], ['lines', 'Lignes SIP', ''], ['prov', 'À attribuer', 'i'], ['keys', 'Touches de fonction', 'i']]],
+    ['locaux', 'Locaux', MapIcon, [['locaux', 'Plan des locaux', '']]]]],
   ['Les appels', [
     ['plan', 'Plan d’appel', GitFork, [['plan', 'Chemin des appels', 'd'], ['nums', 'Numéros entrants', 'd'], ['hor', 'Horaires', 'd']]],
     ['feat', 'Features', Workflow, [['grp', 'Groupes', 'd'], ['files', 'Files d’attente', 'd'], ['svi', 'SVI', 'd'], ['sb', 'Standard', 'i'], ['pick', 'Interception', 'i']]],
@@ -219,7 +227,7 @@ function ClientView({ id }: { id: string }) {
         {grFor(me.kind === 'GC').map(([head, items]) => (
           <div key={head} style={{ display: 'contents' }}>
             <p className="rg">{head}</p>
-            {items.map(([gid, l, I, subs]) => <button key={gid} className={`mi ${G[0] === gid ? 'on' : ''}`} aria-current={G[0] === gid ? 'page' : undefined} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span></button>)}
+            {items.map(([gid, l, I, subs]) => <button key={gid} className={`mi ${G[0] === gid ? 'on' : ''}`} aria-current={G[0] === gid ? 'page' : undefined} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span>{gid === 'locaux' && <span className="beta">BETA</span>}</button>)}
           </div>))}
         <span className="rsp" />
         <UserBlock me={me} />
@@ -229,7 +237,7 @@ function ClientView({ id }: { id: string }) {
       <div className="cm">
         <div className="chd">
           <div className="chl">
-            <div className="cht"><h1>{G[1]}</h1>{sub[2] && <Mode k={sub[2]} />}</div>
+            <div className="cht"><h1>{G[1]}</h1>{G[0] === 'locaux' && <span className="beta">BETA</span>}{sub[2] && <Mode k={sub[2]} />}</div>
             <div className="chs">
               <span className={`chi st-${stCls}`}><span className={`dot ${stCls === 'ok' ? 'ok' : stCls === 'bad' ? 'off' : 'fail'}`} /><span>{postes ? <><span className="num">{reg}</span> postes sur <span className="num">{total}</span> enregistrés</> : 'Lecture des postes…'}</span></span>
               <span className="chi">Numéro principal <b className="mono">{c?.mainNumber ?? '-'}</b></span>
@@ -258,6 +266,7 @@ function ClientView({ id }: { id: string }) {
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
           <div className="tab2" key={tab}>
             {tab === 'dir' && c && <Phonebook id={id} say={say} />}
+            {tab === 'locaux' && c && <Locaux id={id} postes={postes ?? []} night={night} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />}
             {tab === 'trunks' && c && isGc && <Raccordement id={id} say={say} goSec={() => go('perm')} />}
             {tab === 'perm' && c && isGc && <RiskAllow id={id} say={say} />}
             {tab === 'pres' && c && <Presence id={id} say={say} focusExt={s.presFocus} fallback={fallback} />}
