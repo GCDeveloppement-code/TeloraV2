@@ -107,8 +107,8 @@ export function BorneSchema({ id, deviceId, say, onDone }: { id: string; deviceI
             </div>}
             {k < bs.length - 1 && <i className="bdx-v" aria-hidden="true" />}
           </div>)}
-          {edBases && bs.length < v.bases && <button className="chip add" onClick={() => setBs([...bs, { mac: '', name: '', sync: Math.min(bs.length + 1, 3) }])}><Plus size={14} />Ajouter une base</button>}
-          {!bs.length && !edBases && <p className="mute">Aucune base déclarée.</p>}
+          {bs.length < v.bases && <button className="chip add" onClick={() => { setEdBases(true); setBs([...bs, { mac: '', name: '', sync: Math.min(bs.length + 1, 3) }]); }}><Plus size={14} />Ajouter une base</button>}
+          <small className="mute mono">{bs.length} / {v.bases}</small>
         </section>}
 
         <section className="bdx-core" aria-label="Borne">

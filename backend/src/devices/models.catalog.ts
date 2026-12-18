@@ -58,10 +58,11 @@ export const PHONE_MODELS: PhoneModel[] = [
   m('Yealink', 'T44U', 'filaire', R(8, 3)), m('Yealink', 'T44W', 'filaire', R(8, 3)),
   m('Yealink', 'T73U', 'filaire', R(4, 3)), m('Yealink', 'T73W', 'filaire', R(4, 3)), m('Yealink', 'T74U', 'filaire', S(5, 5, 3)), m('Yealink', 'T74W', 'filaire', S(5, 5, 3)),
   m('Yealink', 'T77U', 'filaire', T()), m('Yealink', 'T85W', 'filaire', T()), m('Yealink', 'T87W', 'filaire', T()), m('Yealink', 'T88W', 'filaire', T()), m('Yealink', 'T88V', 'filaire', T()),
-  // Yealink DECT : bornes provisionnées (les packs W7xP et W5xP sont une borne et son combiné)
-  borne('Yealink', 'W70B', 10), borne('Yealink', 'W73P', 10), borne('Yealink', 'W76P', 10), borne('Yealink', 'W78P', 10), borne('Yealink', 'W79P', 10),
+  // Yealink DECT : bornes provisionnées (les packs W7xP et W5xP sont une borne et son combiné).
+  // IPUI (handset.X.ipui + handset.X.reg.enable) : W70B, W75DM, W80DM, W90DM. Bases : W75DM 3, W80DM 30, W90DM 60.
+  borne('Yealink', 'W70B', 10, 0, true), borne('Yealink', 'W73P', 10, 0, true), borne('Yealink', 'W76P', 10, 0, true), borne('Yealink', 'W78P', 10, 0, true), borne('Yealink', 'W79P', 10, 0, true),
   borne('Yealink', 'W60B', 8), borne('Yealink', 'W56P', 8), borne('Yealink', 'W53P', 8),
-  borne('Yealink', 'W75DM', 20, 3), borne('Yealink', 'W80DM', 100, 30, true), borne('Yealink', 'W90 DM', 250, 250, true),
+  borne('Yealink', 'W75DM', 20, 3, true), borne('Yealink', 'W80DM', 100, 30, true), borne('Yealink', 'W90 DM', 250, 60, true),
   // Yealink DECT : bases radio des systèmes multicellulaires, gérées par leur DM
   base('Yealink', 'W75B'), base('Yealink', 'W80B'), base('Yealink', 'W90B'),
   // Yealink DECT : combinés (appairés sur la borne)
