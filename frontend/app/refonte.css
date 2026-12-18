@@ -11,11 +11,27 @@
 
 /* 2. Rail nuit ---------------------------------------------------------- */
 .app.app .side,.app.app .rail{--ink:#f6f1f7;--mute:#c8bccd;--line:#33203a;--hov:rgba(255,255,255,.07);--sf:#10071a;--bg:#10071a;--acc:#ff6b5e;background:#170b1f!important;color:var(--ink);border-color:#3a1f35!important;position:relative;isolation:isolate;clip-path:inset(0)}
-.app.app .side::before,.app.app .rail::before{content:"";position:absolute;left:-90px;bottom:-100px;width:360px;height:380px;border-radius:50%;background:#5c1035;opacity:.75;filter:blur(70px);z-index:-1;pointer-events:none;animation:rfRail 11s ease-in-out infinite alternate}
-.app.app .side::after,.app.app .rail::after{content:"";position:absolute;right:-90px;top:-50px;width:240px;height:220px;border-radius:50%;background:#c8323d;opacity:.28;filter:blur(60px);z-index:-1;pointer-events:none;animation:rfRail 8s ease-in-out infinite alternate-reverse}
+.app.app .side::before,.app.app .rail::before{content:"";position:fixed;left:-90px;bottom:-100px;width:360px;height:380px;border-radius:50%;background:#5c1035;opacity:.75;filter:blur(70px);z-index:-1;pointer-events:none;animation:rfRail 11s ease-in-out infinite alternate}
+.app.app .side::after,.app.app .rail::after{content:"";position:fixed;left:110px;top:-50px;width:240px;height:220px;border-radius:50%;background:#c8323d;opacity:.28;filter:blur(60px);z-index:-1;pointer-events:none;animation:rfRail 8s ease-in-out infinite alternate-reverse}
 @keyframes rfRail{to{transform:translate(40px,-60px) scale(1.2)}}
 .app.app .side .sp.on,.app.app .rail .mi.on{background:linear-gradient(90deg,rgba(200,50,61,.45),rgba(200,50,61,.12) 70%,rgba(200,50,61,0))!important;color:#fff!important;box-shadow:inset 2px 0 0 #ff6b5e}
 .app.app .side .sp.on svg,.app.app .rail .mi.on svg{color:#ffb3a8}
+
+/* Colonne compacte : tout tient sans barre de défilement sur un écran courant */
+@media (min-width:761px){
+  .app.app .rail{overflow-x:hidden;scrollbar-width:none;padding:14px 12px 12px;gap:1px}
+  .app.app .rail::-webkit-scrollbar{display:none}
+  .app.app .rail .mi{height:32px}
+  .app.app .rail .rg{padding:10px 10px 3px}
+  .app.app .rail .cid{padding:8px 10px 10px;margin-bottom:4px}
+  .app.app .rail .back{height:30px}
+  .app.app .rail .cmdb{margin:4px 0 4px}
+  .app.app .rail .ub{padding-top:10px;margin-top:6px}
+  .app.app .rail .rwz{margin-top:8px}
+  .app.app .side{overflow-x:hidden}
+}
+.app.app .rail .mi:focus:not(:focus-visible),.app.app .side .sp:focus:not(:focus-visible){outline:none}
+.app.app .rail .mi:focus-visible,.app.app .side .sp:focus-visible{outline:2px solid rgba(255,107,94,.7);outline-offset:-2px}
 
 /* 3. Pages : lueur discrète et en-têtes sobres ------------------------- */
 .app.app .main,.app.app .cm{position:relative;isolation:isolate}
