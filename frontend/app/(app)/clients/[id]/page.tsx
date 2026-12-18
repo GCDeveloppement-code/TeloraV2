@@ -23,11 +23,11 @@ import { RpsState } from '@/components/ops/RpsState';
 import { DeviceClock } from '@/components/ops/PostesClock';
 import { DeviceSettings, PhoneSettingsCard } from '@/components/ops/PostesSettings';
 import { Help } from '@/components/Help';
-import { HorView, InspectorView, NumsView, TopBarsView } from '@/components/services/views';
+import { InspectorView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
 import { PlanEditor } from '@/components/schema/PlanEditor';
 import { Lines } from '@/components/ops/Lines';
-import { EngineLP, LP_TABS, type LpTab } from '@/components/lp/EngineLP';
+import { EngineLP, HorLP, LP_TABS, NumsLP, type LpTab } from '@/components/lp/EngineLP';
 import { LGroup, LHead, LP, LPhone, LRow, LSec } from '@/components/lp/ListPanel';
 import { Presence } from '@/components/ops/Presence';
 import { RiskAllow } from '@/components/ops/RiskAllow';
@@ -340,8 +340,8 @@ function ClientView({ id }: { id: string }) {
 
             {SX && LP_TABS.includes(tab) && tab !== 'snd' && <EngineLP V={V} tab={tab as LpTab} />}
             {SX && tab === 'plan' && <PlanEditor V={V} night={night} client={id} />}
-            {SX && tab === 'nums' && <NumsView V={V} />}
-            {SX && tab === 'hor' && <HorView V={V} />}
+            {SX && tab === 'nums' && <NumsLP V={V} />}
+            {SX && tab === 'hor' && <HorLP V={V} />}
 
             {SX && tab === 'vmopt' && (SX.vmo ? (<>
               <div className="vohead"><span className="node t-svc"><span className="ni"><Voicemail size={16} /></span><span className="nt"><span className="pk">Boîte réglée</span><b>{SX.vmo.name}</b><small className="mono">Boîte {SX.vmo.ext}</small></span></span>
@@ -372,18 +372,30 @@ function ClientView({ id }: { id: string }) {
 
             {tab === 'jr' && (<>
               {logs && logs.length === 0 && <p className="mute">Aucune action sur ce client pour l’instant.</p>}
-              <div className="tl stg">{(logs ?? []).map((l) => (
-                <div className="tle" key={l.id}><span className={`av ${l.ok ? hueOf(l.actorName) : 'h0'}`}>{iniOf(l.actorName)}</span>
-                  <div><b>{l.action}{l.target ? ` · ${l.target}` : ''}{l.ok ? '' : ' (échec)'}</b><small><span className="mono">{new Date(l.at).toLocaleString('fr-FR')}</span> · {l.actorName}</small></div></div>))}</div>
+              {logs && logs.length > 0 && (() => {
+                const cur = logs.find((l) => l.id === s.jsel) ?? logs[0];
+                return <LP panelKey={cur.id}
+                  list={logs.map((l, i) => <LRow key={l.id} i={i} on={l.id === cur.id} onClick={() => setState({ jsel: l.id })} who={l.actorName} title={`${l.action}${l.target ? ` · ${l.target}` : ''}`} sub={`${l.actorName}${l.ok ? '' : ' · échec'}`} subTone={l.ok ? undefined : 'bad'} mono={new Date(l.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} />)}
+                  panel={<>
+                    <LHead big={<span className={`av big ${l2h(cur)}`}>{iniOf(cur.actorName)}</span>} kind={new Date(cur.at).toLocaleString('fr-FR')} title={cur.action} state={<span className="st"><span className={`dot ${cur.ok ? 'ok' : 'bad'}`} />{cur.ok ? 'Fait' : 'Échec'}</span>} />
+                    <div className="lbody"><LSec wide><dl className="lkv"><dt>Action</dt><dd>{cur.action}</dd><dt>Sur</dt><dd>{cur.target || '-'}</dd><dt>Par</dt><dd>{cur.actorName}</dd><dt>Quand</dt><dd>{new Date(cur.at).toLocaleString('fr-FR')}</dd></dl></LSec></div>
+                  </>} />;
+              })()}
             </>)}
 
             {SX && tab === 'backup' && (<>
-              <h3 className="sub3 hlph" style={{ marginTop: 0 }}>Publications<Help align="start" label="À propos des versions" text="Chaque publication enregistre une version complète. « Restaurer » la remet dans le brouillon : rien ne change chez Wazo avant de publier." /></h3>
               {SX.vers.length === 0 && <p className="mute">Aucune publication depuis Telora pour l’instant.</p>}
-              <div className="vers stg">{SX.vers.map((v: any, i: number) => (
-                <div className="ver" key={v.id}><span className="vd" /><div className="vb"><div className="vh"><span><b>{v.what}</b><small>{v.t} · {v.who}</small></span>
-                  {i === 0 ? <span className="chip">Version actuelle</span> : <button className="btn vrb" onClick={v.restore}><RotateCcw size={14} />Restaurer</button>}</div>
-                  <div className="diffs">{v.diff.map((d: any, j: number) => <span key={j} className={`df ${d.cls}`}><b className="mono">{d.s}</b>{d.l}</span>)}</div></div></div>))}</div>
+              {SX.vers.length > 0 && (() => {
+                const cur = SX.vers.find((v: any) => v.id === s.vsel) ?? SX.vers[0];
+                const first = cur === SX.vers[0];
+                return <LP panelKey={cur.id}
+                  list={SX.vers.map((v: any, i: number) => <LRow key={v.id} i={i} on={v.id === cur.id} onClick={() => setState({ vsel: v.id })} icon={<RotateCcw size={17} />} title={v.what} sub={`${v.who} · ${v.diff.length} changement${v.diff.length > 1 ? 's' : ''}`} mono={v.t} dot={i === 0 ? 'ok' : ''} />)}
+                  panel={<>
+                    <LHead big={<span className="lic big"><RotateCcw size={21} /></span>} kind={`${cur.t} · ${cur.who}`} title={cur.what}
+                      state={first ? <span className="chip">Version actuelle</span> : <button className="btn pri vrb" onClick={cur.restore}><RotateCcw size={14} />Restaurer</button>} />
+                    <div className="lbody"><LSec wide label="Ce qui a changé"><div className="diffs">{cur.diff.map((d: any, j: number) => <span key={j} className={`df ${d.cls}`}><b className="mono">{d.s}</b>{d.l}</span>)}</div></LSec></div>
+                  </>} />;
+              })()}
             </>)}
           </div>
         </div>
@@ -397,6 +409,7 @@ function ClientView({ id }: { id: string }) {
   );
 }
 
+const l2h = (l: { ok: boolean; actorName: string }) => (l.ok ? hueOf(l.actorName) : 'h0');
 function Sw({ l, sub, v }: { l: string; sub?: string; v: any }) {
   return <div className="vor"><span className="vol"><b>{l}</b>{sub && <small>{sub}</small>}</span><button className={`swo ${v.cls}`} role="switch" aria-checked={v.a} aria-label={l} onClick={v.t}><i /></button></div>;
 }

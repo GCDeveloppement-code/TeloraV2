@@ -3,8 +3,9 @@
 // de l'élément choisi s'ouvre dans le panneau de droite. Les données et les
 // actions viennent du moteur des services (V.sx), rien n'est dupliqué.
 import { useEffect, useRef, useState } from 'react';
-import { ListOrdered, Music, Play, Plus, Search, Square, Users, Voicemail, Workflow } from 'lucide-react';
-import { InspectorView } from '@/components/services/views';
+import { CalendarClock, Hash, ListOrdered, Music, Play, Plus, Search, Square, Users, Voicemail, Workflow } from 'lucide-react';
+import { HorView, InspectorView, NumsView } from '@/components/services/views';
+import { LHead, LP, LRow } from './ListPanel';
 import './lp.css';
 
 export type LpTab = 'grp' | 'files' | 'svi' | 'vm' | 'snd' | 'users';
@@ -139,4 +140,33 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
       </div>
     </div>
   );
+}
+
+// Numéros entrants : la liste des numéros, la destination du numéro choisi dans le panneau.
+export function NumsLP({ V }: { V: any }) {
+  const nu = V.sx.nu, rows: any[] = nu.rows || [];
+  const cur = rows.find((r) => r.sel);
+  const done = useRef(false);
+  useEffect(() => { if (!done.current && !cur && rows.length) { done.current = true; rows[0].edit(); } }, [cur, rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <LP panelKey={cur?.id ?? null}
+    tool={<>
+      <label className="lsrch"><Search size={15} /><input type="search" value={V.sx.q} onChange={V.sx.setQ} placeholder="Rechercher un numéro" aria-label="Rechercher un numéro" /></label>
+      <span className="lcount"><b className="num">{V.sx.n.nums}</b> {V.sx.u.nums}</span><span style={{ flex: 1 }} />
+      <input className="in mono" inputMode="tel" placeholder="02 41 00 00 00" value={nu.numIn} onChange={nu.setNumIn} aria-label="Numéro à ajouter" style={{ width: 170 }} />
+      <button className="btn pri" onClick={nu.add}><Plus size={16} />Ajouter le numéro</button></>}
+    list={rows.map((n, i) => <LRow key={n.id} i={i} on={!!n.sel} mod={!!n.chg} onClick={() => { if (!n.sel) n.edit(); }} icon={<Hash size={17} />} title={<span className="mono">{n.num}</span>} sub={`${n.type} → ${n.l}`} />)}
+    panel={cur ? <>
+      <LHead big={<span className="lic big"><Hash size={21} /></span>} kind={cur.type} title={<span className="mono">{cur.num}</span>} state={<span className="st"><span className="dot ok" />{cur.l}</span>} />
+      <div className="lnums"><NumsView V={V} /></div></> : <p className="mute lnone">Choisis un numéro dans la liste.</p>} />;
+}
+
+// Horaires : les jeux d'horaires à gauche, la semaine du jeu choisi dans le panneau.
+export function HorLP({ V }: { V: any }) {
+  const hz = V.sx.hz, sets: any[] = hz.sets || [];
+  const cur = sets.find((h) => h.cls === 'on') ?? sets[0];
+  return <LP panelKey={cur?.l ?? null}
+    list={sets.map((h, i) => <LRow key={i} i={i} on={h === cur} onClick={h.pick} icon={<CalendarClock size={17} />} title={h.l} sub={h.plan ? 'Utilisé par le plan d’appel' : 'Jeu d’horaires'} dot={h.plan ? 'ok' : ''} />)}
+    panel={<>
+      <LHead big={<span className="lic big"><CalendarClock size={21} /></span>} kind={hz.isPlan ? 'Horaires du plan d’appel' : 'Jeu d’horaires'} title={hz.name} state={<span className="st"><span className={`dot ${hz.isPlan ? 'ok' : ''}`} />{hz.sum}</span>} />
+      <div className="lhor"><HorView V={V} /></div></>} />;
 }

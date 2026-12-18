@@ -117,3 +117,11 @@
 .app.app .lp.narrow .llist{width:250px}
 .app.app .kpan{padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;min-width:0;overflow-x:auto}
 .app.app .kpan>.flow{margin:0}
+/* numéros et horaires : la vue du moteur posée dans le panneau */
+.app.app .lnums{padding:12px 20px 20px}
+.app.app .lnums>.tbx,.app.app .lnums .pa,.app.app .lnums .nrow:not(.on){display:none}
+.app.app .lnums .nrow.on{border:0;background:none;padding:0}
+.app.app .lhor{padding:12px 20px 20px;min-width:0;overflow-x:auto}
+.app.app .lhor .hset{display:none}
+.app.app .lpan .diffs{display:flex;flex-direction:column;gap:6px}
+.app.app .lpan .df{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
