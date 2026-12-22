@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { stored } from '../settings/store';
 
 // Client de l'API YMCS v2 de Yealink (RPS). Authentification OAuth2 « client_credentials » :
 //   POST /v2/token  (Authorization: Basic base64(clientId:clientSecret)) -> jeton valable 24 h,
@@ -13,11 +14,11 @@ export class RpsError extends Error {
 export interface RpsConfig { host: string; keyId: string; keySecret: string }
 export interface RpsDevice { id: string; mac: string; sn?: string; uniqueServerUrl?: string; remark?: string }
 
-// Lecture de la configuration au moment de l'appel (variables d'environnement du conteneur).
+// Lecture au moment de l'appel : page Admin, sinon variables d'environnement du conteneur.
 export function rpsConfig(): RpsConfig | null {
-  const domain = (process.env.RPS_DOMAINE ?? '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  const keyId = (process.env.RPS_AccessKey_ID ?? '').trim();
-  const keySecret = (process.env.RPS_AccessKey_Secret ?? '').trim();
+  const domain = (stored<string>('rps.domain') ?? process.env.RPS_DOMAINE ?? '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const keyId = (stored<string>('rps.keyId') ?? process.env.RPS_AccessKey_ID ?? '').trim();
+  const keySecret = (stored<string>('rps.keySecret') ?? process.env.RPS_AccessKey_Secret ?? '').trim();
   if (!domain || !keyId || !keySecret) return null;
   return { host: `https://${domain}`, keyId, keySecret };
 }
@@ -89,6 +90,9 @@ export class YealinkRps {
       return j as T;
     }
   }
+
+  // Test de la liaison (page Admin) : un jeton neuf prouve le domaine et les clés.
+  async check() { await this.token(true); }
 
   // Recherche exacte par MAC (le filtre de Yealink est approximatif, on recoupe).
   async find(mac: string): Promise<RpsDevice | null> {

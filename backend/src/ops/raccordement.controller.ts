@@ -34,7 +34,7 @@ class OptsDto {
   @IsOptional() @IsArray() @ArrayMaxSize(60) @ValidateNested({ each: true }) @Type(() => OptDto) identify?: OptDto[];
 }
 class TrunkDto {
-  @IsIn(['unyc', 'orange', 'generic']) model: 'unyc' | 'orange' | 'generic';
+  @IsString() @Matches(/^[a-z0-9-]{2,32}$/) model: string; // existence vérifiée par checkTrunk
   @IsOptional() @IsString() @Matches(LABEL, { message: 'Nom : 2 à 64 lettres, chiffres, espaces' }) label?: string;
   @IsOptional() @IsString() @Matches(USER, { message: 'Identifiant SIP : lettres, chiffres, point, tiret, + ou _' }) username?: string;
   @IsOptional() @IsString() @Matches(USER, { message: 'Identifiant d’authentification : lettres, chiffres, point, tiret, + ou _' }) authUser?: string;

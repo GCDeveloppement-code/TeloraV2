@@ -1,7 +1,9 @@
 // État de rechargement d'un poste après un envoi. Un poste qui relit sa configuration
 // redemande son fichier de provisioning : nginx (deploy/nginx-prov.conf) le signale à
 // Telora, qui note la date dans DeviceSync.lastFetchAt.
-export const RELOAD_DELAY_MS = 3 * 60_000;
+import { MIN, num } from '../settings/store';
+
+export const reloadDelayMs = () => num('phones.reloadMinutes') * MIN;
 const TOLERANCE_MS = 5_000; // le poste peut relire avant que la date d'envoi soit écrite
 
 export type SyncRow = { state: string; at?: Date | string | null; lastFetchAt?: Date | string | null } | null | undefined;
@@ -16,7 +18,7 @@ export function reloadView(s: SyncRow, now = Date.now()): SyncView {
   const at = ms(s.at), f = ms(s.lastFetchAt);
   if (at === null) return 'envoye';
   if (f !== null && f >= at - TOLERANCE_MS) return 'recharge';
-  return now - at > RELOAD_DELAY_MS ? 'pas_recharge' : 'envoye';
+  return now - at > reloadDelayMs() ? 'pas_recharge' : 'envoye';
 }
 
 // Adresse demandée par le poste -> adresse MAC. Yealink et Fanvil : <mac>.cfg,

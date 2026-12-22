@@ -38,6 +38,25 @@ const deviceSync = {
   findMany: async ({ where } = {}) => [...dsync.values()].filter((d) => !where?.clientId || d.clientId === where.clientId),
 };
 const psets = new SettingsService({ client: { update: async ({ data }) => { crow.meta = data.meta; return crow; }, findMany: async () => [crow] }, deviceSync }, FPV.wazo, auditLog, { get: async () => crow }, clock);
+// Page Admin : les vrais services de réglages sur une base et un Wazo général en mémoire.
+process.env.TELORA_SECRET_KEY = process.env.TELORA_SECRET_KEY || Buffer.alloc(32, 7).toString('base64');
+const { AdminService } = require(path.join(B, 'dist/settings/admin.service.js'));
+const { WazoAdminService } = require(path.join(B, 'dist/settings/wazo-admin.service.js'));
+const { callDefaults } = require(path.join(B, 'dist/config/call-defaults.js'));
+const FADM = require(path.join(B, 'test/fake-admin.js'));
+const WG = FADM.fakeWazoGlobal();
+const fullAudit = { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true, ip: e.ip ?? null, before: e.before ?? null, after: e.after ?? null, client: null, clientId: null }) };
+const admin = new AdminService(FADM.fakeAdminDb({ clients: [{ id: 'c1', name: 'Cabinet médical des Arcades', meta: null }] }), fullAudit, { confirmCode: async (_u, code) => { if (code !== '123456') throw Object.assign(new Error('Code incorrect'), { getStatus: () => 403 }); } }, WG.wazo);
+const wadmin = new WazoAdminService(WG.wazo, fullAudit, admin);
+function adminRoute(req, res, [, a, x], b) {
+  const put = req.method === 'PUT', ip = '127.0.0.1';
+  if (a === 'settings') return wrap(res, put ? admin.save(ME, b.values, b.seen ?? {}, b.code, ip) : admin.read(ME));
+  if (a === 'synapse-key') return wrap(res, admin.newSynapseKey(ME, b.code, ip));
+  if (a === 'test') return wrap(res, admin.test(ME, b.what));
+  if (a === 'state') return wrap(res, admin.state(ME));
+  if (a === 'codes') return wrap(res, put ? wadmin.setCode(ME, x, b, ip) : wadmin.codes(ME));
+  return wrap(res, put ? wadmin.setSection(ME, x, b.set, b.del, ip) : wadmin.server(ME));
+}
 const accounts = new AccountsService(adb, auditLog); const authS = new AuthService(adb, auditLog);
 // Annuaire : le vrai DirectoryService sur une base et un Wazo en mémoire.
 const { DirectoryService } = require(path.join(B, 'dist/clients/directory.service.js'));
@@ -219,10 +238,12 @@ http.createServer((req, res) => {
     if (u === '/auth/invitation/check') return wrap(res, authS.checkInvitation(b.token));
     if (u === '/auth/invitation/accept') return wrap(res, authS.acceptInvitation(b.token, b.password, '127.0.0.1', '').then((r) => ({ next: r.next })));
     if (u === '/auth/totp/setup') return send(res, 200, { qr: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', secret: 'JBSWY3DPEHPK3PXP' });
+    let ad; if ((ad = u.match(/^\/admin\/(settings|synapse-key|test|state|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
+    if (u.startsWith('/audit/all')) { const q = new URL('http://x' + u).searchParams, w = (q.get('q') ?? '').toLowerCase(); return send(res, 200, { rows: audit.filter((a) => (!w || `${a.actorName} ${a.action} ${a.target}`.toLowerCase().includes(w)) && (!q.get('failed') || !a.ok)), more: false }); }
     if (u.startsWith('/audit')) return send(res, 200, audit);
     if (u === `/clients/${client.id}`) return send(res, 200, client);
     if (u.endsWith('/postes')) return send(res, 200, U.map((x, i) => ({ lineId: i + 1, deviceId: 'a'.repeat(32), ext: x.ext, who: x.who, model: x.model, mac: '80:5E:C0:00:00:0' + i, ip: '10.0.0.' + i, st: 'ok', detail: 'Enregistré' })));
-    if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, versions, closure });
+    if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, versions, closure, defaults: callDefaults(null) });
     if (u.endsWith('/draft') && req.method === 'PUT') { draft = b.data; return send(res, 200, { ok: true }); }
     if (u.endsWith('/draft') && req.method === 'DELETE') { draft = null; return send(res, 200, { ok: true }); }
     if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify(draft); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }

@@ -15,6 +15,8 @@
 // La valeur est rangée dans la configuration du poste, qui a priorité sur « base »
 // et « defaultconfigdevice » (wazo-provd applique les parents puis le poste).
 
+import { stored } from '../settings/store';
+
 type Change = { m: number; w: number; h: number }; // mois, n-ième dimanche (5 = dernier), heure locale
 export type Zone = {
   id: string; l: string; off: number; dst: { start: Change; end: Change } | null;
@@ -45,13 +47,17 @@ export const DEFAULT_ZONE = ZONES[0];
 export const zoneById = (id: unknown) => ZONES.find((z) => z.id === id);
 export const zoneOf = (meta: unknown) => zoneById((meta as any)?.timezone) ?? DEFAULT_ZONE;
 
-// Serveur NTP donné aux postes : réglable (TELORA_NTP_SERVER), sinon le pool français.
+// Serveur NTP donné aux postes : page Admin, sinon TELORA_NTP_SERVER, sinon le pool français.
 // Le serveur Wazo n'est pas un bon choix : il est derrière un NAT et n'ouvre pas le port 123.
 export const DEFAULT_NTP = 'fr.pool.ntp.org';
-export function ntpServer() {
+export const NTP_RE = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+export function envNtp(): string | null {
   const v = (process.env.TELORA_NTP_SERVER ?? '').trim();
-  return /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(v) ? v : DEFAULT_NTP;
+  return NTP_RE.test(v) ? v : null;
 }
+export const ntpServer = () => stored<string>('phones.ntp') ?? envNtp() ?? DEFAULT_NTP;
+// Tâche de nuit : page Admin, sinon active sauf TELORA_CLOCK_NIGHTLY=0.
+export const nightlyOn = () => stored<boolean>('clock.nightly') ?? process.env.TELORA_CLOCK_NIGHTLY !== '0';
 export const LOCALE = 'fr_FR';
 
 // Clés de la configuration du poste que Telora gère pour l'heure.

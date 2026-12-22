@@ -22,8 +22,8 @@ export class AuditService {
     });
   }
 
-  list(where: Prisma.AuditLogWhereInput, take = 100) {
-    return this.prisma.auditLog.findMany({ where, orderBy: { at: 'desc' }, take }).then((rows) =>
+  list(where: Prisma.AuditLogWhereInput, take = 100, by: 'at' | 'id' = 'at') {
+    return this.prisma.auditLog.findMany({ where, orderBy: { [by]: 'desc' }, take }).then((rows) =>
       rows.map((r) => ({ ...r, id: r.id.toString() })),
     );
   }

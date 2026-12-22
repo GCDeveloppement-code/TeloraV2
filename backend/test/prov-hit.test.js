@@ -2,7 +2,7 @@
 require('reflect-metadata');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { reloadView, macOfUri, RELOAD_DELAY_MS } = require('../dist/devices/reload-state.js');
+const { reloadView, macOfUri, reloadDelayMs } = require('../dist/devices/reload-state.js');
 const { ProvHitService } = require('../dist/devices/prov-hit.service.js');
 const { ProvHitController } = require('../dist/devices/prov-hit.controller.js');
 const { SettingsService } = require('../dist/devices/settings.service.js');
@@ -25,8 +25,8 @@ test('états : envoyé, rechargé, pas rechargé, échec', () => {
   assert.equal(reloadView(null), 'aucun');
   assert.equal(reloadView({ state: 'echec', at }), 'echec');
   assert.equal(reloadView({ state: 'envoye', at }, now + 10_000), 'envoye');
-  assert.equal(reloadView({ state: 'envoye', at }, now + RELOAD_DELAY_MS + 1), 'pas_recharge');
-  assert.equal(reloadView({ state: 'envoye', at, lastFetchAt: new Date(now + 20_000) }, now + RELOAD_DELAY_MS + 1), 'recharge');
+  assert.equal(reloadView({ state: 'envoye', at }, now + reloadDelayMs() + 1), 'pas_recharge');
+  assert.equal(reloadView({ state: 'envoye', at, lastFetchAt: new Date(now + 20_000) }, now + reloadDelayMs() + 1), 'recharge');
   assert.equal(reloadView({ state: 'envoye', at, lastFetchAt: new Date(now - 60_000) }, now + 10_000), 'envoye', 'récupération avant l’envoi : ne compte pas');
   assert.equal(reloadView({ state: 'envoye', at, lastFetchAt: new Date(now - 2_000) }, now + 10_000), 'recharge', 'tolérance de 5 s');
 });
@@ -61,6 +61,6 @@ test('GET sync : attente du poste, puis rechargé, puis pas rechargé', async ()
   row.lastFetchAt = new Date(Date.now() + 1000);
   const r = await s.syncState(GC, 'c1', A);
   assert.equal(r.state, 'recharge'); assert.ok(r.fetchedAt);
-  row.lastFetchAt = null; row.at = new Date(Date.now() - RELOAD_DELAY_MS - 5000);
+  row.lastFetchAt = null; row.at = new Date(Date.now() - reloadDelayMs() - 5000);
   assert.equal((await s.syncState(GC, 'c1', A)).state, 'pas_recharge');
 });

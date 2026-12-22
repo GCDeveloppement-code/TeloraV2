@@ -2,10 +2,10 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { Reflector } from '@nestjs/core';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { MIN, num } from '../settings/store';
 import { COOKIE } from './auth.types';
 import { PRE_MFA, PUBLIC } from './decorators';
 
-const IDLE_MS = 2 * 60 * 60 * 1000; // 2 h sans activite : deconnecte
 
 @Injectable()
 export class SessionGuard implements CanActivate {
@@ -20,7 +20,7 @@ export class SessionGuard implements CanActivate {
     const tokenHash = createHash('sha256').update(raw).digest('hex');
     const s = await this.prisma.session.findUnique({ where: { tokenHash }, include: { user: true } });
     const now = Date.now();
-    if (!s || s.revokedAt || s.expiresAt.getTime() < now || now - s.lastSeenAt.getTime() > IDLE_MS || !s.user.active) {
+    if (!s || s.revokedAt || s.expiresAt.getTime() < now || now - s.lastSeenAt.getTime() > num('auth.idleMinutes') * MIN || !s.user.active) {
       throw new UnauthorizedException();
     }
     const preMfaOk = this.reflector.getAllAndOverride<boolean>(PRE_MFA, [ctx.getHandler(), ctx.getClass()]);

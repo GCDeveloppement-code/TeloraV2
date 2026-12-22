@@ -5,6 +5,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
 import { ClientsService } from './clients.service';
 import { DirectoryService } from './directory.service';
+import { stored } from '../settings/store';
 import { SYNAPSE_ID } from './partners.controller';
 
 const DEV = /^[a-f0-9]{32}$/;
@@ -27,9 +28,9 @@ class UpdateClientDto {
 }
 
 // Lien vers la fiche Synapse, si le client y est rattaché. Modèle d'adresse dans
-// SYNAPSE_CLIENT_URL, par exemple https://synapse.exemple.fr/clients/{id}
+// Admin (Liaisons) ou SYNAPSE_CLIENT_URL, par exemple https://synapse.exemple.fr/clients/{id}
 export function synapseUrl(synapseId: string | null) {
-  const tpl = process.env.SYNAPSE_CLIENT_URL;
+  const tpl = stored<string>('synapse.url') ?? process.env.SYNAPSE_CLIENT_URL;
   return synapseId && tpl?.includes('{id}') ? tpl.replace('{id}', encodeURIComponent(synapseId)) : null;
 }
 

@@ -6,11 +6,13 @@ import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { open, seal } from '../common/secret-box';
+import { HOUR, MIN, num } from '../settings/store';
 import type { AuthUser } from './auth.types';
 
-const MAX_FAILS = 5;
-const LOCK_MS = 15 * 60 * 1000;
-const SESSION_MS = 12 * 60 * 60 * 1000;
+// Réglables dans Admin, Sécurité.
+const maxFails = () => num('auth.maxFails');
+const lockMs = () => num('auth.lockMinutes') * MIN;
+const sessionMs = () => num('auth.sessionHours') * HOUR;
 // Empreinte factice : on verifie toujours un mot de passe, meme pour une
 // adresse inconnue, pour que le temps de reponse ne revele pas qui a un compte.
 let dummyHash: string | null = null;
@@ -36,7 +38,7 @@ export class AuthService {
         const fails = user.failedLogins + 1;
         await this.prisma.user.update({
           where: { id: user.id },
-          data: { failedLogins: fails, lockedUntil: fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MS) : null },
+          data: { failedLogins: fails, lockedUntil: fails >= maxFails() ? new Date(Date.now() + lockMs()) : null },
         });
       }
       await this.audit.log({ actorId: user?.id, actorName: user?.name ?? email, action: 'Connexion refusée', ip, ok: false, after: locked ? { raison: 'compte verrouillé' } : undefined });
@@ -51,7 +53,7 @@ export class AuthService {
   private async openSession(userId: string, ip: string, ua: string) {
     const token = randomBytes(32).toString('base64url');
     await this.prisma.session.create({
-      data: { userId, tokenHash: createHash('sha256').update(token).digest('hex'), ip, userAgent: ua.slice(0, 300), expiresAt: new Date(Date.now() + SESSION_MS) },
+      data: { userId, tokenHash: createHash('sha256').update(token).digest('hex'), ip, userAgent: ua.slice(0, 300), expiresAt: new Date(Date.now() + sessionMs()) },
     });
     return token;
   }
@@ -91,8 +93,8 @@ export class AuthService {
     const valid = authenticator.check(code, open(user.totpSecretEnc));
     if (!valid) {
       const fails = user.failedLogins + 1;
-      await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: fails, lockedUntil: fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MS) : null } });
-      if (fails >= MAX_FAILS) await this.prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: fails, lockedUntil: fails >= maxFails() ? new Date(Date.now() + lockMs()) : null } });
+      if (fails >= maxFails()) await this.prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
       await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Code de double authentification refusé', ip, ok: false });
       throw new UnauthorizedException('Code incorrect');
     }
@@ -104,14 +106,14 @@ export class AuthService {
   }
 
   // Confirmation d'une action sensible par un code frais, sans toucher à la session.
-  // Les échecs comptent comme à la connexion : 5 erreurs verrouillent le compte.
+  // Les échecs comptent comme à la connexion : trop d'erreurs verrouillent le compte.
   async confirmCode(u: AuthUser, code: string, ip: string, what: string) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
     if (!user.totpSecretEnc || !user.totpEnabled) throw new ForbiddenException('Double authentification non activée');
     if (!/^\d{6}$/.test(code) || !authenticator.check(code, open(user.totpSecretEnc))) {
       const fails = user.failedLogins + 1;
-      await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: fails, lockedUntil: fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MS) : null } });
-      if (fails >= MAX_FAILS) await this.prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: fails, lockedUntil: fails >= maxFails() ? new Date(Date.now() + lockMs()) : null } });
+      if (fails >= maxFails()) await this.prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
       await this.audit.log({ actorId: user.id, actorName: user.name, action: `Code refusé : ${what}`, ip, ok: false });
       throw new ForbiddenException('Code incorrect'); // 403 et non 401 : l'interface ne doit pas croire la session expirée
     }

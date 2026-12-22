@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { knownCode } from '../settings/store';
 import { phoneInfo, type PhoneInfo } from '../devices/models.catalog';
 
 // Les modèles de postes ont une seule source : devices/models.catalog.ts.
@@ -193,8 +194,8 @@ export function nativeKey(p: PhoneInfo, d: Record<string, unknown> | null, blf: 
     case 'transfer': return { type: YL_KEY.transfer, value: '' };
     case 'service':
       if (d.service === 'enablednd') return { type: YL_KEY.dnd, value: '' };
-      if (d.service === 'vmusermsg') return { type: YL_KEY.voicemail, value: '*98' };
-      if (d.service === 'pickup') return { type: YL_KEY.groupPickup, value: '*8' };
+      if (d.service === 'vmusermsg') return { type: YL_KEY.voicemail, value: knownCode('vmusermsg', '*98') };
+      if (d.service === 'pickup') return { type: YL_KEY.groupPickup, value: knownCode('pickupexten', '*8') };
       return null;
     case 'parking': { const n = refs.parkings?.find((o) => o.id === Number(d.parking_lot_id))?.num; return n ? { type: YL_KEY.park, value: n } : null; }
     case 'custom': return blf ? null : { type: YL_KEY.speedDial, value: String(d.exten ?? '') };

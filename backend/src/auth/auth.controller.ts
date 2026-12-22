@@ -4,9 +4,11 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { AcceptDto, CodeDto, InviteDto, LoginDto } from './dto';
 import { COOKIE, type AuthUser } from './auth.types';
+import { HOUR, num } from '../settings/store';
 import { CurrentUser, PreMfa, Public } from './decorators';
 
-const cookieOpts = { httpOnly: true, secure: true, sameSite: 'strict' as const, path: '/', maxAge: 12 * 60 * 60 * 1000 };
+// Le cookie vit aussi longtemps que la session (page Admin, Sécurité).
+const cookieOpts = () => ({ httpOnly: true, secure: true, sameSite: 'strict' as const, path: '/', maxAge: num('auth.sessionHours') * HOUR });
 
 @Controller('auth')
 export class AuthController {
@@ -18,7 +20,7 @@ export class AuthController {
   @HttpCode(200)
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const r = await this.auth.login(dto.email, dto.password, req.ip ?? '', String(req.headers['user-agent'] ?? ''));
-    res.cookie(COOKIE, r.token, cookieOpts);
+    res.cookie(COOKIE, r.token, cookieOpts());
     return { next: r.next };
   }
 
@@ -36,7 +38,7 @@ export class AuthController {
   @HttpCode(200)
   async acceptInvitation(@Body() dto: AcceptDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const r = await this.auth.acceptInvitation(dto.token, dto.password, req.ip ?? '', String(req.headers['user-agent'] ?? ''));
-    res.cookie(COOKIE, r.token, cookieOpts);
+    res.cookie(COOKIE, r.token, cookieOpts());
     return { next: r.next };
   }
 

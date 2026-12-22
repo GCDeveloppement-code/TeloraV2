@@ -4,11 +4,11 @@ Quand un poste Yealink est préparé, remplacé ou supprimé dans Telora, il est
 automatiquement du RPS (Redirection and Provisioning Service). Au premier démarrage, le poste est
 redirigé vers l'adresse de provisioning de son client (`https://prov.appgcd.fr/<clé client>/`).
 
-## Configuration (`.env`, transmis au conteneur par `env_file`)
+## Configuration (Admin, Liaisons ; à défaut le `.env`)
 - `RPS_DOMAINE` : domaine de l'API, sans `https://` (ex. `eu-api.ymcs.yealink.com`).
 - `RPS_AccessKey_ID` / `RPS_AccessKey_Secret` : clés créées dans YMCS, Gestion du système, Service API.
 - `MCP_RPS_Service_Address` et `MCP_RPS_TOKEN` ne sont pas lus par le backend.
-Sans ces variables, l'état du poste affiche « RPS non configuré » et rien n'est envoyé.
+Sans ces valeurs, l'état du poste affiche « RPS non configuré » et rien n'est envoyé.
 
 ## Fonctionnement (API YMCS v2)
 - Jeton : `POST /v2/token`, `Authorization: Basic base64(clientId:clientSecret)`, en-têtes `timestamp` (ms) et `nonce`,

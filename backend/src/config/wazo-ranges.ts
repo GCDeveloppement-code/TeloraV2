@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { WazoService } from '../wazo/wazo.service';
 import { isEmergency, userRanges } from '../common/emergency';
+import { stored } from '../settings/store';
 
 // Wazo refuse (400) tout numéro interne qui n'est pas dans une plage du contexte
 // pour son type : un groupe en 602 exige une plage de groupes qui contient 602.
@@ -13,13 +14,12 @@ const KEY: Record<RangeKind, string> = { user: 'user_ranges', group: 'group_rang
 type Range = { start: string; end: string };
 const inside = (r: Range, n: string) => r.start.length === n.length && r.end.length === n.length && Number(r.start) <= Number(n) && Number(n) <= Number(r.end);
 
-// Plages par défaut d'un nouveau client.
-export const DEFAULT_RANGES = {
-  user_ranges: userRanges(100, 199),
-  group_ranges: [{ start: '600', end: '699' }],
-  queue_ranges: [{ start: '700', end: '799' }],
-  conference_room_ranges: [{ start: '800', end: '899' }],
-};
+// Numérotation d'un nouveau client : page Admin, sinon les plages d'origine.
+export type Numbering = Record<'user' | 'group' | 'queue' | 'conference', [string, string]>;
+export const DEFAULT_NUMBERING: Numbering = { user: ['100', '199'], group: ['600', '699'], queue: ['700', '799'], conference: ['800', '899'] };
+export const numbering = (): Numbering => stored<Numbering>('clients.numbering') ?? DEFAULT_NUMBERING;
+const span = ([a, b]: [string, string]) => userRanges(Number(a), Number(b)); // sans les numéros d'urgence
+export const contextRanges = (n: Numbering = numbering()) => ({ user_ranges: span(n.user), group_ranges: span(n.group), queue_ranges: span(n.queue), conference_room_ranges: span(n.conference) });
 
 // La centaine du numéro, sans les numéros d'urgence qu'elle contient.
 export function block(n: string): Range[] {

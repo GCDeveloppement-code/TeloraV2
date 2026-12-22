@@ -9,6 +9,7 @@ import { FILT_SOURCES, FILT_STRATEGIES, strategyKey } from './features.rules';
 import { syncAllPickup } from './pickup-all';
 import { deviceInfo } from '../devices/models.catalog';
 import { applySlot, capacity, planSlot } from '../devices/line-slots';
+import { num, stored } from '../settings/store';
 
 // Écrans d'exploitation d'un client : postes à attribuer, touches, présence,
 // lignes, filtrage, standard, interception, services, activité, sécurité et
@@ -30,7 +31,7 @@ const hourOf = (d: Date) => parts(d).hour;
 const day0 = () => { const n = new Date(); const p = parts(n); const off = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(n.getTime() / 1000) * 1000; return new Date(Date.UTC(p.year, p.month - 1, p.day) - off); };
 
 // Libellés des codes de service Wazo (extensions/features).
-const FEAT: Record<string, string> = {
+export const FEAT: Record<string, string> = {
   pickup: 'Intercepter un appel', enablednd: 'Ne pas déranger', fwdunc: 'Renvoi immédiat', fwdbusy: 'Renvoi si occupé', fwdrna: 'Renvoi sans réponse',
   fwdundoall: 'Annuler tous les renvois', vmusermsg: 'Consulter sa messagerie', vmuserpurge: 'Vider sa messagerie', vmdelete: 'Supprimer les messages',
   enablevm: 'Activer la messagerie', incallfilter: 'Filtrage des appels entrants', callrecord: 'Enregistrer l’appel', paging: 'Interphone', directoryaccess: 'Annuaire',
@@ -51,13 +52,16 @@ const PRES = [
   { k: 'fwd', l: 'Renvoi immédiat', rule: 'Tout part vers un autre numéro', tc: 't-route' },
   { k: 'cond', l: 'Renvoi conditionnel', rule: 'Si occupé ou sans réponse', tc: 't-ext' },
 ];
-// Règles d'alerte calculées par Telora sur le journal d'appels.
-const ALERTS = [
+// Règles d'alerte calculées par Telora sur le journal d'appels (seuils réglables dans Admin).
+const alertRules = () => [
   { k: 'intl', l: 'Appel vers l’international', test: (n: string) => /^(\+|00)(?!33)/.test(n) },
   { k: 'prem', l: 'Appel vers un numéro surtaxé', test: (n: string) => /^(\+33|0)8(9|1[0-9]|2[0-9])/.test(n.replace(/\s/g, '')) },
-  { k: 'night', l: 'Appel sortant la nuit (22 h à 6 h)', test: (_n: string, d: Date) => { const h = hourOf(d); return h >= 22 || h < 6; } },
-  { k: 'long', l: 'Appel sortant de plus d’une heure', test: (_n: string, _d: Date, s: number) => s > 3600 },
+  { k: 'night', l: `Appel sortant la nuit (${num('alerts.nightStart')} h à ${num('alerts.nightEnd')} h)`, test: (_n: string, d: Date) => { const h = hourOf(d), a = num('alerts.nightStart'), b = num('alerts.nightEnd'); return a > b ? h >= a || h < b : h >= a && h < b; } },
+  { k: 'long', l: num('alerts.longMinutes') === 60 ? 'Appel sortant de plus d’une heure' : `Appel sortant de plus de ${num('alerts.longMinutes')} min`, test: (_n: string, _d: Date, s: number) => s > num('alerts.longMinutes') * 60 },
 ];
+// Alertes actives chez un client tant qu'il n'a pas choisi les siennes.
+export const ALERT_KEYS: [string, string][] = [['intl', 'International'], ['prem', 'Surtaxés'], ['night', 'Nuit'], ['long', 'Appels longs']];
+export const DEFAULT_ALERTS = ['intl', 'prem'];
 export const AREAS = ['prov', 'keys', 'pres', 'lines', 'filt', 'sb', 'pick', 'conf', 'park', 'page', 'dir', 'fax', 'codes', 'live', 'cdr', 'rec', 'stats', 'perm', 'block', 'alerts', 'out'] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -469,7 +473,7 @@ export class OpsService {
   }
 
   // ===== Alertes (règles gardées par Telora, détection sur le journal d'appels) =====
-  private alertRules(x: Ctx): Record<string, boolean> { const m = (x.c.meta ?? {}) as any; return { intl: true, prem: true, night: false, long: false, ...(m.alerts ?? {}) }; }
+  private alertRules(x: Ctx): Record<string, boolean> { const m = (x.c.meta ?? {}) as any; const def = stored<string[]>('alerts.on') ?? DEFAULT_ALERTS; return { ...Object.fromEntries(ALERT_KEYS.map(([k]) => [k, def.includes(k)])), ...(m.alerts ?? {}) }; }
   private async alerts(x: Ctx) {
     const on = this.alertRules(x);
     const since = new Date(Date.now() - 7 * 86400_000);
@@ -477,15 +481,15 @@ export class OpsService {
     const recent: any[] = [];
     for (const c of rows) {
       const d = new Date(c.start), n = String(c.requested_extension || c.destination_extension || ''), s = Number(c.duration ?? 0);
-      for (const r of ALERTS) if (on[r.k] && r.test(n, d, s)) recent.push({ l: `${r.l} : ${n}`, t: `${dm(d)} ${hm(d)}`, who: c.source_name || c.source_extension || '' });
+      for (const r of alertRules()) if (on[r.k] && r.test(n, d, s)) recent.push({ l: `${r.l} : ${n}`, t: `${dm(d)} ${hm(d)}`, who: c.source_name || c.source_extension || '' });
     }
-    return { rules: ALERTS.map((r) => ({ k: r.k, l: r.l, on: !!on[r.k] })), recent: recent.slice(0, 30), err };
+    return { rules: alertRules().map((r) => ({ k: r.k, l: r.l, on: !!on[r.k] })), recent: recent.slice(0, 30), err };
   }
   async setAlert(user: AuthUser, id: string, k: string, enabled: boolean, ip: string) {
     const x = await this.ctx(user, id, ip);
-    if (!ALERTS.some((r) => r.k === k)) throw new BadRequestException();
-    const meta = { ...((x.c.meta ?? {}) as any) }; meta.alerts = { ...this.alertRules(x), [k]: enabled };
-    await this.trace(x, enabled ? 'Alerte activée' : 'Alerte désactivée', ALERTS.find((r) => r.k === k)!.l, () => this.prisma.client.update({ where: { id: x.c.id }, data: { meta } as any }));
+    if (!alertRules().some((r) => r.k === k)) throw new BadRequestException();
+    const meta = { ...((x.c.meta ?? {}) as any) }; meta.alerts = { ...(meta.alerts ?? {}), [k]: enabled };
+    await this.trace(x, enabled ? 'Alerte activée' : 'Alerte désactivée', alertRules().find((r) => r.k === k)!.l, () => this.prisma.client.update({ where: { id: x.c.id }, data: { meta } as any }));
     x.c.meta = meta;
     return this.alerts(x);
   }

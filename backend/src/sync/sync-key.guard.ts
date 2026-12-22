@@ -1,9 +1,10 @@
 import { CanActivate, ExecutionContext, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { stored } from '../settings/store';
 
 // Synapse appelle Telora de serveur à serveur avec une clé de service, jamais
-// avec un compte humain. La clé vit dans le .env des deux serveurs
-// (SYNAPSE_SYNC_KEY, 32 caractères au moins) ; on compare des empreintes de
+// avec un compte humain. La clé se règle dans Admin (chiffrée en base)
+// ou dans le .env (SYNAPSE_SYNC_KEY), 32 caractères au moins ; on compare des empreintes de
 // même longueur en temps constant.
 const sha = (s: string) => createHash('sha256').update(s).digest();
 
@@ -11,7 +12,7 @@ const sha = (s: string) => createHash('sha256').update(s).digest();
 export class SyncKeyGuard implements CanActivate {
   private log = new Logger('Synchro');
   canActivate(ctx: ExecutionContext): boolean {
-    const key = process.env.SYNAPSE_SYNC_KEY ?? '';
+    const key = stored<string>('synapse.key') ?? process.env.SYNAPSE_SYNC_KEY ?? '';
     if (key.length < 32) throw new ServiceUnavailableException('Liaison Synapse non configurée sur Telora');
     const req = ctx.switchToHttp().getRequest();
     const got = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');

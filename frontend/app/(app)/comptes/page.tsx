@@ -2,17 +2,15 @@
 // Comptes Telora (équipes GC seulement) : ajouter un compte GC ou partenaire,
 // renvoyer un lien d'accès, désactiver. Chaque action est tracée côté serveur.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/cache';
 import { Toast } from '@/components/AppRoot';
-import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
-import { UserBlock } from '@/components/RailParts';
+import { CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
+import { adminCmd, AdminSide } from '@/components/admin/AdminSide';
 import { hueOf, initials, useMe, type Partner } from '@/components/Shell';
-import { Lockup } from '@/components/Brand';
 
 interface Account { id: string; name: string; email: string; kind: 'GC' | 'PARTNER'; partner: { id: string; name: string; color: string } | null; active: boolean; mfa: boolean; lastLoginAt: string | null; me: boolean; pending: boolean; expired: boolean }
 const when = (d: string | null) => (d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'jamais');
@@ -75,21 +73,13 @@ function Comptes() {
   if (!me) return null;
   const palItems: CmdItem[] = [
     { kind: 'Page', t: 'Tous les clients', go: () => router.push('/') },
+    ...(me.kind === 'GC' ? adminCmd((h) => router.push(h)) : []),
     ...(cls ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}`, go: () => router.push(`/clients/${c.id}`) })),
   ];
   const okForm = form && form.name.trim().length >= 2 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) && (form.kind === 'GC' || form.partnerId);
   return (
     <div className="sh scr">
-      <aside className="side">
-        <div className="sbl"><Lockup /></div>
-        <CmdButton onClick={openPal} />
-        <div className="sw"><h3>Telora</h3>
-          <Link href="/" className="sp"><Building2 size={16} />Clients</Link>
-          <span className="sp on"><Users size={16} />Comptes<span className="n">{rows?.length ?? ''}</span></span>
-        </div>
-        <span style={{ flex: 1 }} />
-        <UserBlock me={me} />
-      </aside>
+      <AdminSide me={me} cur="comptes" onPal={openPal} />
       <main className="main">
         <div className="hdr"><div className="hrow">
           <div><h1>Comptes</h1></div>

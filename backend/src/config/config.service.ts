@@ -7,6 +7,7 @@ import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import type { Config, Dest, Meta } from './config.types';
 import { emergencyExtens } from '../common/emergency';
+import { callDefaults } from './call-defaults';
 import { toAsteriskWav } from './audio';
 import { userFieldErrors } from './user-fields';
 import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds, settleDraft } from './wazo-config';
@@ -41,7 +42,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
       this.db.configVersion.findMany({ where: { clientId: c.id }, orderBy: { at: 'desc' }, take: 30, select: { id: true, at: true, actorName: true, changes: true } }),
       this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null }, orderBy: { startedAt: 'desc' } }),
     ]);
-    return { published: cfg, draft: draft?.data ? settleDraft(draft.data as unknown as Config, cfg) : null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, versions,
+    return { published: cfg, draft: draft?.data ? settleDraft(draft.data as unknown as Config, cfg) : null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, versions, defaults: callDefaults((c as any).meta?.numbering ?? null),
       closure: closure ? { at: closure.startedAt, untilLabel: closure.untilLabel, sound: closure.sound, actorName: closure.actorName, dest: ((closure.previous as any)?.dest ?? null) as Dest | null } : null };
   }
 

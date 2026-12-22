@@ -221,3 +221,12 @@ model PlanImage {
 
   @@unique([sitePlanId, level])
 }
+
+// Réglages généraux (page Admin). Une ligne par réglage changé ; sans ligne, la variable
+// d'environnement ou la valeur d'origine s'applique. Les secrets sont chiffrés (secret-box).
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String
+}

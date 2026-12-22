@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Query } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
@@ -25,5 +25,21 @@ export class AuditController {
       return rows.map((r) => ({ ...r, actorName: 'Équipe support', ip: null }));
     }
     return this.audit.list({});
+  }
+
+  // Journal complet (page Admin) : recherche, échecs seulement, pages de 50 (before = dernier id lu).
+  @Get('all')
+  async all(@CurrentUser() user: AuthUser, @Query('q') q?: string, @Query('failed') failed?: string, @Query('before') before?: string) {
+    if (user.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC');
+    const n = typeof q === 'string' ? q.trim().slice(0, 100) : '';
+    const has = { contains: n, mode: 'insensitive' as const };
+    const byName = n ? (await this.prisma.client.findMany({ where: { name: has }, select: { id: true }, take: 200 })).map((c) => c.id) : [];
+    const rows = await this.audit.list({
+      ...(typeof before === 'string' && /^\d{1,18}$/.test(before) ? { id: { lt: BigInt(before) } } : {}), ...(failed === '1' ? { ok: false } : {}),
+      ...(n ? { OR: [{ actorName: has }, { action: has }, { target: has }, { ip: has }, { clientId: { in: byName } }] } : {}),
+    }, 51, 'id');
+    const ids = [...new Set(rows.map((r) => r.clientId).filter((x): x is string => !!x))];
+    const names = new Map((ids.length ? await this.prisma.client.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map((c) => [c.id, c.name]));
+    return { rows: rows.slice(0, 50).map((r) => ({ ...r, client: r.clientId ? names.get(r.clientId) ?? null : null })), more: rows.length > 50 };
   }
 }

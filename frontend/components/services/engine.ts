@@ -66,7 +66,11 @@ export function buildServices(env: any, s: any, setState: any): any {
       else D[t]=D[t].filter(x=>x.id!==id);};
     const extOwners=()=>[].concat(UX.map(u=>({ext:String(u.ext),l:u.who,t:'user',id:u.key})),SV.grp.map(x=>({ext:String(x.ext),l:'Groupe '+x.name,t:'grp',id:x.id})),SV.files.map(x=>({ext:String(x.ext),l:'File '+x.name,t:'files',id:x.id})));
     const usedExt=()=>[].concat(UX.map(u=>String(u.ext)),SV.grp.map(x=>String(x.ext)),SV.files.map(x=>String(x.ext)));
-    const freeExt=from=>{let n=from;const u=usedExt();while(u.indexOf(String(n))>=0)n++;return String(n);};
+    // Valeurs de création venues du serveur (page Admin) ; numéros d'urgence jamais proposés.
+    const N0=env.defaults.first,NG=env.defaults.grp,NF=env.defaults.files;
+    const SOS=['15','17','18','112','114','115','116000','116117','119','191','196','197'];
+    const overD=()=>{const v=env.defaults.over==='vm'&&(byId('vm','v8')||SV.vm.find(x=>x.kind==='grp'));return v?{t:'vm',id:v.id}:{t:'hang'};};
+    const freeExt=from=>{let n=from;const u=usedExt().concat(SOS);while(u.indexOf(String(n))>=0)n++;return String(n);};
     const nid=t=>'new-'+t+'-'+Math.random().toString(36).slice(2,8);
     const NAMES={grp:'Groupe',files:'File',svi:'SVI',vm:'Boîte vocale',snd:'Son',user:'Utilisateur'};
     const nameOf=(t,x)=>t==='user'?x.who:x.name;
@@ -158,9 +162,9 @@ export function buildServices(env: any, s: any, setState: any): any {
     if((PUB.plan.hor||'h1')!==(SV.plan.hor||'h1'))dItem('~','plan:hor','Plan d’appel : suit les horaires « '+((SV.hor.find(h=>h.id===SV.plan.hor)||{}).name||'')+' »',()=>setState({tab:'plan'}),D=>{D.plan.hor=PUB.plan.hor||'h1';});
     /* ---------- fiche d'édition ---------- */
     const ED=s.ed||null;
-    const NEWD={grp:()=>({name:'Nouveau groupe',ext:freeExt(602),strat:'all',ring:20,members:[],vm:'',moh:'s1',over:{t:'vm',id:'v8'}}),
-      files:()=>({name:'Nouvelle file',ext:freeExt(651),strat:'long',max:2,pos:true,moh:'s1',agents:[],over:{t:'vm',id:'v8'}}),
-      svi:()=>({name:'Nouveau menu',ext:freeExt(701),greet:'',keys:[{k:'1',d:SV.grp[0]?{t:'grp',id:SV.grp[0].id}:{t:'dir'}}],timeout:{t:'vm',id:'v8'},invalid:{t:'vm',id:'v8'}}),
+    const NEWD={grp:()=>({name:'Nouveau groupe',ext:freeExt(N0.grp),strat:NG.strat,ring:NG.ring,members:[],vm:'',moh:'s1',over:overD()}),
+      files:()=>({name:'Nouvelle file',ext:freeExt(N0.files),strat:NF.strat,max:NF.max,pos:NF.pos,moh:'s1',agents:[],over:overD()}),
+      svi:()=>({name:'Nouveau menu',ext:freeExt(N0.svi),greet:'',keys:[{k:'1',d:SV.grp[0]?{t:'grp',id:SV.grp[0].id}:{t:'dir'}}],timeout:overD(),invalid:overD()}),
       vm:()=>({name:'Nouvelle boîte',kind:'grp',ext:freeExt(8600),owners:[],mail:false,email:'',greet:''}),
       snd:()=>({name:'Nouveau son',kind:'ann',dur:'0 s'})};
     const draftOf=(t,id)=>{if(t==='user'){const u=uBy(id);if(!u)return null;return {who:u.who,ext:u.ext,vm:!!byId('vm','vu'+id),fwd:(SV.uo[id]||{}).fwd||null,groups:SV.grp.filter(g=>g.members.indexOf(id)>=0).map(g=>g.id),files:SV.files.filter(q=>q.agents.indexOf(id)>=0).map(q=>q.id)};}
@@ -176,14 +180,14 @@ export function buildServices(env: any, s: any, setState: any): any {
         if(p.vm&&!hv)D.vm.push({id:vid,name:nm2,kind:'perso',ext:ex2,owners:[k],mail:true,greet:''});if(!p.vm&&hv)purge(D,'vm',vid);}};
     const closeEd=()=>{setX({closing:1});setTimeout(()=>setState({ed:null,dpt:''}),260);};
     const openEd=(t,id,dpf,del)=>{if(!draftOf(t,id))return;setState({ed:{t:t,id:id,dpf:dpf||'',del:del?1:0},dpt:''});};
-    const newEd=t=>{if(t==='user'){const k='new-u-'+Math.random().toString(36).slice(2,8);const ex=freeExt(120);put(D=>{D.xu.push({key:k,who:'Nouvel utilisateur',ext:ex});D.vm.push({id:'vu'+k,name:'Nouvel utilisateur',kind:'perso',ext:ex,owners:[k],mail:true,greet:''});});
+    const newEd=t=>{if(t==='user'){const k='new-u-'+Math.random().toString(36).slice(2,8);const ex=freeExt(N0.user);put(D=>{D.xu.push({key:k,who:'Nouvel utilisateur',ext:ex});D.vm.push({id:'vu'+k,name:'Nouvel utilisateur',kind:'perso',ext:ex,owners:[k],mail:true,greet:''});});
         mark('e:'+k);setState({ed:{t:'user',id:k,dpf:'',del:0,nw:1},dpt:''});return;}
       const id=nid(t);const base=NEWD[t]();put(D=>{D[t].push(Object.assign({id:id},base));});mark('e:'+id);setState({ed:{t:t,id:id,dpf:'',del:0,nw:1},dpt:''});};
     const setD=p=>{if(!ED)return;const t=ED.t,id=ED.id;put(D=>{if(t==='user')applyUser(D,id,p);else{const x=D[t].find(e=>e.id===id);if(x)Object.assign(x,J(p));}});};
     const setX=p=>setState(st=>st.ed?{ed:Object.assign({},st.ed,p)}:null);
     const getF=(d,f)=>f.indexOf('k:')===0?(d.keys.find(k=>k.k===f.slice(2))||{}).d:d[f];
     const setF=(f,v)=>{const d=draftOf(ED.t,ED.id);if(!d)return;if(f.indexOf('k:')===0){const kk=f.slice(2);setD({keys:d.keys.map(k=>k.k===kk?{k:kk,d:v}:k)});}else setD({[f]:v});};
-    const quickNew=t=>{const id=nid(t);const n=(SV[t]||[]).length+1;const base={grp:{name:'Groupe '+n,ext:freeExt(602),strat:'all',ring:20,members:[],vm:'',moh:'s1',over:{t:'vm',id:'v8'}},files:{name:'File '+n,ext:freeExt(651),strat:'long',max:2,pos:true,moh:'s1',agents:[],over:{t:'vm',id:'v8'}},svi:{name:'Menu '+n,ext:freeExt(701),greet:'',keys:[],timeout:{t:'vm',id:'v8'},invalid:{t:'vm',id:'v8'}},vm:{name:'Boîte '+n,kind:'grp',ext:'*'+freeExt(602),owners:[],mail:true,greet:''}}[t];
+    const quickNew=t=>{const id=nid(t);const n=(SV[t]||[]).length+1;const base={grp:{name:'Groupe '+n,ext:freeExt(N0.grp),strat:NG.strat,ring:NG.ring,members:[],vm:'',moh:'s1',over:overD()},files:{name:'File '+n,ext:freeExt(N0.files),strat:NF.strat,max:NF.max,pos:NF.pos,moh:'s1',agents:[],over:overD()},svi:{name:'Menu '+n,ext:freeExt(N0.svi),greet:'',keys:[],timeout:overD(),invalid:overD()},vm:{name:'Boîte '+n,kind:'grp',ext:'*'+freeExt(N0.grp),owners:[],mail:true,greet:''}}[t];
       put(D=>{D[t].push(Object.assign({id:id},base));});mark('e:'+id);env.log('Créé : '+NAMES[t]+' '+base.name,CID);env.say('Créé : '+NAMES[t]+' '+base.name+', renommable dans sa fiche');return id;};
     const ALLOW={over:['vm','files','grp','svi','user','snd','ext','hang'],svi:['grp','files','svi','user','vm','dir','snd','ext','hang'],fwd:['vm','user','grp','files','ext','hang'],plan:['grp','files','svi','user','vm','snd','ext','hang'],nums:['plan','svi','grp','files','user','vm','ext']};
     const PK=(cur,set,allow,title)=>{const ty=(s.dpt&&allow.indexOf(s.dpt)>=0)?s.dpt:(cur&&allow.indexOf(cur.t)>=0?cur.t:allow[0]);
@@ -228,7 +232,7 @@ export function buildServices(env: any, s: any, setState: any): any {
         nameL:t==='user'?'Nom et prénom':'Nom',name:d[nm]||'',setName:e=>{if(t!=='snd')setD({[nm]:e.target.value});},extL:t==='vm'?'Numéro de la boîte':'Numéro interne',ext:d.ext||'',setExt:e=>setD({ext:e.target.value}),
         err:errs.join(' '),hasErr:errs.length>0,
         strat:seg(d.strat,t==='files'?[['long','Le plus libre'],['all','Tous'],['rr','Chacun son tour'],['few','Le moins sollicité']]:[['all','Tous en même temps'],['rr','Chacun son tour'],['seq','Dans l’ordre'],['rand','Au hasard']],v=>setD({strat:v})),
-        ring:seg(d.ring,[[10,'10 s'],[15,'15 s'],[20,'20 s'],[30,'30 s'],[45,'45 s']],v=>setD({ring:v})),
+        ring:seg(d.ring,[...new Set([10,15,20,30,45,d.ring])].filter(Boolean).sort((a,b)=>a-b).map(n=>[n,n+' s']),v=>setD({ring:v})),
         max:seg(d.max,[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min']],v=>setD({max:v})),
         maxV:String(d.max||''),setMaxV:e=>{const v=String(e.target.value).replace(/\D/g,'');if(v==='')return;setD({max:Math.max(1,Math.min(120,parseInt(v,10)))});},
         pos:sw(!!d.pos,()=>setD({pos:!d.pos})),mail:sw(!!d.mail,()=>setD({mail:!d.mail})),uvm:sw(!!d.vm,()=>setD({vm:!d.vm})),
@@ -251,7 +255,7 @@ export function buildServices(env: any, s: any, setState: any): any {
         canDel:!!ED.id,askDel:()=>setX({del:1}),noDel:()=>setX({del:0}),delOn:!!ED.del,del:del,
         delTxt:refs.length?'« '+(d[nm]||'')+' » est relié à '+refs.length+' endroit'+(refs.length>1?'s':'')+'. Les appels qui y arrivaient iront vers '+(t==='vm'&&ED.id==='v8'?'« Raccrocher »':'la Messagerie générale')+'.':'Rien n’y est relié, la suppression est sans conséquence.',
         delL:t==='user'?'Retirer l’utilisateur':'Supprimer'};}
-    const dupE=(t,id)=>{const x=byId(t,id);if(!x)return;const c=J(x);c.id=nid(t);c.name=x.name+' (copie)';if(t==='grp')c.ext=freeExt(602);if(t==='files')c.ext=freeExt(651);if(t==='svi')c.ext=freeExt(701);if(t==='vm'){c.ext=c.ext+'1';c.kind='grp';}
+    const dupE=(t,id)=>{const x=byId(t,id);if(!x)return;const c=J(x);c.id=nid(t);c.name=x.name+' (copie)';if(t==='grp')c.ext=freeExt(N0.grp);if(t==='files')c.ext=freeExt(N0.files);if(t==='svi')c.ext=freeExt(N0.svi);if(t==='vm'){c.ext=c.ext+'1';c.kind='grp';}
       put(D=>{D[t].push(c);});mark('e:'+c.id);env.log('Dupliqué : '+NAMES[t]+' '+x.name,CID);env.say('Copie créée : '+c.name);return c.id;};
 
     /* ---------- lignes des listes et des schémas ---------- */
@@ -342,7 +346,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       rm:()=>{putH(h=>{h.days[HS.day].splice(HS.idx,1);},'hb:'+HSEL.id+':'+HS.day);setState({hsel:null});},close:()=>setState({hsel:null}),
       copy:DAYS.map((d,i)=>({l:DAB[i],hide:i===HS.day,show:i!==HS.day,go:()=>putH(h=>{h.days[i]=h.days[HS.day].map(b=>b.slice());},'hb:'+HSEL.id+':'+i)})),
       copyWk:()=>{putH(h=>{[0,1,2,3,4].forEach(i=>{h.days[i]=h.days[HS.day].map(b=>b.slice());});});mark('hb:'+HSEL.id+':0');env.say('Horaires du '+DAYS[HS.day].toLowerCase()+' recopiés du lundi au vendredi');}}:{on:false};
-    const FERIES=['01/01','06/04','01/05','08/05','14/05','25/05','14/07','15/08','01/11','11/11','25/12'];
+    const FERIES=env.defaults.holidays;
     const hz={sets:SV.hor.map(h=>({l:h.name,cls:h.id===HSEL.id?'on':'',cur:h.id===HSEL.id?'true':'false',plan:h.id===SV.plan.hor,pick:()=>setState({hid2:h.id,hsel:null})})),
       name:HSEL.name,setName:e=>{const v=e.target.value;putH(h=>{h.name=v;});},isPlan:HSEL.id===SV.plan.hor,notPlan:HSEL.id!==SV.plan.hor,
       usePlan:()=>{put(D=>{D.plan.hor=HSEL.id;});mark('p:open');env.say('Le plan d’appel suit maintenant « '+HSEL.name+' »');},

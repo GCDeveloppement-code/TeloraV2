@@ -6,6 +6,8 @@
 // N = 2 à 9, [..] = un chiffre de la liste, « . » = un caractère ou plus,
 // « ! » = zéro ou plus. Sans « _ », le numéro est pris tel quel.
 
+import { stored } from '../settings/store';
+
 export type Risk = 'premium' | 'world';
 export interface Pattern { exten: string; strip: number; ext: string }
 
@@ -32,6 +34,10 @@ export const PRESETS: Preset[] = [
   // Tout l'international sauf 0033 : sinon « 0033 899… » contournerait le blocage des surtaxés.
   { k: 'world', l: 'International hors Europe', d: 'Tous les pays : à n’ouvrir que sur demande écrite du client', patterns: ['_00[124-9].', '_003[0-24-9].'], risk: 'world', def: false },
 ];
+// Destinations ouvertes à un nouveau client (en plus des urgences) : page Admin, sinon les modèles
+// sans risque. Les surtaxés et le hors Europe s'ouvrent client par client, avec un motif.
+export const SAFE_PRESETS = PRESETS.filter((p) => !p.risk && !p.forced).map((p) => p.k);
+export const newClientPresets = (): string[] => (stored<string[]>('clients.outgoing') ?? SAFE_PRESETS).filter((k) => SAFE_PRESETS.includes(k));
 export const RISK_LABEL: Record<Risk, string> = { premium: 'les numéros surtaxés', world: 'l’international hors Europe' };
 
 // Numéros témoins : un motif qui en laisse passer un seul est classé à risque.
