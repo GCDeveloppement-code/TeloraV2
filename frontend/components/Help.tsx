@@ -6,7 +6,8 @@
 // ni casser la mise en page. Elle bascule haut/bas/gauche/droite pour rester à l'écran.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp } from '@/components/icons';
+import { zoomOf } from '@/lib/display';
 
 type Side = 'top' | 'bottom';
 type Pos = { top: number; left: number; side: Side; ax: number };
@@ -31,9 +32,11 @@ export function Help({ text, lines, label = 'Aide', align = 'center', side = 'bo
   const place = useCallback(() => {
     const b = btn.current, t = tip.current;
     if (!b || !t) return;
-    const r = b.getBoundingClientRect();
+    // La bulle est hors de .app : elle prend le même agrandissement, posé sur elle.
+    const z = zoomOf(b), q = b.getBoundingClientRect();
+    const r = { left: q.left / z, right: q.right / z, top: q.top / z, bottom: q.bottom / z, width: q.width / z };
     const w = t.offsetWidth, h = t.offsetHeight;
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const vw = window.innerWidth / z, vh = window.innerHeight / z;
     const cx = r.left + r.width / 2;
     // Côté préféré, puis bascule si ça ne rentre pas.
     let s: Side = side;
@@ -91,7 +94,7 @@ export function Help({ text, lines, label = 'Aide', align = 'center', side = 'bo
       </button>
       {shown && typeof document !== 'undefined' && createPortal(
         <span ref={tip} role="tooltip" id={id} className={`hlpt ${pos ? `hlp-${pos.side}` : ''}`}
-          style={{ ...theme, top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? 'visible' : 'hidden', ['--ax' as string]: `${pos?.ax ?? 20}px` }}
+          style={{ ...theme, zoom: zoomOf(btn.current), top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? 'visible' : 'hidden', ['--ax' as string]: `${pos?.ax ?? 20}px` }}
           onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}>{body}</span>,
         document.body)}
     </span>

@@ -38,6 +38,9 @@ model User {
   inviteHash      String?    @unique
   inviteExpiresAt DateTime?
   invitedBy       String?
+  // Affichage choisi par la personne : design, icônes, lecture (src/auth/dto.ts, DisplayDto).
+  // Null : affichage de départ.
+  display         Json?
   sessions       Session[]
 }
 

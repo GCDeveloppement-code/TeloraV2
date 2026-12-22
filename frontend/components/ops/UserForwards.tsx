@@ -3,7 +3,7 @@
 // (appliqués tout de suite), à côté de la suite « si pas de réponse » du
 // brouillon. On les modifie dans Présence et renvois.
 import { useEffect, useState } from 'react';
-import { ChevronRight, Loader2, PhoneForwarded } from 'lucide-react';
+import { ChevronRight, Loader2, PhoneForwarded } from '@/components/icons';
 import { api } from '@/lib/api';
 import { Mode } from '@/components/Mode';
 

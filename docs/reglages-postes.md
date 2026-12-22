@@ -14,6 +14,15 @@ chaque enregistrement est tracé avec ses changements.
   resynchronise les postes concernés (désactivée dans Admin, Postes, ou avec `TELORA_CLOCK_NIGHTLY=0` :
   il faut alors choisir « Maintenant »). « Maintenant » : tout de suite.
 
+### Téléphone fixe ou sans fil
+
+La fiche d'un poste ne montre que les réglages de sa famille (`fam` dans
+`phone-settings.ts`). Fixe : port PC, touches, écran, voyants, sonnerie. Sans fil :
+groupe « Combinés », envoyé à la borne et appliqué à tous ses combinés, avec
+`auto_provision.handset_configured.enable = 1`. Au niveau du client, quand il a les deux
+familles, chaque réglage réservé à une seule le dit. Clés tirées du guide
+d'administration du W60P ; à vérifier sur une W70B et un W80DM réels.
+
 ### Trois étages
 
 | Étage | Marques | Comment ça arrive au poste |

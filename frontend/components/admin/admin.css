@@ -30,7 +30,7 @@
 .app .adh{font-size:12.5px;font-weight:600;color:var(--mute);margin:16px 0 4px}
 .app .adw{display:flex;gap:8px;align-items:center;color:var(--warn);font-size:13px;margin:4px 0 6px}
 .app .adgen{margin:12px 0}
-.app .adcodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));column-gap:36px}
+.app .adcodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));column-gap:36px}
 .app .adcodes .adr{grid-template-columns:minmax(0,1fr) auto}.app .adcodes .adr>.adz{display:none}.app .adcodes .adn .in{width:92px}.app .adcodes .adn small{width:92px}
 .app .adcodes .adr:last-child{border-bottom:1px solid var(--line)}
 .app .adfound button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 6px;text-align:left;border-bottom:1px solid var(--line)}.app .adfound button:last-child{border-bottom:0}.app .adfound button:hover{background:var(--hov)}

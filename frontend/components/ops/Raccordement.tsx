@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle, CheckCircle2, ChevronRight, FlaskConical, GripVertical, Loader2, Lock, Network, Plus, RefreshCw, Route, Save, ShieldAlert,
   Trash2, Users, Wrench, X, XCircle,
-} from 'lucide-react';
+} from '@/components/icons';
 import { api } from '@/lib/api';
 import { Dot, Ed, Lbl, Q, Sw, useDrag, type Tr } from './rk-ui';
 import { TrunkEd, freshTrunk, loadTrunk } from './TrunkEditor';

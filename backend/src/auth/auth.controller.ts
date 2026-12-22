@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { AcceptDto, CodeDto, InviteDto, LoginDto } from './dto';
+import { AcceptDto, CodeDto, DisplayDto, InviteDto, LoginDto } from './dto';
 import { COOKIE, type AuthUser } from './auth.types';
 import { HOUR, num } from '../settings/store';
 import { CurrentUser, PreMfa, Public } from './decorators';
@@ -60,8 +60,12 @@ export class AuthController {
   @PreMfa()
   @Get('me')
   me(@CurrentUser() u: AuthUser) {
-    return { id: u.id, name: u.name, email: u.email, kind: u.kind, partnerId: u.partnerId, mfaPassed: u.mfaPassed };
+    return { id: u.id, name: u.name, email: u.email, kind: u.kind, partnerId: u.partnerId, mfaPassed: u.mfaPassed, display: u.display ?? null };
   }
+
+  // Chacun règle son propre affichage, et seulement le sien.
+  @Put('display')
+  display(@CurrentUser() u: AuthUser, @Body() dto: DisplayDto) { return this.auth.setDisplay(u, dto); }
 
   @PreMfa()
   @Post('logout')

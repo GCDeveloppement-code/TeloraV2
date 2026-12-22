@@ -1,17 +1,17 @@
 'use client';
-import { Fragment, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
-  AlertTriangle, ArrowLeft, BarChart3, Building2, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, MapPin, Pencil, Phone,
-  Map as MapIcon, RefreshCw, RotateCcw, Route, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, Workflow, X,
+  AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, Pencil, Phone,
+  RefreshCw, RotateCcw, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
   PackagePlus,
-} from 'lucide-react';
+} from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { load, peek, useApi } from '@/lib/cache';
-import { Toast, useTheme } from '@/components/AppRoot';
+import { Toast, useSec, useTheme } from '@/components/AppRoot';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { SubTabs, UserBlock } from '@/components/RailParts';
 import { useMe, type Partner } from '@/components/Shell';
@@ -21,19 +21,16 @@ import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
-import { DeviceAccess, DeviceLifecycle, PreparePoste, ProvisioningCard } from '@/components/ops/PostesTools';
-import { SyncChip, SyncMark, SyncTrail, syncIsProblem, syncNeedsWatch, type Sync } from '@/components/ops/ConfigState';
-import { BorneSchema } from '@/components/ops/Borne';
-import { RpsState } from '@/components/ops/RpsState';
-import { DeviceClock } from '@/components/ops/PostesClock';
-import { DeviceSettings, PhoneSettingsCard } from '@/components/ops/PostesSettings';
-import { Help } from '@/components/Help';
+import { PreparePoste, ProvisioningCard } from '@/components/ops/PostesTools';
+import { syncIsProblem, syncNeedsWatch } from '@/components/ops/ConfigState';
+import { PhoneSettingsCard } from '@/components/ops/PostesSettings';
 import { InspectorView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
 import { PlanEditor } from '@/components/schema/PlanEditor';
+import { Postes, type Poste } from '@/components/ops/Postes';
 import { Lines } from '@/components/ops/Lines';
 import { EngineLP, HorLP, LP_TABS, NumsLP, type LpTab } from '@/components/lp/EngineLP';
-import { LGroup, LHead, LP, LPhone, LRow, LSec } from '@/components/lp/ListPanel';
+import { LHead, LP, LRow, LSec } from '@/components/lp/ListPanel';
 import { Presence } from '@/components/ops/Presence';
 import { RiskAllow } from '@/components/ops/RiskAllow';
 import { UserForwards } from '@/components/ops/UserForwards';
@@ -45,36 +42,34 @@ const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
 });
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
-interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; borne?: { pos: number | null; used: number; max: number }; sync?: Sync }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
 interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null; defaults: any }
 type Ic = React.ComponentType<{ size?: number }>;
 
-// Navigation : 11 entrées (10 pour un partenaire), rangées par ce que l'on configure.
-// Chaque sous-partie dit si elle part dans le brouillon ('d', à publier) ou si
-// elle s'applique tout de suite dans Wazo ('i') ; '' : écran de lecture.
+// Navigation : 8 entrées, rangées par ce que l'on configure. Chaque sous-partie dit si elle part
+// dans le brouillon ('d', à publier) ou si elle s'applique tout de suite dans Wazo ('i') ; '' : écran
+// de lecture. Un seul écran par réglage. La clé d'une entrée donne aussi sa couleur (designs.css).
 type Sub = [string, string, ModeK | ''];
-const GR: [string, [string, string, Ic, Sub[]][]][] = [
+type Entry = [string, string, Ic, Sub[]];
+const GR: [string, Entry[]][] = [
   ['Le client', [
     ['ov', 'Vue d’ensemble', Home, [['ov', 'Vue d’ensemble', '']]],
     ['users', 'Utilisateurs', Users, [['users', 'Utilisateurs', 'd'], ['pres', 'Présence et renvois', 'i'], ['filt', 'Filtrage d’appels', 'i']]],
-    ['postes', 'Postes', Phone, [['postes', 'Postes', 'i'], ['lines', 'Lignes SIP', ''], ['prov', 'À attribuer', 'i'], ['keys', 'Touches de fonction', 'i']]],
-    ['locaux', 'Locaux', MapIcon, [['locaux', 'Plan des locaux', '']]]]],
+    ['postes', 'Postes', Phone, [['postes', 'Postes', 'i'], ['prov', 'À attribuer', 'i'], ['keys', 'Touches de fonction', 'i'], ['lines', 'Lignes SIP', ''], ['locaux', 'Plan des locaux', '']]]]],
   ['Les appels', [
-    ['plan', 'Plan d’appel', GitFork, [['plan', 'Chemin des appels', 'd'], ['nums', 'Numéros entrants', 'd'], ['hor', 'Horaires', 'd']]],
-    ['feat', 'Features', Workflow, [['grp', 'Groupes', 'd'], ['files', 'Files d’attente', 'd'], ['svi', 'SVI', 'd'], ['sb', 'Standard', 'i'], ['pick', 'Interception', 'i']]],
-    ['sons', 'Sons et messageries', Voicemail, [['vm', 'Boîtes vocales', 'd'], ['vmopt', 'Options des messageries', 'd'], ['snd', 'Musiques et annonces', 'i']]],
-    ['serv', 'Services', Star, [['conf', 'Conférences', 'i'], ['park', 'Parking', 'i'], ['page', 'Interphone', 'i'], ['dir', 'Annuaire', 'i'], ['fax', 'Fax', ''], ['codes', 'Codes de service', '']]],
-    ['sec', 'Sécurité', Shield, [['perm', 'Droits d’appel', 'i'], ['block', 'Liste noire', ''], ['alerts', 'Alertes', 'i']]],
-    ['racc', 'Trunk', Route, [['trunks', 'Trunks et sorties', 'i']]]]],
-  ['Le suivi', [
-    ['act', 'Activité', BarChart3, [['live', 'En direct', ''], ['cdr', 'Journal d’appels', ''], ['rec', 'Enregistrements', 'i'], ['stats', 'Rapports', '']]],
-    ['hist', 'Historique', ScrollText, [['jr', 'Journal des actions', ''], ['backup', 'Versions', '']]]]],
+    ['plan', 'Plan d’appel', GitFork, [['plan', 'Chemin des appels', 'd'], ['nums', 'Numéros entrants', 'd'], ['hor', 'Horaires', 'd'], ['grp', 'Groupes', 'd'], ['files', 'Files d’attente', 'd'], ['svi', 'SVI', 'd']]],
+    ['sons', 'Sons et messageries', Voicemail, [['vm', 'Boîtes vocales', 'd'], ['snd', 'Musiques et annonces', 'i'], ['vmopt', 'Options des messageries', 'd']]],
+    ['serv', 'Services', Star, [['sb', 'Standard', 'i'], ['pick', 'Interception', 'i'], ['conf', 'Conférences', 'i'], ['park', 'Parking', 'i'], ['page', 'Interphone', 'i'], ['dir', 'Annuaire', 'i'], ['fax', 'Fax', ''], ['codes', 'Codes de service', '']]]]],
+  ['Le contrôle', [
+    ['sec', 'Opérateur et sécurité', Shield, [['trunks', 'Trunks et sorties', 'i'], ['perm', 'Droits d’appel', 'i'], ['block', 'Liste noire', ''], ['alerts', 'Alertes', 'i']]],
+    ['act', 'Suivi', BarChart3, [['live', 'En direct', ''], ['cdr', 'Journal d’appels', ''], ['rec', 'Enregistrements', 'i'], ['stats', 'Rapports', ''], ['jr', 'Journal des actions', ''], ['backup', 'Versions', '']]]]],
 ];
-// Le trunk est réservé aux équipes GC.
-const grFor = (gc: boolean) => GR.map(([h, it]) => [h, it.filter((x) => gc || x[0] !== 'racc')] as typeof GR[number]);
-const ITEMS = GR.flatMap(([, it]) => it);
-const groupOf = (tab: string) => ITEMS.find((g) => g[3].some((x) => x[0] === tab)) ?? ITEMS[0];
+const BETA = new Set(['locaux']);
+// Le trunk est réservé aux équipes GC : un partenaire garde l'entrée, sans cette sous-partie.
+const grFor = (gc: boolean) => (gc ? GR : GR.map(([h, it]) => [h, it.map(([k, l, i, subs]) => [k, l, i, subs.filter((x) => x[0] !== 'trunks')] as Entry)] as typeof GR[number]));
+
+// Rubrique de chaque sous-partie, connue avant même la lecture du compte.
+const SEC = Object.fromEntries(GR.flatMap(([, it]) => it.flatMap(([k, , , subs]) => subs.map((x) => [x[0], k]))));
 
 function ClientView({ id }: { id: string }) {
   const me = useMe();
@@ -120,7 +115,6 @@ function ClientView({ id }: { id: string }) {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(null); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [selId]);
-  const [busy, setBusy] = useState('');
   const [toast, setToast] = useState('');
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<Partner[] | null>(null);
@@ -153,14 +147,6 @@ function ClientView({ id }: { id: string }) {
   useEffect(() => { if (me) loadCfg(true); }, [me, loadCfg]);
   useEffect(() => { setErr(cSt === 404 ? 'Client introuvable.' : cErr || pErr || ''); }, [cSt, cErr, pErr]);
   const openEdit = () => api<Partner[]>('/partners').then(setEdit).catch((e) => say(e.message));
-
-  async function act(p: Poste, action: 'synchronize' | 'autoprov') {
-    if (!p.deviceId) return;
-    setBusy(action);
-    try { await api(`/clients/${id}/postes/${p.deviceId}/${action}`, { method: 'POST', body: {} }); say(action === 'synchronize' ? `Poste ${p.ext} : configuration envoyée, en attente du poste` : `Poste ${p.ext} remis en autoprovision`); loadPostes(); loadLogs(); }
-    catch (e: any) { say(`Échec : ${e.message}`); loadLogs(); }
-    setBusy('');
-  }
 
   // Environnement du moteur : tout ce qui touche au serveur passe par ici.
   const env = useMemo(() => {
@@ -226,18 +212,18 @@ function ClientView({ id }: { id: string }) {
     if (p.st === 'off') r.push({ l: `Poste ${p.ext} ${p.who} : non enregistré`, cls: 'err', go: open });
     return r;
   }).slice(0, 6);
-  const pct = total ? Math.round((reg / total) * 100) : 0;
   const stCls = postes?.some((p) => p.st === 'off') ? 'bad' : postes?.some((p) => p.st === 'fail') ? 'warn' : 'ok';
-  const blf = useMemo(() => (postes ?? []).filter((p) => sel && p.lineId !== sel.lineId && p.st !== 'none').slice(0, 6), [postes, sel]);
   // Changer d'écran ramène en haut de la page : l'en-tête reste en place, le contenu repart du début.
   useEffect(() => { window.scrollTo({ top: 0 }); }, [s.tab]);
+  useSec(SEC[s.tab as string] ?? 'ov');
   if (!me) return null;
 
   const tab = s.tab as string;
-  const G = groupOf(tab);
-  const sub = G[3].find((x) => x[0] === tab)!;
-  const go = (t: string) => setState({ tab: t, ed: null, hsel: null, psel: null, presFocus: null });
   const isGc = me.kind === 'GC';
+  const menu = grFor(isGc), entries = menu.flatMap(([, it]) => it);
+  const G = entries.find((g) => g[3].some((x) => x[0] === tab)) ?? entries[0];
+  const sub = G[3].find((x) => x[0] === tab) ?? G[3][0];
+  const go = (t: string) => setState({ tab: t, ed: null, hsel: null, psel: null, presFocus: null, keyFocus: null });
   const toPres = (ext: string) => setState({ tab: 'pres', ed: null, psel: null, presFocus: ext });
   // Fiche d'un utilisateur : ses renvois Wazo (immédiats) à côté de la suite du brouillon.
   const uExt = SX?.ed.on && SX.ed.isUser ? String(SX.ed.ext) : '';
@@ -251,8 +237,9 @@ function ClientView({ id }: { id: string }) {
     return u ? { l: u.hasFwd ? u.fwd : u.hasVm ? 'Sa messagerie' : 'Rien (l’appel s’arrête)', go: () => { setState({ tab: 'users' }); u.open(); } } : null;
   };
   const palItems: CmdItem[] = [
-    ...grFor(isGc).flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
+    ...menu.flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
     ...(postes ?? []).map((p) => ({ kind: 'Poste', t: `${p.ext} ${p.who}`, s: [p.model, p.mac].filter(Boolean).join(' · '), go: () => { go('postes'); setSel(p); } })),
+    { kind: 'Page', t: 'Affichage', s: 'Design, icônes, lecture', go: () => router.push('/affichage') },
     ...(others ?? []).filter((o) => o.id !== id).map((o) => ({ kind: 'Client', t: o.name, s: `${o.partner.name}, ${o.city}`, go: () => router.push(`/clients/${o.id}`) })),
   ];
   const needsCfg = ['users', 'plan', 'nums', 'hor', 'grp', 'files', 'svi', 'vm', 'vmopt', 'snd', 'backup', 'ov'].includes(tab);
@@ -268,20 +255,20 @@ function ClientView({ id }: { id: string }) {
         <Link href={hd ? `/?p=${hd.partner.id}` : '/'} prefetch className="back"><ArrowLeft size={15} />Espace {hd?.partner.name ?? ''}</Link>
         <div className="cid"><span className="mg2" style={{ background: hd?.partner.color }}>{hd?.partner.name.charAt(0) ?? '·'}</span><span><b>{hd?.name ?? '…'}</b><small>{hd ? <Link href={`/?p=${hd.partner.id}&q=${encodeURIComponent(hd.city)}`} title={`Les clients de ${hd.partner.name} à ${hd.city}`}>{hd.city}</Link> : null}{(c?.sites?.length ?? 0) > 1 ? ` · ${c!.sites.length} sites` : ''}</small></span></div>
         <CmdButton onClick={openPal} />
-        {grFor(me.kind === 'GC').map(([head, items]) => (
+        {menu.map(([head, items]) => (
           <div key={head} style={{ display: 'contents' }}>
             <p className="rg">{head}</p>
-            {items.map(([gid, l, I, subs]) => <button key={gid} className={`mi ${G[0] === gid ? 'on' : ''}`} aria-current={G[0] === gid ? 'page' : undefined} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span>{gid === 'locaux' && <span className="beta">BETA</span>}</button>)}
+            {items.map(([gid, l, I, subs]) => <button key={gid} data-h={gid} className={`mi ${G[0] === gid ? 'on' : ''}`} aria-current={G[0] === gid ? 'page' : undefined} onClick={() => go(subs[0][0])}><I size={16} /><span>{l}</span></button>)}
           </div>))}
         <span className="rsp" />
         <UserBlock me={me} />
         <div className="rwz"><WazoPill /></div>
       </nav>
 
-      <div className="cm">
+      <main className="cm" id="contenu" tabIndex={-1}>
         <div className="chd">
           <div className="chl">
-            <div className="cht"><h1>{G[1]}</h1>{G[0] === 'locaux' && <span className="beta">BETA</span>}{sub[2] && <Mode k={sub[2]} />}</div>
+            <div className="cht"><h1>{G[1]}</h1>{sub[2] && <Mode k={sub[2]} />}</div>
             <div className="chs">
               <span className={`chi st-${stCls}`}><span className={`dot ${stCls === 'ok' ? 'ok' : stCls === 'bad' ? 'off' : 'fail'}`} /><span>{postes ? <><span className="num">{reg}</span> postes sur <span className="num">{total}</span> enregistrés</> : 'Lecture des postes…'}</span></span>
               <span className="chi">Numéro principal <b className="mono">{hd?.mainNumber ?? '-'}</b></span>
@@ -306,7 +293,7 @@ function ClientView({ id }: { id: string }) {
         <div className="cb2">
           {SX && <TopBarsView V={V} />}
           {err && !c && <p className="err">{err}</p>}
-          {G[3].length > 1 && <SubTabs items={G[3].map((x) => x[0])} cur={tab} onPick={go} render={(t) => { const x = G[3].find((y) => y[0] === t)!; return <>{x[1]}{x[2] && <Mode k={x[2]} short />}</>; }} />}
+          {G[3].length > 1 && <SubTabs items={G[3].map((x) => x[0])} cur={tab} onPick={go} render={(t) => { const x = G[3].find((y) => y[0] === t)!; return <>{x[1]}{BETA.has(t) && <span className="beta">BETA</span>}{x[2] && <Mode k={x[2]} short />}</>; }} />}
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
           <div className="tab2" key={tab}>
             {tab === 'dir' && c && <Phonebook id={id} say={say} />}
@@ -316,7 +303,7 @@ function ClientView({ id }: { id: string }) {
             {tab === 'pres' && c && <Presence id={id} say={say} focusExt={s.presFocus} fallback={fallback} />}
             {tab === 'lines' && c && <Lines id={id} night={night} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); if (p) setSel(p); }} />}
             {OPS_TABS.includes(tab) && tab !== 'dir' && tab !== 'pres' && c && (tab !== 'out' || me.kind === 'GC') && (
-              <OpsTab tab={tab} id={id} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />)}
+              <OpsTab tab={tab} keyFocus={s.keyFocus} id={id} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />)}
             {needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
 
             {tab === 'ov' && SX && (<>
@@ -349,40 +336,8 @@ function ClientView({ id }: { id: string }) {
               {me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}</div>}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && prep != null && me.kind === 'GC' && postes.length === 0 && <div className="lp"><div className="lpan">{prepPanel(postes)}</div></div>}
-              {postes && postes.length > 0 && (() => {
-                const warn = postes.filter((p) => p.st === 'off' || p.st === 'fail'), fine = postes.filter((p) => !(p.st === 'off' || p.st === 'fail'));
-                const cur = sel ?? warn[0] ?? postes[0];
-                const row = (p: Poste, i: number) => <LRow key={p.lineId} i={i} on={prep == null && cur?.lineId === p.lineId} onClick={() => setSel(p)} icon={<Phone size={17} />} title={p.who} mono={p.ext}
-                  sub={p.st === 'off' || p.st === 'fail' ? p.detail : `${p.model || p.detail}${p.borne?.pos ? ` · compte ${p.borne.pos}` : ''}`} subTone={p.st === 'off' ? 'bad' : p.st === 'fail' ? 'warn' : undefined} dot={p.st === 'none' ? '' : p.st} right={<SyncMark s={p.sync} />} />;
-                return <LP panelKey={prep != null && me.kind === 'GC' ? 'prep' : cur?.lineId}
-                  list={<>{warn.length > 0 && <><LGroup label="À régler" n={warn.length} />{warn.map(row)}</>}<LGroup label={warn.length ? 'Les autres' : 'Postes'} n={fine.length} />{fine.map((p, i) => row(p, i + warn.length))}</>}
-                  panel={prep != null && me.kind === 'GC' ? prepPanel(postes) : cur && <>
-                    <LHead big={<span className="lic big"><Phone size={21} /></span>} kind={`Poste ${cur.ext}${cur.model ? ` · ${cur.model}` : ''}`} title={cur.who}
-                      state={<span className="cfst"><span className="st"><span className={`dot ${cur.st}`} />{cur.detail}</span>{cur.deviceId && <SyncChip s={cur.sync} />}</span>} />
-                    <div className="lbody">
-                      {cur.deviceId ? (<>
-                        <LSec wide><div className="lrowf">
-                          {!cur.borne && <LPhone ext={cur.ext} who={cur.who} screen={cur.st === 'off' ? 'Pas de réseau' : cur.st === 'fail' ? 'En attente de configuration' : 'Prêt'} tone={cur.st === 'off' || cur.st === 'none' ? 'off' : ''}
-                            keys={postes.filter((p) => p.lineId !== cur.lineId && p.st !== 'none').slice(0, 6).map((k) => ({ l: `${k.ext} ${k.who}`, st: k.st }))} />}
-                          <div style={{ flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column', gap: 14 }}>
-                            <dl className="lkv"><dt>Modèle</dt><dd>{cur.model}</dd><dt>Adresse MAC</dt><dd className="mono">{cur.mac}</dd><dt>Adresse IP</dt><dd className="mono">{cur.ip ?? '-'}</dd><dt>Firmware</dt><dd className="mono">{cur.version || '-'}</dd><dt>Ligne</dt><dd className="mono">SIP {cur.ext}</dd>{cur.borne && <><dt>Borne DECT</dt><dd>{cur.borne.pos ? `Compte ${cur.borne.pos}, ` : ''}{cur.borne.used} / {cur.borne.max} lignes</dd></>}</dl>
-                            <div className="lacts">
-                              <button className="btn pri" disabled={!!busy} onClick={() => act(cur, 'synchronize')}>{busy === 'synchronize' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RefreshCw size={16} />}Resynchroniser</button>
-                              <button className="btn" disabled={!!busy} onClick={() => act(cur, 'autoprov')}>{busy === 'autoprov' ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span> : <RotateCcw size={16} />}Remettre en autoprovision</button>
-                            </div>
-                            <SyncTrail s={cur.sync} />
-                          </div>
-                        </div></LSec>
-                        {cur.borne && me.kind === 'GC' && <LSec wide label="Borne DECT"><BorneSchema id={id} deviceId={cur.deviceId} say={say} sync={cur.sync} lineSt={Object.fromEntries(postes.filter((p) => p.deviceId === cur.deviceId).map((p) => [p.lineId, p.st]))} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
-                        <LSec><DeviceClock id={id} deviceId={cur.deviceId} /></LSec>
-                        {me.kind === 'GC' && <LSec><DeviceSettings id={id} deviceId={cur.deviceId} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
-                        {me.kind === 'GC' && <LSec><DeviceAccess id={id} deviceId={cur.deviceId} say={say} /></LSec>}
-                        {me.kind === 'GC' && <LSec><RpsState id={id} deviceId={cur.deviceId} say={say} /></LSec>}
-                        {me.kind === 'GC' && <LSec wide><DeviceLifecycle id={id} deviceId={cur.deviceId} mac={cur.mac} ext={cur.ext} lineId={cur.lineId} borne={cur.borne} say={say} onDone={() => { loadPostes(); loadLogs(); }} /></LSec>}
-                      </>) : <p className="mute">Aucun poste physique n’est associé à cette ligne.</p>}
-                    </div>
-                  </>} />;
-              })()}
+              {postes && postes.length > 0 && <Postes id={id} postes={postes} sel={sel} onSel={setSel} isGc={isGc} say={say} onDone={() => { loadPostes(); loadLogs(); }}
+                prep={prep != null && isGc ? prepPanel(postes) : null} onKey={(uuid, pos) => setState({ tab: 'keys', keyFocus: { uuid, pos } })} />}
             </>)}
 
             {SX && LP_TABS.includes(tab) && tab !== 'snd' && <EngineLP V={V} tab={tab as LpTab} />}
@@ -446,7 +401,7 @@ function ClientView({ id }: { id: string }) {
             </>)}
           </div>
         </div>
-      </div>
+      </main>
 
       {SX && !LP_TABS.includes(tab) && <InspectorView V={V} />}
 

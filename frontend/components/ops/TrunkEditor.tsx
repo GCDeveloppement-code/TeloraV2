@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AudioLines, Braces, ChevronDown, GripVertical, Hash, Heading, KeyRound, Loader2, Lock, Network, PhoneIncoming, PhoneOutgoing, Plus, RefreshCw,
   RotateCcw, Save, Search, Shuffle, Timer, Trash2, Waypoints, X,
-} from 'lucide-react';
+} from '@/components/icons';
 import { api } from '@/lib/api';
 import { Ed, Lbl, Sw, useDrag } from './rk-ui';
 

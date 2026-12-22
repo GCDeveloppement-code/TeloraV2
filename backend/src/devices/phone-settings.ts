@@ -18,9 +18,11 @@
 import { HOST_RE } from '../ops/trunk.rules';
 import { stored } from '../settings/store';
 
+// fam : réglage réservé aux téléphones fixes (touches, port PC, écran) ou aux combinés sans fil. Absent : les deux.
+export type Family = 'fixe' | 'sansfil';
 export type FieldT = 'sel' | 'bool' | 'int' | 'text';
-export type SField = { k: string; l: string; t: FieldT; o?: [string, string][]; min?: number; max?: number; q?: string; y?: string; host?: boolean };
-export type Group = { k: string; l: string; brand?: 'yealink'; f: SField[] };
+export type SField = { k: string; l: string; t: FieldT; o?: [string, string][]; min?: number; max?: number; q?: string; y?: string; host?: boolean; fam?: Family };
+export type Group = { k: string; l: string; brand?: 'yealink'; fam?: Family; f: SField[] };
 export type Values = Record<string, string>;
 export type Row = { k: string; v: string };
 
@@ -41,11 +43,13 @@ export const DEFAULTS_MARK = 'X_telora_defaults';
 // Réglages de départ d'un nouveau client : page Admin, sinon les valeurs d'origine.
 export const newClientPhones = (): { set: Values; raw: Row[] } => stored('phones.defaults') ?? { set: DEFAULT_SET, raw: [] };
 
+const fixe = (f: SField): SField => ({ ...f, fam: 'fixe' });
+
 export const GROUPS: Group[] = [
   { k: 'aff', l: 'Langue', f: [sel('locale', 'Langue du poste', LOCALES, 'Langue de l’écran du poste, traduite par le greffon de la marque')] },
   { k: 'net', l: 'Réseau', f: [
     yn('vlan_enabled', 'VLAN'), int('vlan_id', 'VLAN du port réseau', 1, 4094), int('vlan_priority', 'Priorité (802.1p)', 0, 7),
-    int('vlan_pc_port_id', 'VLAN du port PC', 1, 4094, 'VLAN donné à l’ordinateur branché derrière le poste'),
+    fixe(int('vlan_pc_port_id', 'VLAN du port PC', 1, 4094, 'VLAN donné à l’ordinateur branché derrière le poste')),
     yn('dns_enabled', 'DNS imposé'), { k: 'dns_ip', l: 'Serveur DNS', t: 'text', host: true }] },
   { k: 'voix', l: 'Voix et sécurité', f: [
     sel('sip_dtmf_mode', 'Mode DTMF', [['RTP-out-of-band', 'RFC 2833 (RFC 4733)'], ['RTP-in-band', 'Dans la voix'], ['SIP-INFO', 'SIP INFO']], 'Doit correspondre au mode DTMF de la ligne SIP'),
@@ -59,22 +63,28 @@ export const GROUPS: Group[] = [
   { k: 'yapp', l: 'Appels', brand: 'yealink', f: [
     yn('y_call_waiting', 'Double appel', undefined, 'call_waiting.enable'),
     yn('y_call_waiting_tone', 'Bip du double appel', undefined, 'call_waiting.tone'),
-    yn('y_auto_answer', 'Décroché automatique (ligne 1)', undefined, 'account.1.auto_answer'),
-    yn('y_intercom', 'Accepter l’interphone', 'Décroché automatique des appels d’interphone', 'features.intercom.allow'),
-    sel('y_transfer', 'Transfert par une touche', [['1', 'Supervisé'], ['2', 'Aveugle'], ['0', 'Nouvel appel']], 'Ce que fait une touche de supervision pendant un appel', 'transfer.dsskey_deal_type'),
+    fixe(yn('y_auto_answer', 'Décroché automatique (ligne 1)', undefined, 'account.1.auto_answer')),
+    fixe(yn('y_intercom', 'Accepter l’interphone', 'Décroché automatique des appels d’interphone', 'features.intercom.allow')),
+    fixe(sel('y_transfer', 'Transfert par une touche', [['1', 'Supervisé'], ['2', 'Aveugle'], ['0', 'Nouvel appel']], 'Ce que fait une touche de supervision pendant un appel', 'transfer.dsskey_deal_type')),
     yn('y_dtmf_hide', 'Masquer les chiffres tapés en appel', undefined, 'features.dtmf.hide'),
-    yn('y_csta', 'Pilotage par CTI (uaCSTA)', undefined, 'features.csta_control.enable')] },
+    fixe(yn('y_csta', 'Pilotage par CTI (uaCSTA)', undefined, 'features.csta_control.enable'))] },
   { k: 'yaff', l: 'Écran et voyants', brand: 'yealink', f: [
-    sel('y_time_format', 'Format de l’heure', [['1', '24 h'], ['0', '12 h']], undefined, 'local_time.time_format'),
-    sel('y_date_format', 'Format de la date', [['3', 'JJ/MM/AAAA'], ['1', 'JJ-MMM-AA'], ['2', 'AAAA-MM-JJ'], ['5', 'JJ MMM AAAA'], ['6', 'JJJ JJ MMM'], ['0', 'JJJ MMM JJ'], ['4', 'MM/JJ/AA']], undefined, 'local_time.date_format'),
-    sel('y_backlight', 'Rétroéclairage', [['0', 'Toujours allumé'], ...secs(['15', '30', '60', '120', '300', '600', '1800', '3600', '21600'])], undefined, 'phone_setting.backlight_time'),
-    sel('y_screensaver', 'Économiseur d’écran après', secs(['15', '30', '60', '120', '300', '600', '1800', '3600', '7200', '21600']), undefined, 'screensaver.wait_time'),
+    fixe(sel('y_time_format', 'Format de l’heure', [['1', '24 h'], ['0', '12 h']], undefined, 'local_time.time_format')),
+    fixe(sel('y_date_format', 'Format de la date', [['3', 'JJ/MM/AAAA'], ['1', 'JJ-MMM-AA'], ['2', 'AAAA-MM-JJ'], ['5', 'JJ MMM AAAA'], ['6', 'JJJ JJ MMM'], ['0', 'JJJ MMM JJ'], ['4', 'MM/JJ/AA']], undefined, 'local_time.date_format')),
+    fixe(sel('y_backlight', 'Rétroéclairage', [['0', 'Toujours allumé'], ...secs(['15', '30', '60', '120', '300', '600', '1800', '3600', '21600'])], undefined, 'phone_setting.backlight_time')),
+    fixe(sel('y_screensaver', 'Économiseur d’écran après', secs(['15', '30', '60', '120', '300', '600', '1800', '3600', '7200', '21600']), undefined, 'screensaver.wait_time')),
     sel('y_web_lang', 'Langue de l’interface web', [['French', 'Français'], ['English', 'Anglais'], ['German', 'Allemand'], ['Spanish', 'Espagnol'], ['Italian', 'Italien']], undefined, 'lang.wui'),
-    yn('y_led_vm', 'Voyant pour les messages vocaux', undefined, 'phone_setting.mail_power_led_flash_enable'),
-    yn('y_led_missed', 'Voyant pour les appels manqués', undefined, 'phone_setting.missed_call_power_led_flash.enable')] },
+    fixe(yn('y_led_vm', 'Voyant pour les messages vocaux', undefined, 'phone_setting.mail_power_led_flash_enable')),
+    fixe(yn('y_led_missed', 'Voyant pour les appels manqués', undefined, 'phone_setting.missed_call_power_led_flash.enable'))] },
   { k: 'ysnd', l: 'Sonneries et tonalités', brand: 'yealink', f: [
-    sel('y_ring', 'Sonnerie', [...['1', '2', '3', '4', '5', '6', '7', '8'].map((n): [string, string] => [`Ring${n}.wav`, `Sonnerie ${n}`]), ['Silent.wav', 'Silencieux']], undefined, 'phone_setting.ring_type'),
+    fixe(sel('y_ring', 'Sonnerie', [...['1', '2', '3', '4', '5', '6', '7', '8'].map((n): [string, string] => [`Ring${n}.wav`, `Sonnerie ${n}`]), ['Silent.wav', 'Silencieux']], undefined, 'phone_setting.ring_type')),
     sel('y_tones', 'Tonalités du pays', [['France', 'France'], ['Belgium', 'Belgique'], ['Switzerland', 'Suisse'], ['Great Britain', 'Royaume-Uni'], ['Germany', 'Allemagne'], ['Italy', 'Italie'], ['Spain', 'Espagne'], ['United States', 'États-Unis']], undefined, 'voice.tone.country')] },
+  // Clés du guide d'administration Yealink W60P (réglages appliqués à tous les combinés de la borne).
+  { k: 'ycomb', l: 'Combinés', brand: 'yealink', fam: 'sansfil', f: [
+    yn('y_hs_light', 'Écran allumé hors du chargeur', undefined, 'custom.handset.backlight_out_of_charger.enable'),
+    yn('y_hs_keys', 'Bip des touches', undefined, 'custom.handset.keypad_tone.enable'),
+    yn('y_hs_confirm', 'Bip de confirmation', 'Réglage enregistré, combiné posé sur son chargeur', 'custom.handset.confirmation_tone.enable'),
+    yn('y_hs_battery', 'Bip de batterie faible', undefined, 'custom.handset.low_battery_tone.enable')].map((f): SField => ({ ...f, fam: 'sansfil' })) },
 ];
 export const FIELDS: SField[] = GROUPS.flatMap((g) => g.f);
 const BY_KEY = new Map(FIELDS.map((f) => [f.k, f]));
@@ -153,6 +163,8 @@ function provdValue(f: SField, s: string): unknown {
 export function yealinkLines(v: Values, raw: Row[]): string {
   const l: string[] = [];
   for (const f of FIELDS) if (f.y && v[f.k] !== undefined) l.push(`${f.y} = ${v[f.k]}`);
+  // Sans cette ligne, la borne ne transmet pas ces réglages à ses combinés.
+  if (FIELDS.some((f) => f.y?.startsWith('custom.handset.') && v[f.k] !== undefined)) l.unshift('auto_provision.handset_configured.enable = 1');
   for (const r of raw) l.push(`${r.k} = ${r.v}`);
   return l.join('\n');
 }

@@ -3,7 +3,7 @@
 // Les changements de toutes les parties s'accumulent, puis partent avec un seul « Enregistrer ».
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronRight, Loader2, Save, Search } from 'lucide-react';
+import { ChevronRight, Loader2, Save, Search } from '@/components/icons';
 import { api } from '@/lib/api';
 import { setData, useApi } from '@/lib/cache';
 import { Toast } from '@/components/AppRoot';
@@ -90,7 +90,7 @@ function Admin() {
   return (
     <div className="sh scr">
       <AdminSide me={me} cur={sec} onPal={openPal} mod={mod} leave={leave} />
-      <main className="main">
+      <main className="main" id="contenu" tabIndex={-1}>
         <div className="hdr"><div className="hrow"><div><h1>{cur.l}</h1></div>
           {GLOBAL.has(sec) && !denied && !q && <span className="pill warn">Tous les clients</span>}
           {!denied && <label className="srch"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Trouver un réglage" aria-label="Trouver un réglage" /></label>}</div></div>

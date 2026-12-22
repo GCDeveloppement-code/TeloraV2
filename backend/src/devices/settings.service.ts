@@ -6,10 +6,11 @@ import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import { cfgId } from './devices.service';
 import { ClockService } from './clock.service';
+import { deviceInfo } from './models.catalog';
 import { brandOf, zoneOf } from './clock';
 import { reloadView } from './reload-state';
 import { ensureClientCfg, withClientParent } from './provd-chain';
-import { applyLevel, catalog, checkEffective, checkRaw, checkValues, diff, readLevel, type Row, type Values } from './phone-settings';
+import { applyLevel, catalog, checkEffective, checkRaw, checkValues, diff, readLevel, type Family, type Row, type Values } from './phone-settings';
 
 // Réglages des postes d'un client (comptes GC) : un niveau commun au client et un
 // niveau propre à chaque poste, rangés dans les configurations wazo-provd
@@ -26,6 +27,8 @@ type Dev = { id: string; mac?: string; vendor?: string; plugin?: string; model?:
 type Ctx = { id: string; t: string; user: AuthUser; ip: string; meta: Record<string, unknown> };
 
 const bad = (fn: () => any) => { try { return fn(); } catch (e) { throw new BadRequestException((e as Error).message); } };
+
+const famOf = (d: Dev): Family => (deviceInfo(d).dect ? 'sansfil' : 'fixe');
 
 @Injectable()
 export class SettingsService {
@@ -82,7 +85,7 @@ export class SettingsService {
     const x = await this.ctx(user, id);
     const cli = await ensureClientCfg(this.wazo, x.t);
     const devs = await this.devices(x.t);
-    return { ...readLevel((await this.cfg(cli))?.raw_config), pending: this.pendingList(x).includes('*'), devices: devs.length,
+    return { ...readLevel((await this.cfg(cli))?.raw_config), pending: this.pendingList(x).includes('*'), devices: devs.length, fams: [...new Set(devs.map(famOf))],
       brands: [...new Set(devs.map((d) => brandOf(d)))] };
   }
 
@@ -138,7 +141,7 @@ export class SettingsService {
     const cli = await ensureClientCfg(this.wazo, x.t);
     const own = d.template_id === cfgId(deviceId) ? await this.cfg(cfgId(deviceId)) : null;
     return {
-      client: readLevel((await this.cfg(cli))?.raw_config), own: readLevel(own?.raw_config), brand: brandOf(d),
+      client: readLevel((await this.cfg(cli))?.raw_config), own: readLevel(own?.raw_config), brand: brandOf(d), fam: famOf(d),
       model: `${d.vendor ?? ''} ${d.model ?? ''}`.trim(), version: d.version ?? '', mac: d.mac ?? '', ip: d.ip ?? '',
       waiting: d.status === 'autoprov', pending: this.pendingList(x).some((p) => p === '*' || p === deviceId),
     };

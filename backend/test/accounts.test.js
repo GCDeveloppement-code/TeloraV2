@@ -59,3 +59,17 @@ test('lien expiré, nouveau lien et désactivation', async () => {
   assert.equal(u.active, false);
   await assert.rejects(auth.checkInvitation(tokenOf(r2.link)), (e) => e.getStatus() === 404, 'un compte désactivé ne peut plus utiliser son lien');
 });
+
+test('affichage : chacun le sien, listes fermées', async () => {
+  const { DisplayDto } = require('../dist/auth/dto.js');
+  const { plainToInstance } = require('class-transformer'); const { validate } = require('class-validator');
+  const ok = { skin: 'contraste', ico: 'lucide', mode: 'auto', txt: 125, font: 'lisible', hc: true, air: false, under: true, calm: true, grand: false, noico: false };
+  const errs = (v) => validate(plainToInstance(DisplayDto, v), { whitelist: true, forbidNonWhitelisted: true }).then((e) => e.map((x) => x.property));
+  assert.deepEqual(await errs(ok), []);
+  assert.deepEqual(await errs({ ...ok, skin: '<script>' }), ['skin']); assert.deepEqual(await errs({ ...ok, txt: 400 }), ['txt']);
+  assert.deepEqual(await errs({ ...ok, kind: 'GC' }), ['kind']);
+  const db = require('./fake-db.js').fakeDb(); const { AuthService } = require('../dist/auth/auth.service.js');
+  const s = new AuthService(db, { log: async () => {} });
+  assert.deepEqual(await s.setDisplay({ id: 'u-gc' }, { ...ok, kind: 'PARTNER' }), ok);
+  assert.deepEqual(db.users[0].display, ok); assert.equal(db.users[0].kind, 'GC');
+});

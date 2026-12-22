@@ -1,7 +1,7 @@
 'use client';
 // Choix d'une destination (modèle PK du moteur) : type, puis élément, ou
 // numéro externe à saisir. Même gabarit que dans les fiches des services.
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus } from '@/components/icons';
 import { ICON } from './plan';
 
 const TL: [string, string][] = [['grp', 'Groupe'], ['files', 'File'], ['svi', 'SVI'], ['user', 'Utilisateur'], ['vm', 'Boîte vocale'], ['snd', 'Annonce'], ['dir', 'Annuaire'], ['plan', 'Plan d’appel'], ['ext', 'Numéro externe'], ['hang', 'Raccrocher']];

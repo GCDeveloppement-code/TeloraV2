@@ -1,17 +1,21 @@
 'use client';
 // Pièces communes des colonnes de navigation de la refonte A : le bloc de la
 // personne connectée (jour et nuit, déconnexion) et les sous-onglets à pastille.
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { LogOut } from '@/components/icons';
 import { ThemeToggle } from './AppRoot';
 import { initials, useLogout, type Me } from './Shell';
 
-export function UserBlock({ me, org }: { me: Me; org?: string }) {
+export function UserBlock({ me }: { me: Me }) {
   const logout = useLogout();
+  const path = usePathname();
   return (
     <div className="ub">
-      <span className="ubav" aria-hidden="true">{initials(me.name)}</span>
-      <span className="ubn"><b>{me.name}</b><small>{org ?? (me.kind === 'GC' ? 'GC Développement' : 'Partenaire')}</small></span>
+      <Link href="/affichage" className="ubb" aria-current={path === '/affichage' ? 'page' : undefined}>
+        <span className="ubav" aria-hidden="true">{initials(me.name)}</span>
+        <span className="ubn"><b>{me.name}</b><small>Affichage</small></span></Link>
       <ThemeToggle />
       <button type="button" className="ico" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={17} /></button>
     </div>
@@ -24,7 +28,10 @@ export function SubTabs<T extends string>({ items, cur, onPick, render }: { item
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
   useLayoutEffect(() => {
     const b = box.current?.querySelector<HTMLElement>('button[aria-current="page"]');
-    if (b) setPill({ x: b.offsetLeft, w: b.offsetWidth });
+    if (!b) return;
+    setPill({ x: b.offsetLeft, w: b.offsetWidth });
+    // Petit écran : la barre défile, l'onglet ouvert reste en vue.
+    const n = box.current!; n.scrollLeft = b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2;
   }, [cur, items.length]);
   return (
     <nav className="sbn sbn2" aria-label="Sous-parties" ref={box}>

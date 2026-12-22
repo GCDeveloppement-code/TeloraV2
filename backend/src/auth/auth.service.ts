@@ -8,6 +8,7 @@ import { AuditService } from '../audit/audit.service';
 import { open, seal } from '../common/secret-box';
 import { HOUR, MIN, num } from '../settings/store';
 import type { AuthUser } from './auth.types';
+import type { DisplayDto } from './dto';
 
 // Réglables dans Admin, Sécurité.
 const maxFails = () => num('auth.maxFails');
@@ -118,6 +119,13 @@ export class AuthService {
       throw new ForbiddenException('Code incorrect'); // 403 et non 401 : l'interface ne doit pas croire la session expirée
     }
     if (user.failedLogins) await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0 } });
+  }
+
+  async setDisplay(u: AuthUser, d: DisplayDto) {
+    const { skin, ico, mode, txt, font, hc, air, under, calm, grand, noico } = d;
+    const display = { skin, ico, mode, txt, font, hc, air, under, calm, grand, noico };
+    await this.prisma.user.update({ where: { id: u.id }, data: { display } });
+    return display;
   }
 
   async logout(u: AuthUser, ip: string) {

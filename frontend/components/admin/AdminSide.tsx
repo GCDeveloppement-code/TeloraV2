@@ -1,7 +1,7 @@
 'use client';
 // Colonne commune à la page Admin et aux comptes (équipes GC seulement).
 import Link from 'next/link';
-import { Activity, Bell, Building2, Cable, Hash, Link2, MonitorSmartphone, PhoneForwarded, ScrollText, Server, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { Activity, Bell, Building2, Cable, Hash, Link2, MonitorSmartphone, PhoneForwarded, ScrollText, Server, ShieldCheck, UserPlus, Users } from '@/components/icons';
 import { CmdButton, type CmdItem } from '@/components/CmdPalette';
 import { UserBlock } from '@/components/RailParts';
 import type { Me } from '@/components/Shell';

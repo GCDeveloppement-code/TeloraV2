@@ -4,7 +4,7 @@
 // ouvre l'avancé d'une ligne (LineSip) en cliquant sur la ligne.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { ChevronRight, List, Loader2, Network, Phone, RefreshCw, SlidersHorizontal, Workflow } from 'lucide-react';
+import { ChevronRight, List, Loader2, Network, Phone, RefreshCw, SlidersHorizontal, Workflow } from '@/components/icons';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Canvas } from '@/components/schema/Canvas';

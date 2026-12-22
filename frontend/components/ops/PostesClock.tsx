@@ -3,7 +3,7 @@
 // dans la configuration de chaque poste (aucun champ à régler). Cette fiche ne s'affiche
 // que pour un fuseau non standard posé par ailleurs.
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, CircleHelp, Clock } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleHelp, Clock } from '@/components/icons';
 import { api } from '@/lib/api';
 
 interface DevClock { zone: string; label: string; utc: string; dst: string; ntp: string; applied: boolean; how: string }

@@ -5,7 +5,7 @@
 // sur une sortie (ou sur le bloc : première sortie libre).
 import { memo, useState } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { AlertTriangle, CornerDownRight } from 'lucide-react';
+import { AlertTriangle, CornerDownRight } from '@/components/icons';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { BLOC, hBloc } from './geo';
 import { DND, FAM, type Drag, type SNode } from './types';

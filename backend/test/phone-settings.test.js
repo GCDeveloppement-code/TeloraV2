@@ -117,3 +117,16 @@ test('remplacer un poste : ses réglages propres suivent', async () => {
   const neo = f.configs[cfgId(r.id)].raw_config;
   assert.equal(neo.locale, 'it_IT'); assert.equal(neo.X_telora_extra, 'features.redial_tone = 1'); assert.deepEqual(f.configs[cfgId(r.id)].parent_ids, ['telora-cli-T1']);
 });
+
+test('réglages rangés par famille : fixe ou sans fil', () => {
+  const g = require('../dist/devices/phone-settings.js').catalog().groups; const f = g.flatMap((x) => x.f); const fam = (k) => f.find((x) => x.k === k).fam;
+  assert.equal(fam('vlan_pc_port_id'), 'fixe'); assert.equal(fam('y_transfer'), 'fixe'); assert.equal(fam('y_backlight'), 'fixe');
+  assert.equal(fam('locale'), undefined); assert.equal(fam('vlan_id'), undefined);
+  assert.equal(fam('y_hs_battery'), 'sansfil'); assert.equal(g.find((x) => x.k === 'ycomb').fam, 'sansfil');
+});
+
+test('réglages des combinés : la borne est autorisée à les transmettre', () => {
+  const { yealinkLines } = require('../dist/devices/phone-settings.js');
+  assert.equal(yealinkLines({ y_hs_keys: '0' }, []), 'auto_provision.handset_configured.enable = 1\ncustom.handset.keypad_tone.enable = 0');
+  assert.ok(!yealinkLines({ y_backlight: '30' }, []).includes('handset_configured'), 'rien de plus sur un téléphone fixe');
+});

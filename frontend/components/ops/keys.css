@@ -103,16 +103,12 @@
 .fkbody.touch .fkscreen{min-height:0}
 .fkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .m-right .fkbody{max-width:640px}
-.s-mono .fkscreen{background:linear-gradient(170deg,#c9d3c0,#aab79f);color:#1d2318}
+
 .fksync{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mute,#6b7280)}
 .fksync i{width:8px;height:8px;border-radius:50%;background:#16a34a}
 .fksync.inchange i{background:#94a3b8}.fksync.echec i{background:#dc2626}
 .fknat{align-self:flex-start;display:inline-flex;gap:6px;align-items:center}
 /* Combiné sans fil : un combiné, pas de touches programmables */
-.fkdect{display:grid;place-items:center;padding:22px;border-radius:28px;border:1px solid var(--line)}
-.fkhand{width:230px;padding:22px 16px 26px;border-radius:38px 38px 46px 46px;background:linear-gradient(170deg,#2a2e38,#14161c);display:flex;flex-direction:column;gap:16px;box-shadow:0 16px 34px rgba(0,0,0,.28)}
-.fkhand .fkscreen{min-height:170px}
-.fkdsk{display:flex;justify-content:space-between;align-items:center;font-size:12px;opacity:.8;margin-top:auto}
 .fkpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 10px}
 .fkpad i{height:20px;border-radius:10px;background:rgba(255,255,255,.12)}
 
@@ -128,17 +124,6 @@
 .fam-sides .fkscreen{min-height:300px}.fam-mini .fkscreen{min-height:150px}
 .fam-sides .fkbody{grid-template-columns:minmax(0,1fr) minmax(260px,340px) minmax(0,1fr);gap:18px}
 .fam-touch .fkscreen{border-radius:16px;box-shadow:0 0 0 7px #05060a,0 0 0 8px rgba(255,255,255,.1),inset 0 10px 30px -12px rgba(0,0,0,.8);margin:6px}
-.fkdeck{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;margin-top:14px;padding:12px 6px 4px;border-top:1px solid rgba(255,255,255,.08)}
-.fam-mini .fkdeck{grid-template-columns:auto 1fr}.fam-mini .fknav{display:none}
-.fkhs{width:100%;max-width:150px;height:30px;fill:#0b0c11;stroke:rgba(255,255,255,.14);stroke-width:1}
-.fkkp{display:grid;grid-template-columns:repeat(3,22px);gap:6px}
-.fkkp i{height:14px;border-radius:5px;background:linear-gradient(#4a4f5c,#2b2f39);box-shadow:0 1px 0 rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.14)}
-.fknav{position:relative;justify-self:end;width:56px;height:56px;border-radius:50%;background:#0b0c11;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.fknav i{position:absolute;width:6px;height:6px;border-radius:50%;background:#59606f}
-.fknav i:nth-child(1){top:6px;left:25px}.fknav i:nth-child(2){bottom:6px;left:25px}.fknav i:nth-child(3){left:6px;top:25px}.fknav i:nth-child(4){right:6px;top:25px}
-.fknav b{position:absolute;inset:19px;border-radius:50%;background:var(--grad,var(--acc));opacity:.85}
-.fkhome{grid-column:1/-1;justify-self:center;width:44px;height:6px;border-radius:99px;background:rgba(255,255,255,.18)}
-.fkstand{display:block;width:44%;height:14px;margin:12px auto -12px;border-radius:0 0 14px 14px;background:linear-gradient(#1b1e27,#0b0c11);box-shadow:0 16px 20px -14px rgba(0,0,0,.6)}
 .fkchassis .fklg{color:#9aa1b2}
 .fkchassis .fkst{font-weight:600}
 .fkchassis .fkprev{animation:up .3s cubic-bezier(.2,.8,.2,1)}
@@ -147,15 +132,16 @@
 .fkchassis .fk.on{background:color-mix(in srgb,#fff 94%,var(--sf));color:#12141a}
 .night .fkchassis .fk.on{background:#222633;color:#E9EBF1}
 .fkchassis .fk.on .fkt small{color:color-mix(in srgb,currentColor 55%,transparent)}
-@media (max-width:760px){.fam-sides .fkbody{grid-template-columns:minmax(0,1fr)}.fkdeck{grid-template-columns:1fr auto}.fknav{display:none}}
+@media (max-width:760px){.fam-sides .fkbody{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.fkchassis{animation:none}}
 
 /* Combiné DECT : haut-parleur, navigation, touches décrocher/raccrocher, socle de charge */
-.fkdect{position:relative;padding:22px 22px 0;animation:fkdev .5s cubic-bezier(.2,.9,.25,1) both}
-.fkhand{position:relative;width:250px;padding:26px 18px 24px;border-radius:44px 44px 54px 54px;border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 40px -18px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14);animation:fkdev .5s cubic-bezier(.2,.9,.25,1) both}
-.fkhand::before{content:"";position:absolute;top:-16px;right:30px;width:9px;height:22px;border-radius:5px 5px 0 0;background:#14161c}
-.fkspk{display:block;width:46px;height:5px;margin:-10px auto 0;border-radius:99px;background:#07080b;box-shadow:0 1px 0 rgba(255,255,255,.12)}
 .fkdn{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
 .fkdn>i{height:18px;border-radius:99px}.fkdn .g{background:#2f9e5b}.fkdn .r{background:#c0392b}
-.fkcrad{display:block;width:150px;height:14px;margin:-6px auto 0;border-radius:0 0 18px 18px;background:linear-gradient(#1b1e27,#0b0c11);box-shadow:0 14px 20px -14px rgba(0,0,0,.6)}
-@media (prefers-reduced-motion:reduce){.fkdect,.fkhand{animation:none}}
+
+/* Même écran que la fiche du poste (tel.css) */
+.fkchassis{background:#120a14;border-radius:24px;padding:14px;border-color:rgba(255,255,255,.1);box-shadow:none}
+.fkchassis .fkscreen,.fam-touch .fkscreen{border-radius:16px;box-shadow:none;margin:0;color:#fff;background:radial-gradient(130% 120% at 85% 110%,#c9482f,#a82538 36%,#5c1035 70%,#260b26)}.fkscreen::after{display:none}
+.s-mono .fkchassis .fkscreen{background:#cdd4d2;color:#14181a}.s-mono .fkpg .ico{color:#14181a}.s-mono .pgd{background:rgba(0,0,0,.3)}
+.fkchassis .fk.on,.night .fkchassis .fk.on{background:rgba(255,255,255,.13);border-color:transparent;color:#fff}.fkchassis .fk.on .fkt small{color:#e0d6e3}.fkchassis .fk.free{color:#c9bfcd;background:none;border-style:solid;border-color:rgba(255,255,255,.2)}
+.fkchassis .fk .fkn{color:#c9bfcd}.fkchassis .fk.self{border-color:#ff8f8a}.fkchassis .fk.self .fkt small{color:#ffb3ae}.fkchassis .fk.sel{border-color:#fff;box-shadow:0 0 0 2px #fff}

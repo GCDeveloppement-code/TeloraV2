@@ -5,8 +5,9 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { assertInScope, scopeWhere } from '../common/scope';
 
+// fam : téléphone fixe (écran et touches) ou sans fil (combiné DECT ou Wi-Fi, sans touches programmables).
 // borne : la ligne est un compte d'une borne DECT (position sur la borne, lignes portées, maximum).
-export interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; reload?: string; borne?: { pos: number | null; used: number; max: number }; }
+export interface Poste { lineId: number; deviceId: string | null; fam: 'fixe' | 'sansfil' | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; reload?: string; borne?: { pos: number | null; used: number; max: number }; }
 import { reloadView } from '../devices/reload-state';
 
 // Configuration du poste : envoyée, relue par le poste (appliquée), pas relue, en échec ou prévue cette nuit.
@@ -74,7 +75,7 @@ export class ClientsService {
         else { st = 'ok'; detail = ds === 'In use' ? 'En communication' : 'Enregistré'; }
       }
       return {
-        lineId: l.id, deviceId: d?.id ?? null, ext: l.extensions?.[0]?.exten ?? '', who: u ? `${u.firstname ?? ''} ${u.lastname ?? ''}`.trim() : 'Ligne libre',
+        lineId: l.id, deviceId: d?.id ?? null, fam: d ? (deviceInfo(d).dect ? 'sansfil' as const : 'fixe' as const) : null, ext: l.extensions?.[0]?.exten ?? '', who: u ? `${u.firstname ?? ''} ${u.lastname ?? ''}`.trim() : 'Ligne libre',
         userUuid: u?.uuid ?? null, model: d ? `${d.vendor ?? ''} ${d.model ?? ''}`.trim() || d.description || 'Modèle inconnu' : '', mac: d?.mac ?? '', ip: d?.ip ?? null, version: d?.version ?? null, st, detail,
         ...(d && deviceInfo(d).role === 'borne' ? { borne: { pos: l.position ?? null, used: used.get(d.id) ?? 0, max: deviceInfo(d).lines } } : {}),
       };

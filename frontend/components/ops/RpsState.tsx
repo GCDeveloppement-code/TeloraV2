@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, RefreshCw, Satellite, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Loader2, RefreshCw, Satellite, TriangleAlert } from '@/components/icons';
 import { api } from '@/lib/api';
 
 type Rps = { state: 'EN_COURS' | 'OK' | 'ERREUR' | 'NON_CONCERNE'; error: string | null; at: string | null; configured: boolean; sn: string | null };

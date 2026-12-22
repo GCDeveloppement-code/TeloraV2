@@ -5,7 +5,7 @@
 // - BorneSchema : fiche de la borne, en schéma (bases, borne, comptes, combinés, utilisateurs).
 //   On glisse une ligne libre sur un compte, on change un combiné, puis on enregistre.
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, Plus, Radio, RotateCcw, Smartphone, X } from 'lucide-react';
+import { Check, Loader2, Plus, Radio, RotateCcw, Smartphone, X } from '@/components/icons';
 import { api } from '@/lib/api';
 import type { Sync } from './ConfigState';
 import './borne.css';
@@ -53,13 +53,13 @@ export function BorneFields({ m, handsetModels, free, hs, bs, onHs, onBs }: { m:
   </>);
 }
 
-type View = { name: string; mac: string; lines: number; bases: number; ipui: boolean; dm: boolean; handsets: (HRow & Line & { n: number })[]; radio: BRow[]; free: Line[] };
+export type BorneView = { name: string; mac: string; lines: number; bases: number; ipui: boolean; dm: boolean; handsets: (HRow & Line & { n: number })[]; radio: BRow[]; free: Line[] };
 
 // Fiche de la borne, en schéma.
 // lineSt : état SIP de chaque ligne (ok, off...). sync : état d'envoi de la configuration de la borne.
 export function BorneSchema({ id, deviceId, say, onDone, lineSt = {}, sync }: { id: string; deviceId: string; say: (t: string) => void; onDone: () => void; lineSt?: Record<number, string>; sync?: Sync }) {
   const [cat, setCat] = useState<Model[]>([]);
-  const [v, setV] = useState<View | null>(null);
+  const [v, setV] = useState<BorneView | null>(null);
   const [hs, setHs] = useState<HRow[]>([]);
   const [bs, setBs] = useState<BRow[]>([]);
   const [edBases, setEdBases] = useState(false);
@@ -68,8 +68,8 @@ export function BorneSchema({ id, deviceId, say, onDone, lineSt = {}, sync }: { 
   const [fresh, setFresh] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const base = `/clients/${id}/devices/${deviceId}/borne`;
-  const load = (r: View) => { setV(r); setHs(r.handsets.map((h) => ({ model: h.model || 'W73H', ipui: h.ipui, lineId: h.lineId }))); setBs(r.radio.map((b) => ({ ...b }))); setEdBases(false); };
-  useEffect(() => { setV(null); api<View>(base).then(load).catch((e) => say(e.message)); }, [base]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = (r: BorneView) => { setV(r); setHs(r.handsets.map((h) => ({ model: h.model || 'W73H', ipui: h.ipui, lineId: h.lineId }))); setBs(r.radio.map((b) => ({ ...b }))); setEdBases(false); };
+  useEffect(() => { setV(null); api<BorneView>(base).then(load).catch((e) => say(e.message)); }, [base]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api<Model[]>(`/clients/${id}/devices/models`).then(setCat).catch(() => null); }, [id]);
   const brand = v?.name.split(' ')[0] ?? 'Yealink';
   const fromCat = cat.filter((m) => m.role === 'combine' && m.brand === brand).map((m) => m.model);
@@ -86,7 +86,7 @@ export function BorneSchema({ id, deviceId, say, onDone, lineSt = {}, sync }: { 
   const setB = (k: number, p: Partial<BRow>) => setBs(bs.map((b, i) => (i === k ? { ...b, ...p } : b)));
   async function save() {
     setBusy(true);
-    try { load(await api<View>(base, { method: 'PUT', body: { handsets: hs, bases: bs } })); say('Borne enregistrée : configuration envoyée, en attente de la borne'); onDone(); }
+    try { load(await api<BorneView>(base, { method: 'PUT', body: { handsets: hs, bases: bs } })); say('Borne enregistrée : configuration envoyée, en attente de la borne'); onDone(); }
     catch (e: any) { say(e.message); }
     setBusy(false);
   }

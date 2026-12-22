@@ -3,7 +3,7 @@
 // de modification : la page derrière ne bouge pas. Échap, la croix ou un clic sur le voile ferment.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X } from '@/components/icons';
 
 export function Sheet({ title, onClose, children, width = 560 }: { title: ReactNode; onClose: () => void; children: ReactNode; width?: number }) {
   const mark = useRef<HTMLSpanElement>(null);

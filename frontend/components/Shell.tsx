@@ -3,8 +3,9 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { clearCache } from '@/lib/cache';
+import { useDisplay } from './DisplayProvider';
 
-export interface Me { id: string; name: string; kind: 'GC' | 'PARTNER'; mfaPassed: boolean }
+export interface Me { id: string; name: string; kind: 'GC' | 'PARTNER'; mfaPassed: boolean; display?: unknown }
 export interface Partner { id: string; name: string; color: string; synapseId?: string | null; _count: { clients: number } }
 
 // La session est lue une seule fois, dans la mise en page commune aux écrans :
@@ -14,9 +15,10 @@ const MeCtx = createContext<Me | null>(null);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
+  const { adopt } = useDisplay();
   useEffect(() => {
-    api<Me>('/auth/me').then((m) => (m.mfaPassed ? setMe(m) : router.replace('/login?step=code'))).catch(() => router.replace('/login'));
-  }, [router]);
+    api<Me>('/auth/me').then((m) => { if (!m.mfaPassed) return router.replace('/login?step=code'); adopt(m.display); setMe(m); }).catch(() => router.replace('/login'));
+  }, [router, adopt]);
   return <MeCtx.Provider value={me}>{children}</MeCtx.Provider>;
 }
 
