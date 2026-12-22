@@ -451,7 +451,7 @@ with sync_playwright() as p:
     heads = [re.sub(r'\d+$', '', x).strip() for x in pg.locator('.lgh').all_inner_texts()]
     check(heads == ['À régler', 'Téléphones fixes'], f'la borne avec un combiné en panne est à régler, les fixes à part ({heads})')
     check(pg.locator('.lrow.nest').count() == 2, 'les combinés sont rangés sous leur borne')
-    pg.locator('.lrow', has_text='Accueil').click(); pg.wait_for_selector('.tel .tkl'); pg.wait_for_timeout(500)
+    pg.locator('.lrow', has_text='Dr Caillaud').click(); pg.wait_for_selector('.tel .tkl'); pg.wait_for_timeout(500)
     check(pg.locator('.tel .tkl').count() == 10 and pg.locator('.tel .tsc').count() == 1, f'fixe : écran et 10 touches du T54W ({pg.locator(".tel .tkl").count()})')
     shot('poste_fixe'); jour('poste_fixe_jour')
     pg.get_by_role('button', name='Régler ce poste').click(); pg.wait_for_selector('.pst-dlg'); pg.wait_for_timeout(400)
