@@ -98,3 +98,5 @@
 /* Bandeau plein : le badge reste lisible sur la couleur. */
 .app.app:is(.sk-couleurs,.sk-contraste) :is(.chd,.hdr) .mode{background:#fff;color:#16301f;border-color:#fff}
 .app.app:is(.sk-couleurs,.sk-contraste) :is(.chd,.hdr) .mode.m-d{color:#6a3300}
+/* Barre de publication détachée de l'en-tête : contour complet. Collée au défilement : haut plat. */
+.app.app.sk:not(.sc) .topst .pbar{border-top:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:18px}
