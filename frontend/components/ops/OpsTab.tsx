@@ -7,14 +7,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownLeft, ArrowUpRight, Ban, BookUser, Car, Cpu, FileText, Filter, Hash, Headphones, Loader2, Mail, Megaphone, Mic,
   Pause, Pencil, PhoneCall, PhoneIncoming, PhoneMissed, Play, Plus, RefreshCw, Route, Shield, ShieldAlert, Sparkles, UserRound, Users, Video, Wifi, X,
-} from 'lucide-react';
+} from '@/components/icons';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Keys } from './Keys';
 import { Presence } from './Presence';
 import { Help } from '@/components/Help';
 import { FEATURE_ADD, FEATURE_TAB, FeatureEditor, type FKind } from './FeatureEditor';
-import { LGroup, LHead, LP, LPhone, LRow, LSec } from '@/components/lp/ListPanel';
+import { LGroup, LHead, LP, LRow, LSec } from '@/components/lp/ListPanel';
 
 type P = { uuid: string | null; who: string; ext: string; st: string };
 const LIVE = ['live', 'sb', 'park', 'conf'];
@@ -39,7 +39,7 @@ function Person({ p, pk }: { p: P; pk?: string }) {
   return <span className="node t-user"><Av who={p.who} /><span className="nt">{pk && <span className="pk">{pk}</span>}<b>{p.who}</b>{p.ext && <small className="mono">{p.ext}</small>}</span>{p.st !== 'none' && <span className={`dot ${p.st}`} />}</span>;
 }
 
-export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: string; isGc: boolean; say: (t: string) => void; onPoste: (ext: string) => void }) {
+export function OpsTab({ tab, id, isGc, say, onPoste, keyFocus }: { keyFocus?: { uuid: string; pos: number } | null; tab: string; id: string; isGc: boolean; say: (t: string) => void; onPoste: (ext: string) => void }) {
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
@@ -108,7 +108,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
     const editing = !!(ed && cur && ed.fid === cid);
     return <LP panelKey={mk ? '__new' : editing ? `${cid}-ed` : cid} list={<>{ghost}{list}</>} panel={mk ? mk.node : editing ? edEl : o.panel(cur)} />;
   }
-  if (tab === 'keys') return <Keys id={id} say={say} />;
+  if (tab === 'keys') return <Keys id={id} say={say} focus={keyFocus} />;
   if (tab === 'pres') return <Presence id={id} say={say} />;
   if (err) return <>{head}<p className="err">{err}</p></>;
   if (!d) return <>{head}<p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p></>;
@@ -126,8 +126,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste }: { tab: string; id: strin
           panel: (x: any) => x.det ? (<>
             <LHead big={<span className="lic big"><Cpu size={21} /></span>} kind={`${x.det.model} · ${x.det.ip}`} title={<span className="mono">{x.det.mac}</span>} state={<span className="st"><span className="dot warn" />À attribuer</span>} />
             <div className="lbody">
-              <LSec wide><div className="lrowf"><LPhone ext="?" who="Non attribué" screen="En attente de configuration" />
-                <div className="hrow lasg" style={{ flex: 1, minWidth: 260 }}><span className="mono" hidden>{x.det.mac}</span>
+              <LSec wide><div className="lrowf"><div className="hrow lasg" style={{ flex: 1, minWidth: 260 }}><span className="mono" hidden>{x.det.mac}</span>
                   <label className="fl"><span>Attribuer à</span><select className="in" value={asg[x.det.id] ?? ''} onChange={(e) => setAsg({ ...asg, [x.det.id]: e.target.value })} aria-label={`Ligne pour le poste ${x.det.mac}`}>
                     <option value="">Choisir une ligne libre</option>{d.free.map((l: any) => <option key={l.lineId} value={l.lineId}>{l.ext} · {l.who}</option>)}</select></label>
                   <button className="btn pri" disabled={!asg[x.det.id] || !!busy} onClick={() => run('asg', `Poste ${x.det.mac} attribué`, () => api(`${base}/prov/assign`, { method: 'POST', body: { deviceId: x.det.id, lineId: Number(asg[x.det.id]) } }))}>{busy === 'asg' ? <Loader2 size={14} className="spin" /> : null}Attribuer</button>

@@ -3,7 +3,7 @@
 // de l'élément choisi s'ouvre dans le panneau de droite. Les données et les
 // actions viennent du moteur des services (V.sx), rien n'est dupliqué.
 import { useEffect, useState } from 'react';
-import { CalendarClock, Hash, ListOrdered, Music, Play, Plus, Search, Square, Users, Voicemail, Workflow } from 'lucide-react';
+import { CalendarClock, Hash, ListOrdered, Music, Play, Plus, Search, Square, Users, Voicemail, Workflow } from '@/components/icons';
 import { HorView, InspectorView, NumsView } from '@/components/services/views';
 import { LHead, LP, LRow } from './ListPanel';
 import './lp.css';

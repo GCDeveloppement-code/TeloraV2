@@ -3,7 +3,7 @@
 // renvoyer un lien d'accès, désactiver. Chaque action est tracée côté serveur.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, X } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/cache';
@@ -80,7 +80,7 @@ function Comptes() {
   return (
     <div className="sh scr">
       <AdminSide me={me} cur="comptes" onPal={openPal} />
-      <main className="main">
+      <main className="main" id="contenu" tabIndex={-1}>
         <div className="hdr"><div className="hrow">
           <div><h1>Comptes</h1></div>
           <label className="srch"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, adresse, partenaire" aria-label="Rechercher un compte" /></label>

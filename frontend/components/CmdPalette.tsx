@@ -2,7 +2,7 @@
 // Palette « Aller à » (Ctrl K) : un seul champ pour sauter vers un client,
 // une partie d'une fiche ou un poste. Clavier d'abord : flèches, Entrée, Échap.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search } from '@/components/icons';
 
 export interface CmdItem { kind: string; t: string; s?: string; go: () => void }
 

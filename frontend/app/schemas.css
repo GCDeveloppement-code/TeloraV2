@@ -116,7 +116,7 @@
 .sx-res.bad{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)}
 
 /* Vue liste */
-.sx-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px;align-items:start}
+.sx-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:16px;align-items:start}
 .sx-ls{border:1px solid var(--line);border-radius:var(--sxr);background:var(--sf);overflow:hidden}
 .sx-ls>header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
 .sx-ls>header h3{font-size:14px;font-weight:700}

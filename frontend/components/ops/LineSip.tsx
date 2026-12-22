@@ -5,7 +5,7 @@ import { ThemeNav } from './ThemeNav';
 // glisser-déposer, options PJSIP libres (liste blanche). Valeurs du modèle de la
 // ligne en grisé ; une valeur vide reprend celle du modèle.
 import { useEffect, useState } from 'react';
-import { AudioLines, Braces, ChevronDown, GripVertical, Loader2, Lock, MonitorSmartphone, Network, Plus, RotateCcw, Save, Search, Shield, Shuffle, Timer, Trash2, UserRound, X } from 'lucide-react';
+import { AudioLines, Braces, ChevronDown, GripVertical, Loader2, Lock, MonitorSmartphone, Network, Plus, RotateCcw, Save, Search, Shield, Shuffle, Timer, Trash2, UserRound, X } from '@/components/icons';
 import { api } from '@/lib/api';
 import { Ed, Lbl, useDrag } from './rk-ui';
 import { CODEC_L } from './TrunkEditor';

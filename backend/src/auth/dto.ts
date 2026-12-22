@@ -1,4 +1,4 @@
-import { IsEmail, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsString, Length, Matches, MaxLength } from 'class-validator';
 export class LoginDto {
   @IsEmail() @MaxLength(200) email: string;
   @IsString() @Length(1, 200) password: string;
@@ -11,4 +11,19 @@ export class InviteDto {
 }
 export class AcceptDto extends InviteDto {
   @IsString() @Length(12, 200, { message: 'Le mot de passe doit faire au moins 12 caractères' }) password: string;
+}
+
+// Affichage d'un compte : listes fermées, rien d'autre n'est gardé en base.
+export class DisplayDto {
+  @IsIn(['braise', 'couleurs', 'contraste', 'classique']) skin: string;
+  @IsIn(['pastilles', 'relief', 'pleines', 'lucide']) ico: string;
+  @IsIn(['jour', 'nuit', 'auto']) mode: string;
+  @IsIn([100, 112, 125]) txt: number;
+  @IsIn(['std', 'lisible']) font: string;
+  @IsBoolean() hc: boolean;
+  @IsBoolean() air: boolean;
+  @IsBoolean() under: boolean;
+  @IsBoolean() calm: boolean;
+  @IsBoolean() grand: boolean;
+  @IsBoolean() noico: boolean;
 }

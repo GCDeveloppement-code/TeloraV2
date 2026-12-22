@@ -4,7 +4,7 @@
 // avant « Publier ».
 import {
   BookUser, Clock, ExternalLink, Grid3x3, ListOrdered, Megaphone, PhoneIncoming, PhoneOff, Settings2, User, Users, Voicemail,
-} from 'lucide-react';
+} from '@/components/icons';
 import type { Drag, Fam, Ic, Path, SNode, SOut } from './types';
 
 export type Dest = { t: string; id?: string; num?: string; label?: string } | null;

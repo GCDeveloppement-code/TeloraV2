@@ -2,7 +2,7 @@
 // Fiche utilisateur, dans l'inspecteur : numéro présenté en sortie, e-mail et mobile.
 // Tout passe par le brouillon (setD du moteur) et part vers Wazo à la publication.
 import { useEffect, useRef, useState } from 'react';
-import { AtSign, EyeOff, Hash, PhoneOutgoing, Smartphone, Star } from 'lucide-react';
+import { AtSign, EyeOff, Hash, PhoneOutgoing, Smartphone, Star } from '@/components/icons';
 import { Help } from '@/components/Help';
 import type { UserLineVM } from '@/lib/user-line';
 import './user-line.css';

@@ -4,6 +4,7 @@
 // à côté du repère ; un clic dehors ou Échap le referme en recliquant ce bouton.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { zoomOf } from '@/lib/display';
 
 const GAP = 8, EDGE = 12;
 
@@ -36,8 +37,9 @@ export function Pop({ children, width = 520, onClose }: { children: ReactNode; w
       const a = findAnchor(mark.current?.parentElement ?? null);
       const b = box.current;
       if (!a || !b) return;
-      const r = a.getBoundingClientRect();
-      const vw = window.innerWidth, vh = window.innerHeight;
+      const z = zoomOf(a), q = a.getBoundingClientRect();
+      const r = { left: q.left / z, top: q.top / z, bottom: q.bottom / z, width: q.width / z };
+      const vw = window.innerWidth / z, vh = window.innerHeight / z;
       const w = Math.min(Math.max(width, r.width), vw - EDGE * 2);
       const l = Math.min(Math.max(EDGE, r.left), vw - w - EDGE);
       const h = b.scrollHeight;

@@ -1,6 +1,6 @@
 'use client';
 // Briques communes de la mise en page « liste + panneau ».
-import { Search } from 'lucide-react';
+import { Search } from '@/components/icons';
 import { hueOf, iniOf } from '@/components/services/engine';
 import './lp.css';
 
@@ -24,10 +24,10 @@ export function LGroup({ label, n }: { label: string; n?: number }) {
   return <p className="lgh">{label}{n != null && <b className="num">{n}</b>}</p>;
 }
 
-interface RowProps { on?: boolean; mod?: boolean; onClick: () => void; icon?: React.ReactNode; who?: string; title: React.ReactNode; sub?: React.ReactNode; subTone?: 'bad' | 'warn' | 'acc'; mono?: React.ReactNode; dot?: string; right?: React.ReactNode; i?: number }
-export function LRow({ on, mod, onClick, icon, who, title, sub, subTone, mono, dot, right, i = 0 }: RowProps) {
+interface RowProps { on?: boolean; mod?: boolean; nest?: boolean; onClick: () => void; icon?: React.ReactNode; who?: string; title: React.ReactNode; sub?: React.ReactNode; subTone?: 'bad' | 'warn' | 'acc'; mono?: React.ReactNode; dot?: string; right?: React.ReactNode; i?: number }
+export function LRow({ on, mod, nest, onClick, icon, who, title, sub, subTone, mono, dot, right, i = 0 }: RowProps) {
   return (
-    <button role="option" aria-selected={!!on} className={`lrow ${on ? 'on' : ''} ${mod ? 'mod' : ''}`} style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }} onClick={onClick}>
+    <button role="option" aria-selected={!!on} className={`lrow ${on ? 'on' : ''} ${mod ? 'mod' : ''} ${nest ? 'nest' : ''}`} style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }} onClick={onClick}>
       {who ? <span className={`av ${hueOf(who)}`}>{iniOf(who)}</span> : <span className="lic">{icon}</span>}
       <span className="ltx"><b>{title}</b>{sub != null && <small className={subTone ? `t-${subTone}` : ''}>{sub}</small>}</span>
       {right}
@@ -54,16 +54,5 @@ export function LSec({ label, children, wide, right }: { label?: string; childre
       {(label || right) && <div className="lsech">{label && <p className="lbl">{label}</p>}{right}</div>}
       {children}
     </section>
-  );
-}
-
-// Téléphone dessiné : écran (éteint, en appel) et touches de supervision.
-export function LPhone({ ext, who, screen, tone = '', keys = [] }: { ext: string; who: string; screen: string; tone?: '' | 'off' | 'call'; keys?: { l: string; st: string }[] }) {
-  return (
-    <div className="lphone">
-      <div className={`lscr ${tone}`}><span className="lscr-top"><span className="num">{ext}</span><span className="num">{new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span></span><b>{who}</b><span>{screen}</span></div>
-      {keys.length > 0 && <div className="lkeys">{keys.slice(0, 8).map((k, i) => <span key={i}><i className={`dot ${k.st}`} />{k.l}</span>)}</div>}
-      <div className="lpad">{Array.from({ length: 9 }, (_, i) => <span key={i} />)}</div>
-    </div>
   );
 }

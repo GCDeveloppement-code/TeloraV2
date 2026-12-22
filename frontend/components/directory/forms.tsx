@@ -3,7 +3,7 @@
 // comme en modification. Le serveur fait toutes les vérifications ; ici on
 // guide la saisie et on affiche son message s'il refuse.
 import { useState } from 'react';
-import { Building2, Check, Link2, Loader2, Plus } from 'lucide-react';
+import { Building2, Check, Link2, Loader2, Plus } from '@/components/icons';
 import { api } from '@/lib/api';
 import type { Partner } from '@/components/Shell';
 

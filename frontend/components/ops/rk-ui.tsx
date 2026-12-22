@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './features.css';
-import { X } from 'lucide-react';
+import { X } from '@/components/icons';
 import { Help } from '@/components/Help';
 
 export type Tr = any;

@@ -1,0 +1,102 @@
+/* Designs au choix (page Affichage) : Braise, Couleurs, Contraste, Classique. Seuls les couleurs et le
+   style changent ; la disposition est commune à tous (dernier bloc). --h1 et --h2 : couleurs de la rubrique. */
+.sk{--h1:#d42f45;--h2:#ff9a62}
+.hs-ov.sk,.sk [data-h=ov]{--h1:#d42f45;--h2:#ff9a62}
+.hs-users.sk,.sk [data-h=users]{--h1:#7434e0;--h2:#ff74b4}
+.hs-postes.sk,.sk [data-h=postes]{--h1:#c4380f;--h2:#ffab72}
+.hs-plan.sk,.sk [data-h=plan]{--h1:#c21f70;--h2:#ff8f70}
+.hs-sons.sk,.sk [data-h=sons]{--h1:#0b7f73;--h2:#5fdcb4}
+.hs-serv.sk,.sk [data-h=serv]{--h1:#9a2bb8;--h2:#ffa06b}
+.hs-sec.sk,.sk [data-h=sec]{--h1:#1d7a45;--h2:#8fdc8a}
+.hs-act.sk,.sk [data-h=act]{--h1:#5140d8;--h2:#b59bff}
+.hs-home.sk{--h1:#a01846;--h2:#ff8f62}
+/* Deux vraies couleurs dans chaque icône */
+.sk{--i2:var(--h2)}
+.sk .so{color:inherit}
+.sk .btn.pri,.sk .ub,.sk .cmdb,.sk .back,.sk .toast{--i2:currentColor}
+
+/* ---------- Couleurs ---------- */
+.app.app.sk-couleurs{--acc:var(--h1);--grad:linear-gradient(120deg,var(--h1),color-mix(in srgb,var(--h1) 45%,var(--h2)));--bg:color-mix(in srgb,var(--h1) 7%,#fff);--line:color-mix(in srgb,var(--h1) 15%,#fff);--hov:color-mix(in srgb,var(--h1) 10%,#fff);--lp-accp:color-mix(in srgb,var(--h1) 14%,#fff);--lp-acct:var(--h1);background:var(--bg)!important}
+.app.app.night.sk-couleurs{--acc:color-mix(in srgb,var(--h1) 45%,var(--h2));--bg:color-mix(in srgb,var(--h1) 13%,#07060b);--sf:color-mix(in srgb,var(--h1) 17%,#100d16);--line:color-mix(in srgb,var(--h1) 34%,#17131f);--hov:color-mix(in srgb,var(--h1) 28%,#120e18);--lp-accp:color-mix(in srgb,var(--h1) 38%,#120e18);--lp-acct:var(--h2)}
+.app.app.sk-couleurs{--grad2:linear-gradient(120deg,var(--h1),color-mix(in srgb,var(--h1) 84%,var(--h2)))}.app.app.sk-braise{--grad2:linear-gradient(110deg,#8d1546,#d5313e)}
+.app.app.sk-couleurs .btn,.app.app.sk-couleurs .chip,.app.app.sk-couleurs .so{transition:background .2s,color .2s}
+.app.app.sk-couleurs .btn:not(.pri):not(.clbtn):not(.dang) .so,.app.app.sk-couleurs .mut .so,.app.app.sk-couleurs .sbn2 .so{color:var(--acc)}
+.app.app:is(.sk-couleurs,.sk-braise) .btn.pri{background:var(--grad2)}
+.app.app.sk-couleurs .chd,.app.app.sk-couleurs .hdr{background:var(--grad)!important;color:#fff;border:0;overflow:hidden!important;backdrop-filter:none}
+.app.app.sk-couleurs .chd h1,.app.app.sk-couleurs .hdr h1{color:#fff}
+.app.app.sk-couleurs .chd .chi,.app.app.sk-couleurs .chd .chi b,.app.app.sk-couleurs .hdr p{color:#fff}
+.app.app.sk-couleurs .chd .dot,.sk-contraste .chd .dot{box-shadow:0 0 0 2px #fff}
+.app.app.sk-couleurs .chd>*,.app.app.sk-couleurs .hdr>*{position:relative;z-index:1}
+.app.app.sk-couleurs .cacts .btn{background:#fff;border-color:#fff;color:#1b1420}.app.app.sk-couleurs .cacts .btn.clbtn{background:#1b0f1f;border-color:#1b0f1f;color:#fff}.app.app.sk-couleurs .cacts .btn.clbtn .so{color:#fff}.app.app.sk-couleurs .cacts .btn .so{color:var(--h1)}
+
+.app.app.sk-couleurs .rail .mi{color:#efe6f2;border-radius:12px}
+.app.app.sk-couleurs .rail .mi>svg{border-radius:9px;background:linear-gradient(140deg,color-mix(in srgb,var(--h1) 88%,#fff),color-mix(in srgb,var(--h1) 40%,var(--h2)));color:#fff!important;--i2:rgba(255,255,255,.62)}
+.app.app.sk-couleurs .rail .mi.on{background:#fff!important;color:#1b1420!important;box-shadow:none}
+.app.app.sk-couleurs .side .sp.on{background:#fff!important;color:#1b1420!important;box-shadow:none}.app.app.sk-couleurs .side .sp.on *{color:inherit}.app.app.sk-couleurs .side .sp.on .mg,.app.app.sk-couleurs .side .sp.on svg{color:#fff}.app.app.sk-couleurs .side .sp.on svg{color:var(--h1)!important}
+.app.app.sk-couleurs .sbn2{background:var(--sf);box-shadow:0 1px 0 var(--line)}.app.app.sk-couleurs .sbn2 .sbp{background:var(--grad2);box-shadow:none}.app.app.sk-couleurs .sbn2 button.on{color:#fff}
+.app.app.sk-couleurs .lrow.on{background:var(--grad2)!important;color:#fff;box-shadow:none}.app.app.sk-couleurs .lrow.on *{color:#fff}.app.app.sk-couleurs .lrow.on::before{display:none}.app.app.sk-couleurs .lrow.on .lic,.app.app.sk-couleurs .lrow.on .av{background:rgba(255,255,255,.22);--i2:rgba(255,255,255,.65)}.app.app.sk-couleurs .lrow.on .dot{box-shadow:0 0 0 2px #fff}
+.app.app.sk-couleurs .lic{background:var(--lp-accp);color:var(--acc)}
+.app.app.sk-couleurs .lph{background:color-mix(in srgb,var(--h2) 26%,var(--sf))!important}.app.app.sk-couleurs .lph .lic.big{background:var(--grad);color:#fff;--i2:rgba(255,255,255,.65)}
+.app.app.sk-couleurs .chip.on{background:var(--h1);border-color:var(--h1);color:#fff}.app.app.sk-couleurs .chip.on .so{color:#fff;--i2:rgba(255,255,255,.65)}
+.app.app.sk-couleurs .ovc{border:0;color:#fff;background:linear-gradient(140deg,var(--a),var(--b))}.app.app.sk-couleurs .ovc *{color:#fff!important}
+.sk-couleurs .ovc:nth-child(1){--a:#0b7f73;--b:#149c78}.sk-couleurs .ovc:nth-child(2){--a:#6a2fd6;--b:#a046dc}.sk-couleurs .ovc:nth-child(3){--a:#c21f70;--b:#dd4a6c}.sk-couleurs .ovc:nth-child(4){--a:#b92a22;--b:#d9501c}
+.app.app.sk-couleurs .notei{border-style:solid;border-color:transparent;background:color-mix(in srgb,var(--h2) 30%,var(--sf))}
+
+/* ---------- Braise ---------- */
+.app.app.sk-braise{--h1:#ff5a4c;--h2:#ffb184;--grad:linear-gradient(115deg,#8d1546,#dd3340 52%,#ff8a54)}
+.app.app.sk-braise [data-h]{--h1:#ff6b5c;--h2:#ffc09a}
+.app.app.night.sk-braise{--bg:#14060f;--sf:#251020;--ink:#fff4ee;--mute:#d6b3b6;--line:#4c2438;--hov:#3a182d;--acc:#ff7a62;--lp-accp:#561a35;--lp-acct:#ffb99a}
+.app.app.sk-braise:not(.night){--bg:#ffefe8;--sf:#fffaf7;--line:#f3cfc2;--hov:#ffe3d8;--mute:#6f434b;--lp-accp:#ffd9ca;--lp-acct:#a01846;--acc:#b8263b;--h1:#c22a3f;--h2:#ff9a6a}
+.app.app.night.sk-braise .cm,.app.app.night.sk-braise .main{background:radial-gradient(900px 620px at 100% 0,rgba(255,106,62,.5),transparent 68%),radial-gradient(1000px 760px at 72% 108%,rgba(196,32,84,.52),transparent 70%),radial-gradient(700px 600px at 0 60%,rgba(108,20,92,.6),transparent 70%),#14060f;background-attachment:fixed}
+.app.app.sk-braise:not(.night) .cm,.app.app.sk-braise:not(.night) .main{background:radial-gradient(900px 620px at 100% 0,rgba(255,138,84,.55),transparent 68%),radial-gradient(900px 700px at 60% 110%,rgba(255,104,122,.3),transparent 70%),#ffefe8;background-attachment:fixed}
+.app.app.sk-braise .chd,.app.app.sk-braise .hdr{background:transparent!important;border:0;backdrop-filter:blur(18px)}
+.app.app.sk-braise .rail,.app.app.sk-braise .side{background:linear-gradient(185deg,#5f1240,#2a0a26 48%,#14060f)!important;border-color:rgba(255,150,120,.18)!important}.app.app.sk-braise .rail .mi>svg{color:var(--h1)}
+.app.app.sk-braise .rail .mi.on,.app.app.sk-braise .side .sp.on{background:var(--grad2)!important;box-shadow:0 10px 26px -10px rgba(255,90,70,.8)}.app.app.sk-braise .rail .mi.on>svg,.app.app.sk-braise .side .sp.on>svg{color:#fff!important;--i2:#ffd8c4}
+.app.app.sk-braise .lrow.on{background:var(--grad2)!important;color:#fff;box-shadow:0 12px 28px -14px rgba(255,90,70,.9)}.app.app.sk-braise .lrow.on *{color:#fff}.app.app.sk-braise .lrow.on::before{display:none}.app.app.sk-braise .lrow.on .lic,.app.app.sk-braise .lrow.on .av{background:rgba(255,255,255,.2)}.app.app.sk-braise .lrow.on .dot{box-shadow:0 0 0 2px #fff}
+.app.app.sk-braise .lic,.app.app.sk-braise .btn:not(.pri) .so,.app.app.sk-braise .mut .so{color:var(--h1)}
+.app.app.sk-braise .lph{background:linear-gradient(100deg,color-mix(in srgb,#dd3340 42%,var(--sf)),var(--sf) 80%)!important}.app.app.sk-braise .ovc:first-child{background:var(--grad);border-color:transparent}.app.app.sk-braise .ovc:first-child *{color:#fff!important}.app.app.sk-braise .ovs{color:var(--mute)}
+.app.app.sk-braise .sbn2 .sbp{background:var(--grad2)}.app.app.sk-braise .sbn2 button.on{color:#fff}
+.app.app.sk-braise .chip.on{background:var(--grad2);border-color:transparent;color:#fff}
+
+/* ---------- Contraste ---------- */
+.app.app.sk-contraste{--h1:#0c0c0f;--h2:#f0383f;--acc:#d3222e;--bg:#fff;--sf:#fff;--ink:#0c0c0f;--mute:#4b4a52;--line:#0c0c0f;--hov:#ffe4e1;--grad:linear-gradient(#e02b36,#e02b36);--lp-accp:#ffd3cf;--lp-acct:#0c0c0f;--lp-sf2:#f1f0f3}
+.app.app.sk-contraste [data-h]{--h1:#fff;--h2:#ff4a4f}
+.app.app.night.sk-contraste{--h1:#fff;--h2:#ff4a4f;--acc:#ff5a5c;--bg:#08080a;--sf:#08080a;--ink:#fff;--mute:#bdbcc5;--line:#6b6a75;--hov:#2a1115;--lp-accp:#5a1218;--lp-acct:#fff;--lp-sf2:#1b1b20}
+.app.app.sk-contraste *{border-radius:3px}.app.app.sk-contraste :is(.dot,.av,.swo,.swo i,.mbad,.n,.sun){border-radius:999px}
+.app.app.sk-contraste .cm,.app.app.sk-contraste .main{background:var(--bg)}.app.app.sk-contraste .cm::before,.app.app.sk-contraste .main::before{display:none}
+.app.app.sk-contraste .chd,.app.app.sk-contraste .hdr{background:#e02b36!important;color:#fff;border:0;backdrop-filter:none}
+.app.app.sk-contraste .chd h1,.app.app.sk-contraste .hdr h1{color:#fff}
+.app.app.sk-contraste .chd .chi,.app.app.sk-contraste .chd .chi b,.app.app.sk-contraste .hdr p{color:#fff}
+.app.app.sk-contraste .cacts .btn{background:#0c0c0f;border-color:#0c0c0f;color:#fff;--i2:#ff6b6b}.app.app.sk-contraste .cacts .btn.clbtn{background:#fff;color:#0c0c0f;border-color:#fff}
+.app.app.sk-contraste .rail,.app.app.sk-contraste .side{background:#0c0c0f!important;border:0!important}.app.app.sk-contraste .rail::before,.app.app.sk-contraste .side::before,.app.app.sk-contraste .rail::after,.app.app.sk-contraste .side::after{display:none}
+.app.app.sk-contraste .rail .mi{color:#fff}.app.app.sk-contraste .rail .mi>svg{color:var(--h1)}
+.app.app.sk-contraste .rail .mi.on,.app.app.sk-contraste .side .sp.on{background:#fff!important;color:#0c0c0f!important;box-shadow:none;--h1:#0c0c0f}.app.app.sk-contraste .side .sp.on :is(span,.n,svg){color:#0c0c0f}.app.app.sk-contraste .side .sp.on .mg{color:#fff}.app.app.sk-contraste .rail .mi.on>svg{color:#0c0c0f!important}
+.app.app.sk-contraste :is(.ovc,.ovp,.llist,.lpan,.mcard,.mtabw,.in,.srch,.sbn2,.pbq){border-color:var(--line);box-shadow:inset 0 0 0 1px var(--line)}.app.app.sk-contraste .ovc:first-child{background:#0c0c0f;border-color:#0c0c0f}.app.app.sk-contraste .ovc:first-child *{color:#fff!important}.app.app.sk-contraste .ovc:last-child{background:#e02b36;border-color:#e02b36}.app.app.sk-contraste .ovc:last-child *{color:#fff!important}
+.app.app.sk-contraste .lrow.on{background:#0c0c0f!important;color:#fff;box-shadow:none}.app.app.sk-contraste .lrow.on *{color:#fff}.app.app.sk-contraste .lrow.on::before{display:none}.app.app.sk-contraste .lrow.on .lic,.app.app.sk-contraste .lrow.on .av{background:#e02b36;--i2:#ffd3cf}.app.app.night.sk-contraste .lrow.on{background:#e02b36!important}
+.app.app.sk-contraste .lph{background:var(--lp-accp)!important;border-bottom:1px solid var(--line)}
+.app.app.sk-contraste .sbn2{background:none}.app.app.sk-contraste .sbn2 .sbp{background:var(--ink)}.app.app.sk-contraste .sbn2 button.on{color:var(--bg)}
+.app.app.sk-contraste .chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+
+.app.app.sk-contraste .tkd{border-radius:50%}
+@media (max-width:860px){.app.app .rail,.app.app .side{-webkit-mask-image:none;mask-image:none}}
+.app.app.sk:is(.ico-pleines,.ico-lucide) :is(.rail .mi:not(.on)>svg,.btn:not(.pri) .so,.mut .so,.lic){color:color-mix(in srgb,var(--ink) 88%,transparent)}.app.app.sk:is(.ico-pleines,.ico-lucide) .rail .mi:not(.on)>svg{color:#f3dcd8}
+.app.app.sk.ico-relief :is(.mi.on,.lrow.on,.chip.on,.btn.pri,.pbn.on) .so{filter:brightness(0) invert(1)}
+.app.app.sk.ico-pastilles .rail .mi>svg,.app.app.sk.ico-pastilles .lic{--t1:#ff9a62;--t2:#d92f48;background:linear-gradient(150deg,var(--t1),var(--t2))!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 5px 12px -5px rgba(0,0,0,.65);border:0}
+.app.app.sk.ico-pastilles .rail .mi>svg{border-radius:9px}
+.app.app.sk.ico-pastilles .rail .mi:nth-of-type(3n+2)>svg{--t1:#ff7f8e;--t2:#a81a5c}
+.app.app.sk.ico-pastilles .rail .mi:nth-of-type(3n)>svg{--t1:#ffc06a;--t2:#e0532f}
+.app.app.sk.ico-pastilles .rail .mi.on>svg,.app.app.sk.ico-pastilles .lrow.on .lic{background:#fff!important;color:#b81f45!important}.app.app.sk.ico-pastilles .lrow.on .lic *{color:#b81f45}
+.app.app.sk.ico-pastilles :is(.btn:not(.pri) .so,.mut .so){color:color-mix(in srgb,var(--ink) 88%,transparent)}
+
+/* Une seule disposition : tailles et espacements identiques dans tous les designs et avec toutes les icônes */
+.app.app.sk :is(.chd,.hdr){padding-top:32px;padding-bottom:22px;border:0;border-bottom:1px solid transparent}
+.app.app.sk :is(.chd,.hdr) h1{font-size:42px;line-height:46px;font-weight:700}.app.app.sk.sc :is(.chd,.hdr) h1{font-size:28px;line-height:34px}
+.app.app.sk .rail .mi{height:42px;gap:11px;padding:0 9px;font-weight:550;border:0}.app.app.sk .rail .mi>svg{width:29px;height:29px;padding:4px;border-radius:9px;flex:none}.app.app.sk.ico-pastilles .rail .mi>svg,.app.app.sk-couleurs .rail .mi>svg{padding:6px}.app.app.sk.ico-relief .rail .mi>svg{padding:2px}
+.app.app.sk .ovc{min-height:150px;justify-content:space-between;border:1px solid transparent}.app.app.sk:is(.sk-braise,.sk-contraste,.sk-classique) .ovc{border-color:var(--line)}.app.app.sk .ovc b{font-size:46px;line-height:52px;font-family:var(--fd);font-weight:700}
+.app.app.sk .lph{border-bottom:1px solid var(--line)}.app.app.sk .lpt{font-size:26px;line-height:31px;font-weight:650}
+@media (max-width:860px){.app.app.sk :is(.chd,.hdr) h1{font-size:32px;line-height:38px}}
+/* Bandeau plein : le badge reste lisible sur la couleur. */
+.app.app:is(.sk-couleurs,.sk-contraste) :is(.chd,.hdr) .mode{background:#fff;color:#16301f;border-color:#fff}
+.app.app:is(.sk-couleurs,.sk-contraste) :is(.chd,.hdr) .mode.m-d{color:#6a3300}
+/* Barre de publication détachée de l'en-tête : contour complet. Collée au défilement : haut plat. */
+.app.app.sk:not(.sc) .topst .pbar{border-top:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:18px}

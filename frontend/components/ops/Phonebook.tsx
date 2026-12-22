@@ -3,7 +3,7 @@
 // CSV. Chaque annuaire est visible sur les postes (touche Annuaire) et sert à
 // afficher le nom de l'appelant sur les appels entrants.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookUser, Download, Loader2, Pencil, Phone, Plus, Search, Smartphone, Trash2, Upload, Users, X } from 'lucide-react';
+import { BookUser, Download, Loader2, Pencil, Phone, Plus, Search, Smartphone, Trash2, Upload, Users, X } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';

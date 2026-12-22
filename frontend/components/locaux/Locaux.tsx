@@ -11,7 +11,7 @@ import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import {
   Box, Building2, Check, Crosshair, Eye, Hand, ImagePlus, Layers, Loader2, LocateFixed, Map as MapIcon, Minus, MousePointer2, Move,
   Pentagon, Phone, Plus, RotateCcw, RotateCw, Search, Square, Trash2, TriangleAlert, X,
-} from 'lucide-react';
+} from '@/components/icons';
 import { api } from '@/lib/api';
 import { Help } from '@/components/Help';
 import {

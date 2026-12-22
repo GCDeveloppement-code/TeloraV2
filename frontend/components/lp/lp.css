@@ -55,7 +55,7 @@
 .app.app .lped{margin:0;animation:none}
 .app.app .lped>.edw .edp{border:0;border-radius:0;box-shadow:none;background:none}
 .app.app .lped>.edw .edh{display:none}
-.app.app .lped>.edw .edb{grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:0 26px;padding:4px 24px 18px}
+.app.app .lped>.edw .edb{grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:0 26px;padding:4px 24px 18px}
 .app.app .lped .eds{border-bottom:0;padding:14px 0 6px}
 .app.app .lped .eds h3{font-size:12px;font-weight:600;color:var(--mute);margin:0 0 8px}
 .app.app .lped .seg{position:relative;display:flex;padding:3px;border-radius:11px;background:var(--bg);border:1px solid var(--line)}
@@ -78,7 +78,7 @@
 /* briques génériques */
 .app.app .lgh{margin:8px 12px 4px;font-size:12px;font-weight:600;color:var(--mute);display:flex;gap:6px}.app.app .lgh b{color:var(--ink)}
 .app.app .ltx small.t-bad{color:var(--bad)}.app.app .ltx small.t-warn{color:var(--warn)}.app.app .ltx small.t-acc{color:var(--lp-acct)}
-.app.app .lbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:18px 26px;padding:18px 24px 22px;align-items:start}
+.app.app .lbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:18px 26px;padding:18px 24px 22px;align-items:start}
 .app.app .lsec2{min-width:0;display:flex;flex-direction:column;gap:10px}
 .app.app .lsec2.wide{grid-column:1/-1}
 .app.app .lrowf{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
@@ -86,16 +86,6 @@
 .app.app .lkv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px;font-size:13.5px;margin:0}
 .app.app .lkv dt{color:var(--mute);white-space:nowrap}.app.app .lkv dd{margin:0;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* poste dessiné */
-.app.app .lphone{width:220px;flex:none;padding:14px;border-radius:22px;background:linear-gradient(160deg,#211d2b,#121019);border:1px solid #2f2a3b;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 20px 40px -20px rgba(0,0,0,.8);color:#e9ebf1;animation:up .45s cubic-bezier(.2,.8,.2,1) both}
-.app.app .lscr{height:86px;border-radius:10px;background:linear-gradient(180deg,#0e1a24,#0a1118);border:1px solid #1d2a36;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:11px;color:#9fd3ff;overflow:hidden}
-.app.app .lscr b{font-size:13px;color:#e6f4ff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.app.app .lscr-top{display:flex;justify-content:space-between}
-.app.app .lscr.off{background:#0b0b0e;color:#4a4458}.app.app .lscr.off b{color:#6a6478}
-.app.app .lscr.call{background:linear-gradient(180deg,#24101a,#12080d);color:#ffb3a8;border-color:#3a1a24}
-.app.app .lkeys{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}
-.app.app .lkeys span{height:22px;display:flex;align-items:center;gap:6px;padding:0 7px;border-radius:6px;background:#1a1722;font-size:10.5px;color:#b1afbf;white-space:nowrap;overflow:hidden}
-.app.app .lkeys .dot{width:6px;height:6px}
-.app.app .lpad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:10px}.app.app .lpad span{height:12px;border-radius:4px;background:#1a1722}
 .app.app .lpan .drawer,.app.app .lpan .pcard{position:static;box-shadow:none;border:0;background:none;width:auto;max-height:none;animation:none;padding:0}
 @media (max-width:760px){.app.app .lbody{grid-template-columns:1fr;padding:14px}}
 .app.app .lmems{display:flex;flex-direction:column;gap:6px}
@@ -125,3 +115,6 @@
 .app.app .lhor .hset{display:none}
 .app.app .lpan .diffs{display:flex;flex-direction:column;gap:6px}
 .app.app .lpan .df{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
+/* Titre toujours lisible : l'état passe dessous quand la place manque (texte agrandi, petit écran). */
+.app.app .lph{flex-wrap:wrap}.app.app .lph>.ltx{flex:1 1 180px;min-width:0}.app.app .lpt{overflow-wrap:anywhere}
+@media (max-width:760px){.app.app .lwrap{align-items:stretch}.app.app .pcards .pvlt{flex:1 1 240px}}

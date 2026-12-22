@@ -1,6 +1,6 @@
 // Badge commun : ce qui part dans le brouillon (à publier) ou ce qui s'applique
 // tout de suite dans Wazo. Même badge partout dans Telora.
-import { PenLine, Zap } from 'lucide-react';
+import { PenLine, Zap } from '@/components/icons';
 
 export type ModeK = 'd' | 'i';
 const T: Record<ModeK, { l: string; t: string }> = {

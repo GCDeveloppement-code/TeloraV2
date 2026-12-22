@@ -28,7 +28,7 @@ export class SessionGuard implements CanActivate {
     if (now - s.lastSeenAt.getTime() > 60_000) {
       await this.prisma.session.update({ where: { id: s.id }, data: { lastSeenAt: new Date() } });
     }
-    req.user = { id: s.user.id, name: s.user.name, email: s.user.email, kind: s.user.kind, partnerId: s.user.partnerId, sessionId: s.id, mfaPassed: s.mfaPassed };
+    req.user = { id: s.user.id, name: s.user.name, email: s.user.email, kind: s.user.kind, partnerId: s.user.partnerId, sessionId: s.id, mfaPassed: s.mfaPassed, display: s.user.display ?? null };
     return true;
   }
 }

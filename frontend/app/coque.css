@@ -81,7 +81,7 @@
 .app.app .vog{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 .app.app .recg{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:18px;align-items:stretch}
 .app.app .recg>.node{width:auto;max-width:none;margin:0}
-.app.app .pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:14px;margin-bottom:16px;align-items:start}
+.app.app .pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:14px;margin-bottom:16px;align-items:start}
 .app.app .pcards>*{margin:0!important}
 @media (min-width:1100px){
   .app.app.app .lbody{display:block;columns:2 380px;column-gap:26px}

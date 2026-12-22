@@ -16,6 +16,8 @@ type Ctx = { c: { id: string; wazoTenantUuid: string }; t: string; user: AuthUse
 type Raw = { blf?: boolean; label?: string | null; inherited?: boolean; destination?: any };
 const full = (u: any) => `${u?.firstname ?? ''} ${u?.lastname ?? ''}`.trim() || 'Sans nom';
 const bad = (m: string) => new BadRequestException(m);
+// Une personne peut avoir un téléphone fixe et un combiné : les touches sont celles du fixe.
+const posteOf = (l: Poste[], uuid: string) => { const mine = l.filter((q) => q.userUuid === uuid); return mine.find((q) => q.deviceId && !phoneInfo(q.model).dect) ?? mine[0]; };
 
 @Injectable()
 export class FunckeysService {
@@ -35,7 +37,7 @@ export class FunckeysService {
   }
   // Un combiné sans fil n'a pas de touches programmables : on ne touche à rien, les collègues vont dans l'annuaire.
   private async noDect(x: Ctx, uuid: string) {
-    const p = (await this.clients.postes(x.user, x.c.id).catch(() => [] as Poste[])).find((q) => q.userUuid === uuid);
+    const p = posteOf(await this.clients.postes(x.user, x.c.id).catch(() => [] as Poste[]), uuid);
     if (p && !p.deviceId) throw bad('Aucun téléphone associé à ce poste : associe d’abord un téléphone');
     if (phoneInfo(p?.model).dect) throw bad('Un combiné sans fil n’a pas de touches de supervision : ajoute les collègues à l’annuaire du combiné');
   }
@@ -46,7 +48,7 @@ export class FunckeysService {
   private async pushNative(x: Ctx, uuid: string): Promise<{ etat: string; detail?: string }> {
     try {
       const [users, postes] = await Promise.all([this.items('/confd/1.1/users?recurse=false', x.t), this.clients.postes(x.user, x.c.id).catch(() => [] as Poste[])]);
-      const me = users.find((u) => u.uuid === uuid); const p = postes.find((q) => q.userUuid === uuid);
+      const me = users.find((u) => u.uuid === uuid); const p = posteOf(postes, uuid);
       if (!me || !p?.deviceId) return { etat: 'sans-objet', detail: 'Aucun poste physique' };
       const info = phoneInfo(p.model);
       if (!info.native) return { etat: 'sans-objet' };
@@ -72,7 +74,7 @@ export class FunckeysService {
 
   async isDect(user: AuthUser, id: string, uuid: string) {
     const postes = await this.clients.postes(user, id).catch(() => [] as Poste[]);
-    return phoneInfo(postes.find((q) => q.userUuid === uuid)?.model).dect;
+    return phoneInfo(posteOf(postes, uuid)?.model).dect;
   }
 
   private checkPos(pos: number) { if (!Number.isInteger(pos) || pos < 1 || pos > MAX_POS) throw bad(`Position de touche entre 1 et ${MAX_POS}`); }
@@ -122,10 +124,10 @@ export class FunckeysService {
 
   private async render(x: Ctx, uuid: string | null) {
     const [users, postes] = await Promise.all([this.items('/confd/1.1/users?recurse=false', x.t), this.clients.postes(x.user, x.c.id).catch(() => [] as Poste[])]);
-    const P = new Map<string, Poste>(); for (const p of postes) if (p.userUuid && !P.has(p.userUuid)) P.set(p.userUuid, p);
+    const P = new Map<string, Poste>(); for (const p of postes) if (p.userUuid && !P.has(p.userUuid)) P.set(p.userUuid, posteOf(postes, p.userUuid));
     const withLine = users.filter((u) => P.has(u.uuid)).sort((a, b) => P.get(a.uuid)!.ext.localeCompare(P.get(b.uuid)!.ext, 'fr', { numeric: true }));
-    const choices = withLine.map((u) => ({ uuid: u.uuid, who: full(u), ext: P.get(u.uuid)!.ext }));
-    const me = (uuid && users.find((u) => u.uuid === uuid)) || withLine[0];
+    const choices = withLine.map((u) => ({ uuid: u.uuid, who: full(u), ext: P.get(u.uuid)!.ext, dect: phoneInfo(P.get(u.uuid)!.model).dect }));
+    const me = (uuid && users.find((u) => u.uuid === uuid)) || withLine.find((u) => !phoneInfo(P.get(u.uuid)!.model).dect) || withLine[0];
     if (!me) return { choices, sel: null, keys: [], refs: null, phone: null, max: MAX_POS, labelMax: LABEL_MAX };
     const [cur, refs] = await Promise.all([this.current(x, me.uuid), this.refs(x, users, me, P)]);
     const uuidOfId = new Map(users.map((u) => [u.id, u.uuid]));

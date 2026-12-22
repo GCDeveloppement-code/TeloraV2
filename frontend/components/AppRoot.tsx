@@ -1,26 +1,22 @@
 'use client';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
-import { THEME_COOKIE, type Pal } from '@/lib/theme';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Moon, Sun } from '@/components/icons';
+import { displayCls } from '@/lib/display';
+import { useDisplay } from './DisplayProvider';
 
-interface Theme { night: boolean; pal: Pal; pview: boolean; setNight: (v: boolean) => void; setPal: (p: Pal) => void; setPview: (v: boolean) => void }
+interface Theme { night: boolean; pview: boolean; setPview: (v: boolean) => void; setSec: (s: string) => void }
 const Ctx = createContext<Theme | null>(null);
 export const useTheme = () => useContext(Ctx)!;
-
-function read<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } }
-function write(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
-
-// Racine visuelle : reprend la classe `.app` de la maquette (thème, palette,
-// vue partenaire). Les préférences restent dans le navigateur de chacun.
-// Le thème vit aussi dans un cookie : le serveur rend directement le bon thème,
-// sans éclair au chargement ni écart à l'hydratation.
-function remember(night: boolean, pal: Pal) {
-  try { document.cookie = `${THEME_COOKIE}=${night ? 'night' : 'day'}.${pal}; path=/; max-age=31536000; samesite=lax`; } catch { /* cookies refusés */ }
+// Rubrique ouverte : le design « Couleurs » donne sa couleur à chaque rubrique.
+export function useSec(sec: string) {
+  const { setSec } = useTheme();
+  useLayoutEffect(() => { setSec(sec); return () => setSec('home'); }, [sec, setSec]);
 }
 
-export function AppRoot({ children, extra = '', initial }: { children: React.ReactNode; extra?: string; initial?: { night: boolean; pal: Pal } | null }) {
-  const [night, setN] = useState(initial?.night ?? true);
-  const [pal, setP] = useState<Pal>(initial?.pal ?? 'amber');
+// Racine visuelle : design, jour ou nuit, options de lecture et vue partenaire.
+export function AppRoot({ children, extra = '' }: { children: React.ReactNode; extra?: string }) {
+  const { d, night } = useDisplay();
+  const [sec, setSec] = useState('home');
   const [pview, setPview] = useState(false);
   const [sc, setSc] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -36,7 +32,7 @@ export function AppRoot({ children, extra = '', initial }: { children: React.Rea
       const hd = el.querySelector<HTMLElement>('.chd, .hdr'), pb = el.querySelector<HTMLElement>('.topst');
       const h = hd ? hd.offsetHeight : 0, p = pb && pb.offsetHeight ? pb.offsetHeight + 4 : 0;
       el.style.setProperty('--chdh', `${h}px`); el.style.setProperty('--stk', `${h + p}px`);
-      document.documentElement.style.scrollPaddingTop = `${h + p + 12}px`;
+      document.documentElement.style.scrollPaddingTop = `${(h + p + 12) * (Number(el.style.getPropertyValue('--z')) || 1)}px`;
       const now = [hd, pb].filter(Boolean) as Element[];
       if (now.some((x, i) => x !== seen[i]) || now.length !== seen.length) { ro.disconnect(); now.forEach((x) => ro.observe(x)); seen = now; }
     };
@@ -45,24 +41,21 @@ export function AppRoot({ children, extra = '', initial }: { children: React.Rea
     measure();
     return () => { window.removeEventListener('scroll', onScroll); mo.disconnect(); ro.disconnect(); cancelAnimationFrame(raf); };
   }, []);
-  useEffect(() => {
-    if (initial) return;
-    const n = read('telora.night', true), p = read<Pal>('telora.pal', 'amber');
-    setN(n); setP(p); remember(n, p);
-  }, [initial]);
-  const setNight = (v: boolean) => { setN(v); write('telora.night', v); remember(v, pal); };
-  const setPal = (p: Pal) => { setP(p); write('telora.pal', p); remember(night, p); };
   return (
-    <Ctx.Provider value={{ night, pal, pview, setNight, setPal, setPview }}>
-      <div ref={root} className={`app pal-${pal} ${night ? 'night' : 'day'} ${pview ? 'pview' : ''} ${sc ? 'sc' : ''} ${extra}`}>{children}</div>
+    <Ctx.Provider value={{ night, pview, setPview, setSec }}>
+      <div ref={root} className={`app pal-amber ${night ? 'night' : 'day'} ${displayCls(d)} hs-${sec} ${pview ? 'pview' : ''} ${sc ? 'sc' : ''} ${extra}`}
+        style={d.txt > 100 ? ({ zoom: d.txt / 100, '--z': d.txt / 100 } as React.CSSProperties) : undefined}>
+        <a className="skip" href="#contenu">Aller au contenu</a>
+        {children}
+      </div>
     </Ctx.Provider>
   );
 }
 
 export function ThemeToggle() {
-  const { night, setNight } = useTheme();
+  const { night, set } = useDisplay();
   return (
-    <button className="ico tgl" onClick={() => setNight(!night)} aria-label="Basculer entre jour et nuit">
+    <button className="ico tgl" onClick={() => set({ mode: night ? 'jour' : 'nuit' })} aria-label={night ? 'Passer en mode jour' : 'Passer en mode nuit'}>
       <Sun size={18} className="sun" /><Moon size={18} className="moon" />
     </button>
   );

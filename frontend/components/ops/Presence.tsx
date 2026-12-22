@@ -9,8 +9,9 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Ban, Check, GripVertical, Hash, History, Link2, Loader2, PhoneForwarded, RefreshCw, Search, Split, TriangleAlert, UserRound, Users, Voicemail, X,
-} from 'lucide-react';
+} from '@/components/icons';
 import { api } from '@/lib/api';
+import { zoomOf } from '@/lib/display';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Mode } from '@/components/Mode';
 
@@ -83,7 +84,7 @@ export function Presence({ id, say, focusExt, fallback }: { id: string; say: (t:
   const [kb, setKb] = useState<{ uuid: string; col: Col } | null>(null);
   const [live, setLive] = useState('');
   const [landed, setLanded] = useState<string | null>(null);
-  const drag = useRef<{ p: Person; sx: number; sy: number; ox: number; oy: number; w: number; x: number; y: number; on: boolean } | null>(null);
+  const drag = useRef<{ p: Person; z: number; sx: number; sy: number; ox: number; oy: number; w: number; x: number; y: number; on: boolean } | null>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const overRef = useRef<Col | null>(null);
   const swallow = useRef(false);
@@ -128,7 +129,7 @@ export function Presence({ id, say, focusExt, fallback }: { id: string; say: (t:
   // ===== Glisser à la souris ou au doigt (poignée) =====
   function move(e: PointerEvent) {
     const d = drag.current; if (!d) return;
-    d.x = e.clientX; d.y = e.clientY;
+    d.x = e.clientX / d.z; d.y = e.clientY / d.z;
     if (!d.on) { if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return; d.on = true; setDragging(d.p); document.body.classList.add('pz-grabbing'); }
     if (ghost.current) ghost.current.style.transform = `translate(${d.x - d.ox}px, ${d.y - d.oy}px) rotate(-2deg) scale(1.04)`;
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-col]') as HTMLElement | null;
@@ -147,8 +148,8 @@ export function Presence({ id, say, focusExt, fallback }: { id: string; say: (t:
   function down(e: React.PointerEvent<HTMLButtonElement>, p: Person) {
     if (e.button !== 0 || pending) return;
     if (e.pointerType !== 'mouse' && !(e.target as HTMLElement).closest('.pz-grip')) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    drag.current = { p, sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, w: r.width, x: e.clientX, y: e.clientY, on: false };
+    const r = e.currentTarget.getBoundingClientRect(), z = zoomOf(e.currentTarget);
+    drag.current = { p, z, sx: e.clientX, sy: e.clientY, ox: (e.clientX - r.left) / z, oy: (e.clientY - r.top) / z, w: r.width / z, x: e.clientX / z, y: e.clientY / z, on: false };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onCancel); window.addEventListener('keydown', onEsc);
   }
   useEffect(() => () => { window.removeEventListener('pointermove', move); document.body.classList.remove('pz-grabbing'); }, []); // eslint-disable-line react-hooks/exhaustive-deps

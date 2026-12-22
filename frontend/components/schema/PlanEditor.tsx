@@ -8,9 +8,10 @@ import { createPortal } from 'react-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import {
   AlertTriangle, CheckCircle2, ChevronRight, Clock, Crosshair, LayoutGrid, List, Lock, PhoneCall, Play, Plus, RefreshCw, Search, Workflow, X,
-} from 'lucide-react';
+} from '@/components/icons';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Mode } from '@/components/Mode';
+import { zoomOf } from '@/lib/display';
 import { Canvas } from './Canvas';
 import { dragNow } from './Bloc';
 import { DestPicker } from './DestPicker';
@@ -41,7 +42,7 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
   const box = useRef<HTMLDivElement>(null);
   const [h, setH] = useState(620);
   useLayoutEffect(() => {
-    const f = () => { const top = (box.current?.getBoundingClientRect().top ?? 0) + window.scrollY; setH(Math.max(460, window.innerHeight - top - 20)); };
+    const f = () => { const z = zoomOf(box.current), top = (box.current?.getBoundingClientRect().top ?? 0) + window.scrollY; setH(Math.max(460, (window.innerHeight - top) / z - 20)); };
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
   }, [view]);
 

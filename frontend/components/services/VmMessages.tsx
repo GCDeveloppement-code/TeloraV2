@@ -1,7 +1,7 @@
 'use client';
 // Messages d'une boîte vocale (personnelle ou de groupe) : écouter, télécharger, supprimer.
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Pause, Play, Trash2, Voicemail } from 'lucide-react';
+import { Download, Pause, Play, Trash2, Voicemail } from '@/components/icons';
 import { Help } from '@/components/Help';
 import { api } from '@/lib/api';
 import './close-panel.css';

@@ -83,3 +83,17 @@
 .bdx-note{font-size:11.5px;color:var(--mute);line-height:1.4}
 .bdx-sip{display:inline-flex;align-items:center;gap:5px;margin-left:8px;font-family:inherit;font-size:11px;color:var(--mute)}
 .bdx-node .cfs.mini{margin-left:6px}
+
+/* Panneau étroit ou texte agrandi : la borne au-dessus, chaque compte sur deux étages. */
+.app.app .lpan .bdx{container-type:inline-size}
+@container (max-width:760px){
+  .bdx-map.mono-cell{grid-template-columns:1fr;gap:14px}.bdx-map.mono-cell .bdx-col{padding:0}
+  .bdx-map.mono-cell .bdx-core{flex-direction:row;gap:16px;padding:0;border:0}
+  .bdx-map.mono-cell .bdx-ring{width:92px;height:92px;flex:none}.bdx-map.mono-cell .bdx-ring b{font-size:16px}
+}
+@container (max-width:560px){
+  .bdx-acct{grid-template-columns:34px minmax(0,1fr) 36px;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .bdx-f{display:none}.bdx-acct .bdx-acc{grid-column:1;grid-row:1}.bdx-acct .hs{grid-column:2;grid-row:1}
+  .bdx-acct>.bdx-x{grid-column:3;grid-row:1}.bdx-acct .bdx-drop{grid-column:2;grid-row:2}
+  .bdx-add{margin-left:40px}
+}

@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2, ChevronRight, Eye, Loader2, Pencil, Plus, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { Building2, ChevronRight, Eye, Loader2, Pencil, Plus, Search, SlidersHorizontal, Users } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { prefetch, useApi } from '@/lib/cache';
 import { Toast, useTheme } from '@/components/AppRoot';
@@ -52,6 +52,7 @@ function Espace() {
   const palItems: CmdItem[] = [
     ...(clients ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}${c.mainNumber ? ` · ${c.mainNumber}` : ''}`, go: () => router.push(`/clients/${c.id}`) })),
     ...partners.map((p) => ({ kind: 'Partenaire', t: p.name, s: `${p._count.clients} clients`, go: () => setScope(p.id) })),
+    { kind: 'Page', t: 'Affichage', s: 'Design, icônes, lecture', go: () => router.push('/affichage') },
     ...(gc ? adminCmd((h) => router.push(h)) : []),
   ];
   return (
@@ -72,7 +73,7 @@ function Espace() {
         <span style={{ flex: 1 }} />
         <UserBlock me={me} />
       </aside>
-      <main className="main">
+      <main className="main" id="contenu" tabIndex={-1}>
         <div className="hdr"><div className="hrow">
           <div><h1>{sp?.name ?? 'Tous les clients'}</h1><p>{clients ? <><span className="num">{scoped.length}</span> client{scoped.length > 1 ? 's' : ''} · <span className="num">{alerts.length}</span> à traiter · <span className="num">{reg}</span> postes enregistrés</> : 'Chargement…'}</p></div>
           {gc && sp && <button className="btn sm2" onClick={() => setForm('editPartner')}><Pencil size={14} />Modifier</button>}

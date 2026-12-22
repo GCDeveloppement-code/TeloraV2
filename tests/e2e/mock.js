@@ -23,6 +23,11 @@ const { DevicesService } = require(path.join(B, 'dist/devices/devices.service.js
 const FPV = require(path.join(B, 'test/fake-provd.js')).createProvd();
 for (const p of FW.postes()) if (p.deviceId) FPV.devices.push({ id: p.deviceId, mac: p.mac, vendor: 'Yealink', model: p.model, template_id: 'defaultconfigdevice', tenant: 'T1' });
 FPV.lines.push(...FW.postes().map((p) => ({ id: p.lineId, tenant: 'T1', device_id: p.deviceId, extensions: [{ exten: p.ext }], users: [{ firstname: p.who, lastname: '' }] })));
+// Une borne DECT et ses deux combinés, à côté des téléphones fixes : l'un des deux n'est pas enregistré.
+const BORNE = 'e'.repeat(32);
+const DECT = [['Atelier', '120', 'ok'], ['Livraison', '121', 'off']].map(([who, ext, st], i) => ({ lineId: 31 + i, deviceId: BORNE, fam: 'sansfil', ext, who, userUuid: `0000003${i}-aaaa-4aaa-8aaa-00000000003${i}`, model: 'Yealink W70B', mac: '80:5E:C0:00:0D:70', ip: '10.0.0.70', st, detail: st === 'ok' ? 'Enregistré' : 'Non enregistré', borne: { pos: i + 1, used: 2, max: 10 } }));
+FPV.devices.push({ id: BORNE, mac: '80:5e:c0:00:0d:70', vendor: 'Yealink', model: 'W70B', template_id: 'defaultconfigdevice', tenant: 'T1', status: 'configured' });
+FPV.lines.push(...DECT.map((p) => ({ id: p.lineId, tenant: 'T1', device_id: BORNE, position: p.borne.pos, extensions: [{ exten: p.ext }], users: [{ firstname: p.who, lastname: '' }] })));
 const devs = new DevicesService(FPV.wazo, auditLog, { confirmCode: async (_u, code) => { if (code !== '123456') throw Object.assign(new Error('Code incorrect'), { getStatus: () => 403 }); } }, { get: async () => ({ id: 'c1', wazoTenantUuid: 'T1' }) });
 // Heure des postes : le vrai ClockService sur le même faux provd.
 const { ClockService } = require(path.join(B, 'dist/devices/clock.service.js'));
@@ -84,7 +89,7 @@ let published = {
   // Numéro présenté, e-mail et mobile : tels que readConfig les lit dans Wazo.
   uo: Object.fromEntries(U.map((x) => [x.key, { cid: 'default', email: x.key === 'u1' ? 'accueil@arcades.fr' : '', mob: '' }])),
 };
-let draft = null, versions = [], closure = null, audit = [];
+let display = null, draft = null, versions = [], closure = null, audit = [];
 const ME = { id: 'u-gc', name: 'Quentin', kind: process.env.KIND || 'GC', partnerId: process.env.KIND === 'PARTNER' ? 'p1' : null };
 const ops = new OpsService({ client: { update: async ({ data }) => { cmeta = data.meta; } } }, fw, { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) },
   { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta, mainNumber: '02 41 87 30 12' }), postes: async () => FW.postes() });
@@ -120,6 +125,7 @@ const fks = new FunckeysService(fw, auditLog, { get: async () => ({ id: '1111111
 function keysRoute(req, res, m, b) {
   const [, qs, user, a] = m; const M = req.method, ip = '127.0.0.1';
   if (!user) return wrap(res, fks.view(ME, 'x', new URLSearchParams(qs ?? '').get('user')));
+  if (a === 'blf' && DECT.some((p) => p.userUuid === user)) return wrap(res, fks.view(ME, 'x', null).then((v) => ({ ...v, annuaire: { ajoutes: 4, total: 4 } })));
   if (a === 'blf') return wrap(res, ops.autoBlf(ME, 'x', user, ip).then(() => fks.view(ME, 'x', user)));
   if (a === 'move') return wrap(res, fks.move(ME, 'x', user, b.from, b.to, ip));
   return wrap(res, M === 'DELETE' ? fks.remove(ME, 'x', user, Number(a), ip) : fks.save(ME, 'x', user, Number(a), b, ip));
@@ -177,7 +183,8 @@ http.createServer((req, res) => {
     const raw = Buffer.concat(chunks); const body = raw.toString('utf8');
     const u = req.url.replace(/^\/api/, ''); const b = body && req.headers['content-type']?.includes('json') ? JSON.parse(body) : {};
     let lm; if ((lm = u.match(/^\/clients\/[\w-]+\/locaux(?:\/([\w-]+))?(?:\/plans\/(\d+))?(?:\?(.*))?$/))) return locauxRoute(req, res, lm, b, raw);
-    if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true });
+    if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true, display });
+    if (u === '/auth/display' && req.method === 'PUT') { display = b; return send(res, 200, b); }
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;
     if ((rk = u.match(/^\/clients\/[\w-]+\/features\/(choices|fax|pick|conf|park|page|filt|sb|perm)(?:\/([\w-]+))?$/))) return featRoute(req, res, rk, b);
@@ -199,11 +206,12 @@ http.createServer((req, res) => {
       if (dev) return wrap(res, req.method === 'PUT' ? psets.saveDevice(ME, 'x', dev, b, '127.0.0.1') : psets.deviceSettings(ME, 'x', dev));
       return wrap(res, req.method === 'PUT' ? psets.saveClient(ME, 'x', b, '127.0.0.1') : psets.client(ME, 'x'));
     }
-    if ((dv = u.match(/^\/clients\/[\w-]+\/devices(?:\/(provisioning|[0-9a-f]{32})(?:\/(access|secure|reveal|candidates|dissociate|replace))?)?$/))) {
+    if ((dv = u.match(/^\/clients\/[\w-]+\/devices(?:\/(provisioning|[0-9a-f]{32})(?:\/(access|secure|reveal|candidates|dissociate|replace|borne))?)?$/))) {
       const [, a, act] = dv;
       if (a === 'provisioning') return wrap(res, devs.provisioning(ME, 'x'));
       if (!a) return wrap(res, devs.prepare(ME, 'x', b, '127.0.0.1'));
       if (!act && req.method === 'DELETE') return wrap(res, devs.remove(ME, 'x', a, b.confirm, '127.0.0.1'));
+      if (act === 'borne') return wrap(res, req.method === 'PUT' ? devs.saveBorne(ME, 'x', a, b, '127.0.0.1') : devs.borne(ME, 'x', a));
       if (act === 'candidates') return wrap(res, devs.candidates(ME, 'x', a));
       if (act === 'dissociate') return wrap(res, devs.dissociate(ME, 'x', a, '127.0.0.1'));
       if (act === 'replace') return wrap(res, devs.replace(ME, 'x', a, b, '127.0.0.1'));
@@ -242,7 +250,7 @@ http.createServer((req, res) => {
     if (u.startsWith('/audit/all')) { const q = new URL('http://x' + u).searchParams, w = (q.get('q') ?? '').toLowerCase(); return send(res, 200, { rows: audit.filter((a) => (!w || `${a.actorName} ${a.action} ${a.target}`.toLowerCase().includes(w)) && (!q.get('failed') || !a.ok)), more: false }); }
     if (u.startsWith('/audit')) return send(res, 200, audit);
     if (u === `/clients/${client.id}`) return send(res, 200, client);
-    if (u.endsWith('/postes')) return send(res, 200, U.map((x, i) => ({ lineId: i + 1, deviceId: 'a'.repeat(32), ext: x.ext, who: x.who, model: x.model, mac: '80:5E:C0:00:00:0' + i, ip: '10.0.0.' + i, st: 'ok', detail: 'Enregistré' })));
+    if (u.endsWith('/postes')) return send(res, 200, [...U.map((x, i) => ({ lineId: i + 1, deviceId: i ? 'd'.repeat(31) + (i % 4) : 'a'.repeat(32), fam: 'fixe', userUuid: `0000000${i + 1}-aaaa-4aaa-8aaa-00000000000${i + 1}`, ext: x.ext, who: x.who, model: x.model, mac: '80:5E:C0:00:00:0' + i, ip: '10.0.0.' + i, st: 'ok', detail: 'Enregistré' })), ...DECT]);
     if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, versions, closure, defaults: callDefaults(null) });
     if (u.endsWith('/draft') && req.method === 'PUT') { draft = b.data; return send(res, 200, { ok: true }); }
     if (u.endsWith('/draft') && req.method === 'DELETE') { draft = null; return send(res, 200, { ok: true }); }
@@ -252,10 +260,10 @@ http.createServer((req, res) => {
     if (u.includes('/restore')) { draft = versions.find((v) => u.includes(v.id))?.snapshot ?? null; return send(res, 200, { ok: true }); }
     send(res, 404, { message: 'introuvable ' + u });
   });
-}).listen(3001, () => console.log('mock 3001'));
+}).listen(+(process.env.API_PORT || 3001), () => console.log('mock 3001'));
 // Mandataire : /api vers la fausse API, le reste vers Next.
 http.createServer((req, res) => {
-  const target = req.url.startsWith('/api') ? 3001 : +(process.env.NEXT_PORT || 3000);
+  const target = req.url.startsWith('/api') ? +(process.env.API_PORT || 3001) : +(process.env.NEXT_PORT || 3000);
   const p = http.request({ host: '127.0.0.1', port: target, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
   req.pipe(p); p.on('error', () => { res.writeHead(502); res.end(); });
-}).listen(3002, () => console.log('proxy 3002'));
+}).listen(+(process.env.PROXY_PORT || 3002), () => console.log('proxy 3002'));

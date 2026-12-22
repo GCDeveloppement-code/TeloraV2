@@ -31,7 +31,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(800)
 
     # ===== Services : brouillon, glisser-déposer, horaires, publication =====
-    sub('Features')
+    sub('Plan d’appel', 'Groupes')
     # Liste + panneau : la première fiche est ouverte d'office dans le panneau
     pg.wait_for_selector('.lrow.on'); pg.wait_for_timeout(500)
     check(pg.locator('.lpan .lped').count() == 1, 'la fiche du groupe s’ouvre dans le panneau')
@@ -59,16 +59,16 @@ with sync_playwright() as p:
     pg.locator('.clbtn').first.click(); pg.wait_for_timeout(300)
     pg.locator('.clp .btn.dang').click(); pg.wait_for_timeout(1000)
     check('undefined' not in ' '.join(pg.locator('.clbar').all_inner_texts()) and pg.locator('.clbar').count() > 0, 'fermer maintenant affiche le bandeau')
-    sub('Historique', 'Versions')
+    sub('Suivi', 'Versions')
     check(pg.locator('.tab2').first.inner_text().strip() != '', 'les versions s’affichent')
 
     # ===== Navigation rangée et badges Brouillon / Immédiat =====
     def subs(g):
         pg.locator('.rail .mi', has_text=g).click(); pg.wait_for_timeout(400)
-        return [t.strip() for t in pg.locator('.sbn button').all_inner_texts()]
-    check(subs('Postes') == ['Postes', 'Lignes SIP', 'À attribuer', 'Touches de fonction'], 'les lignes SIP sont rangées dans Postes')
+        return [t.replace('BETA', '').strip() for t in pg.locator('.sbn button').all_inner_texts()]
+    check(subs('Postes') == ['Postes', 'À attribuer', 'Touches de fonction', 'Lignes SIP', 'Plan des locaux'], 'les lignes SIP et le plan des locaux sont rangés dans Postes')
     check(subs('Utilisateurs') == ['Utilisateurs', 'Présence et renvois', 'Filtrage d’appels'], 'le filtrage d’appels est rangé dans Utilisateurs')
-    check(pg.locator('.rail p.rg', has_text='Le suivi').locator('xpath=following-sibling::button[1]').inner_text().strip() == 'Activité', 'le trunk n’est plus dans « Le suivi »')
+    check([x.strip() for x in pg.locator('.rail .mi').all_inner_texts()] == ['Vue d’ensemble', 'Utilisateurs', 'Postes', 'Plan d’appel', 'Sons et messageries', 'Services', 'Opérateur et sécurité', 'Suivi'], 'menu : 8 entrées')
     check(pg.locator('.sbn .mode.m-d').count() == 1 and pg.locator('.sbn .mode.m-i').count() == 2, 'badges brouillon et immédiat sur les sous-parties')
 
     # ===== Plan d'appel en schéma : palette, lien glissé, liste, simulation =====
@@ -98,7 +98,7 @@ with sync_playwright() as p:
     # ===== Fiche utilisateur : numéro présenté, e-mail, mobile (brouillon puis changements) =====
     def jour(name):
         # par le script : le bouton peut être sous un panneau ouvert
-        tg = pg.get_by_role('button', name='Basculer entre jour et nuit').first
+        tg = pg.get_by_role('button', name=re.compile('Passer en mode')).first
         tg.evaluate('b => b.click()'); pg.wait_for_timeout(700); shot(name)
         tg.evaluate('b => b.click()'); pg.wait_for_timeout(500)
     sub('Utilisateurs')
@@ -127,10 +127,10 @@ with sync_playwright() as p:
 
     # ===== Exploitation : chaque écran lit les données =====
     tabs = [('Postes', 'À attribuer', 'prov'), ('Postes', 'Touches de fonction', 'keys'), ('Utilisateurs', 'Présence et renvois', 'pres'), ('Postes', 'Lignes SIP', 'lines'),
-            ('Utilisateurs', 'Filtrage d’appels', 'filt'), ('Features', 'Standard', 'sb'), ('Features', 'Interception', 'pick'), ('Services', 'Conférences', 'conf'), ('Services', 'Parking', 'park'),
-            ('Services', 'Interphone', 'page'), ('Services', 'Annuaire', 'dir'), ('Services', 'Fax', 'fax'), ('Services', 'Codes de service', 'codes'), ('Activité', 'En direct', 'live'),
-            ('Activité', 'Journal d’appels', 'cdr'), ('Activité', 'Enregistrements', 'rec'), ('Activité', 'Rapports', 'stats'), ('Sécurité', 'Droits d’appel', 'perm'),
-            ('Sécurité', 'Liste noire', 'block'), ('Sécurité', 'Alertes', 'alerts'), ('Trunk', None, 'trunks')]
+            ('Utilisateurs', 'Filtrage d’appels', 'filt'), ('Services', 'Standard', 'sb'), ('Services', 'Interception', 'pick'), ('Services', 'Conférences', 'conf'), ('Services', 'Parking', 'park'),
+            ('Services', 'Interphone', 'page'), ('Services', 'Annuaire', 'dir'), ('Services', 'Fax', 'fax'), ('Services', 'Codes de service', 'codes'), ('Suivi', 'En direct', 'live'),
+            ('Suivi', 'Journal d’appels', 'cdr'), ('Suivi', 'Enregistrements', 'rec'), ('Suivi', 'Rapports', 'stats'), ('Opérateur et sécurité', 'Droits d’appel', 'perm'),
+            ('Opérateur et sécurité', 'Liste noire', 'block'), ('Opérateur et sécurité', 'Alertes', 'alerts'), ('Opérateur et sécurité', 'Trunks et sorties', 'trunks')]
     for g, t, k in tabs:
         sub(g, t)
         txt = pg.locator('.tab2').first.inner_text()
@@ -174,24 +174,24 @@ with sync_playwright() as p:
     check('06 12 34 56 78' in pg.locator('.ufw').inner_text(), 'la fiche utilisateur montre ses renvois Wazo')
     pg.locator('.ufw').get_by_role('button', name='Modifier les renvois').click(); pg.wait_for_timeout(1200)
     check(pg.locator('.pz-insp h3', has_text='Dr Caillaud').count() == 1 and pg.locator('.pz-fb').count() == 1, 'renvois ouverts depuis la fiche, avec la suite du brouillon')
-    sub('Sécurité', 'Droits d’appel')
+    sub('Opérateur et sécurité', 'Droits d’appel')
     check(pg.locator('.rsk .permN', has_text='Numéros surtaxés').count() == 1, 'numéros à risque réglés dans Sécurité, avec les droits d’appel')
     pg.locator('.lrow', has_text='International pour la direction').click(); pg.wait_for_timeout(500)
     pg.locator('.permN', has_text='International pour la direction').click(); pg.wait_for_timeout(700)
     check('on' in (pg.locator('.permN', has_text='International pour la direction').get_attribute('class') or ''), 'activer un droit d’appel')
-    sub('Activité', 'Enregistrements')
+    sub('Suivi', 'Enregistrements')
     check(pg.locator('.okN', has_text='sortants').is_disabled(), 'enregistrement bloqué sans message d’information')
     pg.locator('.annN select').select_option(label='information-enregistrement'); pg.wait_for_timeout(800)
     pg.locator('.okN', has_text='sortants').click(); pg.wait_for_timeout(800)
     check('on' in (pg.locator('.okN', has_text='sortants').get_attribute('class') or ''), 'enregistrement activé après le message')
-    sub('Sécurité', 'Alertes')
+    sub('Opérateur et sécurité', 'Alertes')
     pg.locator('.lrow', has_text='plus d’une heure').click(); pg.wait_for_timeout(500)
     pg.locator('.alN', has_text='plus d’une heure').click(); pg.wait_for_timeout(800)
     check(pg.locator('.tle', has_text='plus d’une heure').count() >= 1, 'alerte activée et détectée')
 
     # ===== Fonctions de service : créer, modifier, supprimer =====
     ed = pg.locator('.fedw .edp')
-    sub('Features', 'Interception')
+    sub('Services', 'Interception')
     pg.get_by_role('button', name='Nouveau groupe d’interception').click(); pg.wait_for_timeout(700)
     ed.get_by_label('Nom', exact=True).fill('Interception médecins')
     ed.locator('.eds').nth(1).locator('.chip.pick', has_text='Secrétariat').click()
@@ -210,7 +210,7 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Modifier Salle des médecins').click(); pg.wait_for_timeout(900)
     ed.get_by_role('button', name='Supprimer').click(); ed.get_by_role('button', name='Confirmer la suppression').click(); pg.wait_for_timeout(1300)
     check(pg.locator('.lrow', has_text='Salle des médecins').count() == 0, 'conférence supprimée')
-    sub('Sécurité', 'Droits d’appel')
+    sub('Opérateur et sécurité', 'Droits d’appel')
     pg.get_by_role('button', name='Nouveau droit d’appel').click(); pg.wait_for_timeout(700)
     ed.get_by_label('Nom', exact=True).fill('Pas de surtaxés à l’accueil')
     ed.locator('.fquick .chip', has_text='Surtaxés').click()
@@ -226,7 +226,7 @@ with sync_playwright() as p:
     shot('fax')
 
     # ===== Trunk : diagnostic, réparation, trunk UNYC simple, codecs, avancé, sortie, test =====
-    sub('Trunk')
+    sub('Opérateur et sécurité', 'Trunks et sorties')
     check(pg.locator('.rail .mi', has_text='Raccordement').count() == 0, 'menu : « Trunk » remplace « Raccordement opérateur »')
     check(pg.locator('.rk-risk').count() == 1, 'le trunk renvoie vers Sécurité pour les numéros à risque')
     pg.get_by_role('button', name='Tester').click(); pg.wait_for_timeout(900)
@@ -289,7 +289,7 @@ with sync_playwright() as p:
     pg.get_by_label('Adresse MAC').fill('80-5E-C0-AA-BB-CC'); pg.get_by_label('Numéro de série (facultatif)').fill('SN1234')
     pg.locator('.pvf').get_by_role('button', name='Préparer').click(); pg.wait_for_timeout(900)
     check(pg.locator('.pvf').count() == 0, 'poste préparé depuis le stock')
-    pg.locator('.lrow').first.click(); pg.wait_for_selector('.dacc'); pg.wait_for_timeout(500)
+    pg.locator('.lrow', has_text='Accueil').click(); pg.wait_for_selector('.dacc'); pg.wait_for_timeout(500)
     check('commun' in pg.locator('.dacs', has_text='Mot de passe').inner_text(), 'poste signalé avec le mot de passe commun')
     pg.locator('.dacc').get_by_role('button', name='Donner un mot de passe propre').click(); pg.wait_for_timeout(900)
     check('propre à ce poste' in pg.locator('.dacs', has_text='Mot de passe').inner_text(), 'mot de passe propre donné au poste')
@@ -397,8 +397,9 @@ with sync_playwright() as p:
 
     # ===== Locaux (BETA) =====
     pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(800)
-    check(pg.locator('.rail .mi', has_text='Locaux').locator('.beta').count() == 1, 'onglet Locaux marqué BETA')
-    pg.locator('.rail .mi', has_text='Locaux').click()
+    sub('Postes')
+    check(pg.locator('.sbn button', has_text='Plan des locaux').locator('.beta').count() == 1, 'Plan des locaux marqué BETA')
+    pg.locator('.sbn button', has_text='Plan des locaux').click()
     pg.wait_for_selector('.lxm canvas', timeout=20000); pg.wait_for_timeout(1500)
     check(pg.get_by_label('Adresse du site').count() == 1, 'Locaux : recherche du bâtiment proposée')
     check(pg.locator('.lxs .pchip').count() == 0 and pg.locator('.lxel').count() == 0, 'Locaux : rien à placer tant que le bâtiment n’est pas choisi')
@@ -441,9 +442,69 @@ with sync_playwright() as p:
     side('État'); check('Version 25.17' in pg.inner_text('.adbody'), 'Admin : état du serveur')
     side('Journal'); pg.locator('.lrow', has_text='Essais').or_(pg.locator('.lrow', has_text='Réglage général modifié')).first.click(); pg.wait_for_timeout(400); shot('admin_journal')
     check(pg.locator('.adtb').count() == 1, 'Admin : avant et après dans le journal')
-    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(800); sub('Features')
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(800); sub('Plan d’appel', 'Groupes')
     pg.get_by_role('button', name='Nouveau groupe').first.click(); pg.wait_for_timeout(900)
     check('Dans l’ordre · 45 s' in pg.locator('.lrow.on').inner_text(), 'un groupe créé chez un client prend les valeurs de l’Admin'); shot('groupe_defaut_admin')
+
+    # ===== Téléphone fixe et sans fil : deux familles, deux fiches =====
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600); sub('Postes')
+    heads = [re.sub(r'\d+$', '', x).strip() for x in pg.locator('.lgh').all_inner_texts()]
+    check(heads == ['À régler', 'Téléphones fixes'], f'la borne avec un combiné en panne est à régler, les fixes à part ({heads})')
+    check(pg.locator('.lrow.nest').count() == 2, 'les combinés sont rangés sous leur borne')
+    pg.locator('.lrow', has_text='Dr Caillaud').click(); pg.wait_for_selector('.tel .tkl'); pg.wait_for_timeout(500)
+    check(pg.locator('.tel .tkl').count() == 10 and pg.locator('.tel .tsc').count() == 1, f'fixe : écran et 10 touches du T54W ({pg.locator(".tel .tkl").count()})')
+    shot('poste_fixe'); jour('poste_fixe_jour')
+    pg.get_by_role('button', name='Régler ce poste').click(); pg.wait_for_selector('.pst-dlg'); pg.wait_for_timeout(400)
+    dlg = pg.locator('.pst-dlg').inner_text(); check('Combinés' not in dlg, 'réglages d’un fixe : rien sur les combinés'); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.locator('.lrow', has_text='Atelier').click(); pg.wait_for_selector('.tel.combi'); pg.wait_for_timeout(700)
+    check(pg.locator('.lpan .tkl').count() == 0 and 'Combiné sans fil' in pg.locator('.lph').inner_text(), 'combiné : pas de touches programmables')
+    check(pg.locator('.lpan .pcy').count() == 0, 'combiné : la maintenance se fait sur la borne')
+    shot('poste_combine')
+    pg.get_by_role('button', name='Ajouter les collègues à l’annuaire').click(); pg.wait_for_timeout(500)
+    check('4 collègues ajoutés à l’annuaire' in ' '.join(pg.locator('.toast').all_inner_texts()), 'combiné : les collègues vont dans l’annuaire')
+    pg.get_by_role('button', name='Ouvrir la borne').click(); pg.wait_for_selector('.bdx-acct'); pg.wait_for_timeout(700)
+    check(pg.locator('.bdx-acct').count() == 2 and '1 / 2 combinés' in pg.locator('.lph').inner_text(), 'borne : ses deux comptes et leur état')
+    check(pg.locator('.pcy').get_by_role('button', name='Dissocier').count() == 0, 'borne : pas de dissociation, les lignes se retirent dans le schéma')
+    pg.get_by_role('button', name='Régler cette borne').click(); pg.wait_for_selector('.pst-dlg'); pg.wait_for_timeout(400)
+    dlg = pg.locator('.pst-dlg').inner_text(); check('Combinés' in dlg and 'port PC' not in dlg, 'réglages d’une borne : les combinés, rien du téléphone fixe')
+    shot('borne_reglages'); pg.keyboard.press('Escape'); pg.wait_for_timeout(300); shot('poste_borne')
+    pg.locator('.lrow', has_text='Accueil').click(); pg.wait_for_selector('.tel .tkl')
+    pg.locator('.tel .tkl').nth(2).click(); pg.wait_for_selector('.fkinsp'); pg.wait_for_timeout(500)
+    check(pg.locator('.fkpos').inner_text() == '3' and 'Touches de fonction' in pg.locator('.sbn button.on').inner_text(), 'cliquer une touche de l’écran ouvre son réglage')
+    check(pg.locator('.lrow', has_text='Atelier').count() == 0, 'touches de fonction : les sans fil ne sont pas listés')
+
+    # ===== Affichage : design, icônes et accessibilité, gardés sur le compte =====
+    root = lambda: pg.locator('.app').first.get_attribute('class')
+    geo = lambda: pg.evaluate("[...document.querySelectorAll('.rail,.rail .mi,.chd,.chd h1,.sbn2 button,.llist,.lpan')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) })")
+    ref = None
+    for skin in ('Classique', 'Couleurs', 'Contraste', 'Braise'):
+        pg.goto(BASE + '/affichage'); pg.wait_for_selector('.ucard'); pg.wait_for_timeout(300)
+        pg.locator('.ucard', has_text=skin).click(); pg.wait_for_timeout(900)
+        pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(500); sub('Postes'); pg.wait_for_timeout(700)
+        check('sk-' + skin.lower() in root(), f'design {skin} gardé en changeant de page'); shot('design_' + skin.lower())
+        g = geo(); ref = ref or g
+        gap = max((abs(a - b) for x, y in zip(g, ref) for a, b in zip(x, y)), default=0)
+        check(len(g) == len(ref) and gap <= 1, f'design {skin} : même disposition (écart {gap} px)')
+    pg.goto(BASE + '/affichage'); pg.wait_for_selector('.ucard'); shot('affichage')
+    for ic in ('Relief', 'Pleines', 'Lucide', 'Pastilles'):
+        pg.locator('.ucard', has_text=ic).click(); pg.wait_for_timeout(500); check('ico-' + ic.lower() in root(), f'icônes {ic}')
+    pg.get_by_role('button', name='Très grand').click(); pg.get_by_role('switch', name='Contraste renforcé').click(); pg.wait_for_timeout(900)
+    pg.context.clear_cookies(); pg.reload(); pg.wait_for_selector('.ucard'); pg.wait_for_timeout(900)
+    check('a-txt' in root() and 'a-hc' in root(), 'l’affichage suit le compte, même sans cookie')
+    check(pg.evaluate('document.documentElement.scrollWidth - innerWidth') <= 1, 'texte très grand : pas de défilement horizontal'); shot('affichage_grand')
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(500); sub('Postes')
+    btn = pg.get_by_role('button', name='Supprimer', exact=True); btn.scroll_into_view_if_needed(); btn.click(); pg.wait_for_selector('.pop'); pg.wait_for_timeout(500)
+    bb, pb = btn.bounding_box(), pg.locator('.pop').bounding_box()
+    check(abs(pb['x'] - bb['x']) < 40 or pb['x'] + pb['width'] > 1380, f'texte très grand : la fenêtre s’ouvre sur son bouton ({bb["x"]:.0f}, {pb["x"]:.0f})')
+    shot('postes_grand'); pg.keyboard.press('Escape')
+    pg.goto(BASE + '/affichage'); pg.wait_for_selector('.ucard'); pg.wait_for_timeout(600)
+    pg.get_by_role('button', name='Tout remettre comme au départ').click(); pg.wait_for_timeout(900)
+    check('a-txt' not in root(), 'tout remettre comme au départ')
+    pg.locator('.toast').get_by_role('button', name='Annuler').click(); pg.wait_for_timeout(500); check('a-txt' in root(), 'et revenir en arrière')
+    pg.get_by_role('button', name='Tout remettre comme au départ').click(); pg.wait_for_timeout(900)
+    lg = b.new_page(viewport={'width': 1440, 'height': 900}); lg.goto(BASE + '/login'); lg.wait_for_timeout(900)
+    lg.get_by_role('button', name='Affichage et accessibilité').click(); lg.get_by_role('button', name='Grand', exact=True).click(); lg.wait_for_timeout(500)
+    check('a-txt' in lg.locator('.app').get_attribute('class'), 'aides à la lecture dès la connexion'); lg.screenshot(path=os.path.join(SHOTS, 'connexion_affichage.png')); lg.close()
 
     # ===== Mobile =====
     pg.set_viewport_size({'width': 390, 'height': 844})
@@ -452,8 +513,12 @@ with sync_playwright() as p:
         check(pg.evaluate('document.documentElement.scrollWidth') <= 392, f'Admin {k} : pas de défilement horizontal sur mobile')
     pg.set_viewport_size({'width': 1440, 'height': 900})
     pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(800)
-    pg.set_viewport_size({'width': 390, 'height': 844}); sub('Activité', 'Journal d’appels'); shot('mobile_cdr')
+    pg.set_viewport_size({'width': 390, 'height': 844}); sub('Suivi', 'Journal d’appels'); shot('mobile_cdr')
     check(pg.evaluate('document.documentElement.scrollWidth') <= 392, 'pas de défilement horizontal sur mobile')
+    for w in (390, 1024):
+        pg.set_viewport_size({'width': w, 'height': 844}); sub('Postes'); pg.locator('.lrow', has_text='Yealink W70B').click(); pg.wait_for_selector('.bdx-acct'); pg.wait_for_timeout(500)
+        over = pg.evaluate("[...document.querySelectorAll('.lwrap *, .pcards *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length")
+        check(over == 0, f'Postes en {w} px : rien ne sort de l’écran ({over})')
     b.close()
 
 # Le 403 du mauvais code de double authentification est attendu (testé plus haut).

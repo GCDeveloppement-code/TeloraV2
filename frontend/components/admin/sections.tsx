@@ -1,7 +1,7 @@
 'use client';
 // Parties de la page Admin qui ont leur propre éditeur.
 import { useEffect, useState } from 'react';
-import { Cable, Check, Copy, KeyRound, Loader2, Lock, Phone, PlugZap, Plus, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Cable, Check, Copy, KeyRound, Loader2, Lock, Phone, PlugZap, Plus, RotateCcw, Trash2, TriangleAlert, X } from '@/components/icons';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/cache';
 import { LHead, LP, LRow, LSearch } from '@/components/lp/ListPanel';

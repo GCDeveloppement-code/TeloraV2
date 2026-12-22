@@ -4,7 +4,7 @@
 // en direct dans Wazo par /clients/:id/raccordement/autorisations.
 import './raccordement.css';
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Lock, ShieldAlert } from 'lucide-react';
+import { Loader2, Lock, ShieldAlert } from '@/components/icons';
 import { api } from '@/lib/api';
 import { Q, Sw } from './rk-ui';
 

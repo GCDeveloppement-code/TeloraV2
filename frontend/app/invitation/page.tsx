@@ -4,9 +4,10 @@
 // envoyé au serveur web ni gardé dans les journaux, seulement à l'API.
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Check, Eye, EyeOff, Loader2 } from '@/components/icons';
 import { api } from '@/lib/api';
 import { AppRoot } from '@/components/AppRoot';
+import { ReadingButton } from '@/components/Affichage';
 import { AnimatedSymbol, WazoPill, Wordmark } from '@/components/Brand';
 
 function score(p: string) { let s = 0; if (p.length >= 12) s++; if (p.length >= 16) s++; if (/[A-Z]/.test(p) && /[a-z]/.test(p)) s++; if (/\d/.test(p)) s++; if (/[^A-Za-z0-9]/.test(p)) s++; return Math.min(4, s); }
@@ -52,7 +53,7 @@ export default function Invitation() {
           <div className="phx-top"><Wordmark className="phw big" /></div>
           <div><h1>Bienvenue<br />sur Telora</h1></div>
         </div>
-        <div className="lr">
+        <main className="lr" id="contenu" tabIndex={-1}>
           {bad ? (<><h2>Lien d’accès</h2><p className="hint err" role="alert">{bad}</p></>) : !who ? (
             <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={18} /></span>Vérification du lien…</p>
           ) : (<>
@@ -71,8 +72,9 @@ export default function Invitation() {
               </button>
             </form>
           </>)}
+          <ReadingButton />
           <WazoPill />
-        </div>
+        </main>
       </div>
     </AppRoot>
   );

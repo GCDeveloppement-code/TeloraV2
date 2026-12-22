@@ -2,7 +2,7 @@
 // Panneau « Fermer maintenant » : raccourcis, durée libre, date et heure de fin,
 // destination des appels et annonce jouée. S'applique tout de suite, hors brouillon.
 import { useMemo, useState } from 'react';
-import { Lock, Volume2 } from 'lucide-react';
+import { Lock, Volume2 } from '@/components/icons';
 import { Help } from '@/components/Help';
 import './close-panel.css';
 

@@ -2,7 +2,7 @@
 // États communs d'un poste, affichés partout de la même façon (liste, fiche poste, borne, vue d'ensemble).
 // Ligne SIP : enregistrée ou non (Asterisk). Configuration : prévue cette nuit, envoyée, appliquée
 // (le poste a relu son fichier après l'envoi), pas rechargée (3 min sans relecture) ou en échec.
-import { AlertTriangle, CheckCircle2, Loader2, Moon, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Moon, XCircle } from '@/components/icons';
 import './config-state.css';
 
 export type Sync = { state: string; at: number | null; fetchedAt: number | null; err: string | null };

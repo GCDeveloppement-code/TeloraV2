@@ -4,7 +4,7 @@
 // Elle se déplie dans la page, sous la barre d'outils (plus de volet latéral).
 // Appliqué tout de suite dans Wazo, tracé dans l'historique.
 import { useEffect, useRef, useState } from 'react';
-import { Car, Check, Filter, Headphones, Loader2, Megaphone, Music, PhoneCall, Search, Shield, Trash2, Users, Video, X, Zap } from 'lucide-react';
+import { Car, Check, Filter, Headphones, Loader2, Megaphone, Music, PhoneCall, Search, Shield, Trash2, Users, Video, X, Zap } from '@/components/icons';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Help } from '@/components/Help';

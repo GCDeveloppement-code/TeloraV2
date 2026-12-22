@@ -1,0 +1,26 @@
+/* Écran d'un poste et ses touches (Tel.tsx) */
+.telw{display:grid;gap:6px}.telp{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--mute)}
+.tel{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.95fr) minmax(0,1fr);gap:10px;padding:14px;border-radius:22px;background:#120a14;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.tel.droite{grid-template-columns:minmax(170px,1.1fr) minmax(0,1fr);max-width:480px;width:100%;margin:0 auto}
+.tel.seul{grid-template-columns:1fr;max-width:300px;width:100%;margin:0 auto}
+.tel.combi{grid-template-columns:1fr;width:178px;flex:none;padding:16px 12px 44px;border-radius:34px 34px 44px 44px}
+.tkc{display:flex;flex-direction:column;gap:7px;justify-content:center;min-width:0}
+.app .tel .tkl{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 11px;border:0;border-radius:11px;background:rgba(255,255,255,.13);color:#fff;font:inherit;font-size:13px;font-weight:550;text-align:left;cursor:pointer;--i2:#ffc09a;transition:background .15s,transform .15s}
+.app .tel .tkl:hover{background:rgba(255,255,255,.24)}.app .tel .tkl:active{transform:scale(.97)}
+.app .tel .tkl.vide{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:#c9bfcd;font-weight:400}
+.tkl span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tkl svg,.tkl .dot{flex:none}.tkn{font-style:normal;font-size:11px;opacity:.75;width:16px;flex:none}
+.app.app .tel .dot.ok{background:#4fdc8b}.app.app .tel .dot.off{background:#ff8f8a}.app.app .tel .dot.fail{background:#ffc978}
+.tsc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:216px;padding:30px 10px 14px;border-radius:14px;text-align:center;background:radial-gradient(130% 120% at 85% 110%,#c9482f,#a82538 36%,#5c1035 70%,#260b26)}
+.tsc time{font:700 40px/1 var(--fd)}.tsc b{font-size:15px;max-width:100%;overflow-wrap:anywhere}.tsc svg{opacity:.8;--i2:currentColor}
+.tex{position:absolute;top:11px;left:14px;font-size:12.5px;font-weight:600}.tst{margin-top:8px;font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.4)}
+.combi .tsc{min-height:196px;border-radius:20px 20px 12px 12px}.combi .tsc time{font-size:32px}
+.tel.gris .tsc:not(.off){background:#cdd4d2;color:#14181a}.tel.gris .tst{color:#fff}.tsc.off{background:#1b141d;color:#d6ccd9}
+.telw{container-type:inline-size}
+@container (max-width:560px){.tel:not(.combi,.seul,.droite){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tel:not(.combi,.seul,.droite) .tsc{grid-column:1/-1;order:-1;min-height:150px}}
+@media (max-width:760px){.app .tel .tkl{min-height:44px}}
+
+/* Liste des postes : les combinés sous leur borne */
+.app.app .lrow.nest{padding-left:34px}.app.app .lrow.nest::before{content:"";position:absolute;left:28px;top:0;bottom:0;width:2px;background:var(--line)}
+.app.app .lrow.nest .lic{width:28px;height:28px;border-radius:9px}
+.phd{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.phd>div:last-child{flex:1;min-width:240px;display:flex;flex-direction:column;gap:14px}
+.app.app .lkv .lnk{padding:0;min-height:0;font:inherit;font-weight:600}

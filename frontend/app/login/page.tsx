@@ -1,9 +1,10 @@
 'use client';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Check, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
+import { Check, Eye, EyeOff, Loader2, ShieldCheck } from '@/components/icons';
 import { api } from '@/lib/api';
 import { AppRoot } from '@/components/AppRoot';
+import { ReadingButton } from '@/components/Affichage';
 import { LoginIntro, PartnerPills } from '@/components/LoginIntro';
 
 function Login() {
@@ -64,7 +65,7 @@ function Login() {
           <LoginIntro />
           <PartnerPills />
         </div>
-        <div className="lr">
+        <main className="lr" id="contenu" tabIndex={-1}>
           {step === 'pwd' && (<>
             <h2>Connexion</h2>
             <form className={`lf ${shake}`} onSubmit={submitPwd}>
@@ -95,7 +96,8 @@ function Login() {
               {btn('Valider')}
             </form>
           </>)}
-        </div>
+          <ReadingButton />
+        </main>
       </div>
     </AppRoot>
   );

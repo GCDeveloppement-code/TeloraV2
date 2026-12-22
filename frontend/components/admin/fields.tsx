@@ -1,6 +1,6 @@
 'use client';
 // Champs de la page Admin : une ligne par réglage (libellé, aide « ? », champ, retour à l'origine).
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw } from '@/components/icons';
 import { Q, Sw, useDrag } from '@/components/ops/rk-ui';
 
 export type SetT = 'int' | 'bool' | 'text' | 'choice' | 'list' | 'secret' | 'json';

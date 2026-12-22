@@ -6,20 +6,22 @@ import { ThemeNav } from './ThemeNav';
 // vide reprend celle du niveau au-dessus. Les explications sont derrière « ? ».
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Braces, CheckCircle2, ChevronDown, Cpu, Languages, Loader2, Lock, MonitorSmartphone, Moon, Network, PhoneCall, Plus, Save, ScrollText, Search, ShieldCheck, SlidersHorizontal, Trash2, Volume2, X, XCircle, Zap } from 'lucide-react';
+import { Braces, CheckCircle2, ChevronDown, Cpu, Languages, Loader2, Lock, MonitorSmartphone, Moon, Network, PhoneCall, Plus, Save, ScrollText, Search, ShieldCheck, SlidersHorizontal, Smartphone, Trash2, Volume2, X, XCircle, Zap } from '@/components/icons';
 import { api } from '@/lib/api';
 import { Lbl, Q } from './rk-ui';
 import './raccordement.css';
 import './postes-settings.css';
 
-type F = { k: string; l: string; t: 'sel' | 'bool' | 'int' | 'text'; o?: [string, string][]; min?: number; max?: number; q?: string; y?: string };
-type G = { k: string; l: string; brand?: 'yealink'; f: F[] };
+type Fam = 'fixe' | 'sansfil';
+type F = { fam?: Fam; k: string; l: string; t: 'sel' | 'bool' | 'int' | 'text'; o?: [string, string][]; min?: number; max?: number; q?: string; y?: string };
+type G = { fam?: Fam; k: string; l: string; brand?: 'yealink'; f: F[] };
 type Cat = { groups: G[]; blocked: { p: string; why: string }[]; maxRaw: number };
 type Row = { k: string; v: string };
 type Level = { set: Record<string, string>; raw: Row[] };
 type Apply = 'now' | 'night';
 type Ic = React.ComponentType<{ size?: number }>;
-const ICON: Record<string, Ic> = { aff: Languages, net: Network, voix: ShieldCheck, log: ScrollText, yapp: PhoneCall, yaff: MonitorSmartphone, ysnd: Volume2 };
+const FAM: Record<Fam, string> = { fixe: 'Téléphones fixes', sansfil: 'Sans fil' };
+const ICON: Record<string, Ic> = { ycomb: Smartphone, aff: Languages, net: Network, voix: ShieldCheck, log: ScrollText, yapp: PhoneCall, yaff: MonitorSmartphone, ysnd: Volume2 };
 
 let catP: Promise<Cat> | null = null;
 const loadCat = (id: string) => (catP ??= api<Cat>(`/clients/${id}/devices/settings/catalog`).catch((e) => { catP = null; throw e; }));
@@ -30,7 +32,7 @@ const blockedWhy = (cat: Cat, k: string) => cat.blocked.find((b) => k.toLowerCas
 // ---------- carte du client (onglet Postes) ----------
 export function PhoneSettingsCard({ id, say, onDone }: { id: string; say: (t: string) => void; onDone?: () => void }) {
   const [cat, setCat] = useState<Cat | null>(null);
-  const [cur, setCur] = useState<(Level & { pending: boolean; devices: number; brands: string[] }) | null>(null);
+  const [cur, setCur] = useState<(Level & { pending: boolean; devices: number; brands: string[]; fams: Fam[] }) | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = () => api<any>(`/clients/${id}/devices/settings`).then(setCur).catch(() => setCur(null));
@@ -59,7 +61,7 @@ export function PhoneSettingsCard({ id, say, onDone }: { id: string; say: (t: st
         <button className="btn pri sm2" onClick={() => setOpen(true)}><SlidersHorizontal size={14} />Régler</button>
       </div>
       {open && <SettingsEd cat={cat} title="Réglages des postes du client" sub={<span className="rk-sub"><span className="pk">{cur.devices} poste{cur.devices > 1 ? 's' : ''}</span></span>}
-        mine={cur} up={null} brand={cur.brands.length ? (cur.brands.includes('yealink') ? 'yealink' : cur.brands[0]) : 'yealink'} busy={busy} close={() => setOpen(false)} save={save} />}
+        mine={cur} up={null} fams={cur.fams} brand={cur.brands.length ? (cur.brands.includes('yealink') ? 'yealink' : cur.brands[0]) : 'yealink'} busy={busy} close={() => setOpen(false)} save={save} />}
     </div>
   );
 }
@@ -85,19 +87,20 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
     setBusy(false);
   }
 
+  const bo = d.fam === 'sansfil';
   return (
     <section className="dacc pst-dev">
-      <h4><Cpu size={15} />Réglages du poste</h4>
-      <dl className="dl2"><dt>Propres au poste</dt><dd>{n === 0 ? <span className="mute">Aucun, réglages du client</span> : `${n} réglage${n > 1 ? 's' : ''}`}</dd></dl>
-      <div className="dacb"><button className="btn sm2" disabled={d.waiting} onClick={() => setOpen(true)}><SlidersHorizontal size={14} />Régler ce poste</button></div>
-      {open && <SettingsEd cat={cat} title={`Réglages du poste ${d.mac}`} sub={<span className="rk-sub"><span className="pk">{d.model || 'Poste'}</span>{d.version && <span className="mute mono">{d.version}</span>}</span>}
-        mine={d.own} up={d.client} brand={d.brand} busy={busy} close={() => setOpen(false)} save={save} />}
+      <h4><Cpu size={15} />{bo ? 'Réglages de la borne' : 'Réglages du poste'}</h4>
+      <dl className="dl2"><dt>{bo ? 'Propres à la borne' : 'Propres au poste'}</dt><dd>{n === 0 ? <span className="mute">Aucun, réglages du client</span> : `${n} réglage${n > 1 ? 's' : ''}`}</dd></dl>
+      <div className="dacb"><button className="btn sm2" disabled={d.waiting} onClick={() => setOpen(true)}><SlidersHorizontal size={14} />{bo ? 'Régler cette borne' : 'Régler ce poste'}</button></div>
+      {open && <SettingsEd cat={cat} title={`Réglages ${bo ? 'de la borne' : 'du poste'} ${d.mac}`} sub={<span className="rk-sub"><span className="pk">{d.model || 'Poste'}</span>{d.version && <span className="mute mono">{d.version}</span>}</span>}
+        mine={d.own} up={d.client} fams={[d.fam]} brand={d.brand} busy={busy} close={() => setOpen(false)} save={save} />}
     </section>
   );
 }
 
 // ---------- éditeur ----------
-function SettingsEd({ cat, title, sub, mine, up, brand, busy, close, save }: { cat: Cat; title: string; sub: React.ReactNode; mine: Level; up: Level | null; brand: string; busy: boolean; close: () => void; save: (l: Level, a: Apply) => void }) {
+function SettingsEd({ cat, title, sub, mine, up, fams, brand, busy, close, save }: { cat: Cat; title: string; sub: React.ReactNode; mine: Level; up: Level | null; fams: Fam[]; brand: string; busy: boolean; close: () => void; save: (l: Level, a: Apply) => void }) {
   const yea = brand === 'yealink';
   const [set, setSet] = useState<Record<string, string>>({ ...mine.set });
   const [raw, setRaw] = useState<Row[]>(mine.raw.map((r) => ({ ...r })));
@@ -105,7 +108,9 @@ function SettingsEd({ cat, title, sub, mine, up, brand, busy, close, save }: { c
   const [apply, setApply] = useState<Apply>('now');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Set<string>>(() => new Set(['aff']));
-  const groups = cat.groups.filter((g) => !g.brand || yea);
+  // Un poste ne montre que les réglages de sa famille. Au niveau du client, ceux d'une seule famille le disent.
+  const mix = fams.length !== 1, fits = (x: { fam?: Fam }) => !x.fam || mix || fams[0] === x.fam;
+  const groups = cat.groups.filter((g) => (!g.brand || yea) && fits(g)).map((g) => ({ ...g, f: g.f.filter(fits) })).filter((g) => g.f.length);
   const needle = q.trim().toLowerCase();
   const hit = (f: F) => !needle || `${f.l} ${f.k} ${f.y ?? ''}`.toLowerCase().includes(needle);
   const eff = { ...(up?.set ?? {}), ...set };
@@ -141,7 +146,7 @@ function SettingsEd({ cat, title, sub, mine, up, brand, busy, close, save }: { c
             <ThemeNav needle={needle} items={groups.flatMap((g) => {
               const fs = g.f.filter(hit); if (!fs.length) return [];
               const n = g.f.filter((f) => set[f.k] !== undefined).length; const I = ICON[g.k] ?? SlidersHorizontal;
-              return [{ k: g.k, l: g.l, icon: <I size={15} />, n, tag: g.brand ? <span className="chip pst-brand">Yealink</span> : undefined, body: fs.map((f) => <FieldS key={f.k} f={f} v={set[f.k] ?? ''} upv={up?.set[f.k]} put={put} />) }];
+              return [{ k: g.k, l: g.l, icon: <I size={15} />, n, tag: mix && g.fam ? <span className="chip pst-brand">{FAM[g.fam]}</span> : g.brand ? <span className="chip pst-brand">Yealink</span> : undefined, body: fs.map((f) => <FieldS key={f.k} f={mix && f.fam && !g.fam ? { ...f, l: `${f.l} (${FAM[f.fam].toLowerCase()})` } : f} v={set[f.k] ?? ''} upv={up?.set[f.k]} put={put} />) }];
             })} />
           </div>
         ) : (

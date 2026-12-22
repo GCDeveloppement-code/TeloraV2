@@ -1,6 +1,6 @@
 # Locaux (BETA) : le plan des bureaux d'un site
 
-Onglet « Locaux » de la fiche client, marqué BETA. But : retrouver un poste dans les bureaux du client pendant un support, et préparer l'installation à distance.
+Fiche client, Postes > Plan des locaux, marqué BETA. But : retrouver un poste dans les bureaux du client pendant un support, et préparer l'installation à distance.
 
 ## Ce que fait l'écran
 
