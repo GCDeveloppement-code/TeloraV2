@@ -5,20 +5,21 @@
 // wazo-provd applique les parents puis l'enfant : le poste l'emporte sur le client,
 // qui l'emporte sur Wazo.
 import type { WazoService } from '../wazo/wazo.service';
-import { applyLevel, DEFAULT_SET, DEFAULTS_MARK, readLevel } from './phone-settings';
+import { applyLevel, DEFAULT_SET, DEFAULTS_MARK, newClientPhones, readLevel } from './phone-settings';
 
 export const ROOT = 'defaultconfigdevice';
 export const clientCfgId = (tenant: string) => `telora-cli-${tenant}`;
 
 type Provd = Pick<WazoService, 'provd'>;
-// Configuration du client, créée au premier besoin avec la langue française
-// (que l'ancienne version de l'heure des postes posait sur chaque poste).
+// Configuration du client, créée au premier besoin avec les réglages
+// de départ choisis dans Admin (d'origine : langue française, tonalités françaises...).
 export async function ensureClientCfg(w: Provd, tenant: string): Promise<string> {
   const id = clientCfgId(tenant);
   const cur = await w.provd<any>('GET', `/cfg_mgr/configs/${id}`).catch(() => null);
   if (!cur?.config) {
+    const def = newClientPhones();
     await w.provd('POST', '/cfg_mgr/configs', { config: { id, label: `Telora client ${tenant}`, X_type: 'internal', parent_ids: [ROOT],
-      raw_config: { ...applyLevel({}, 'client', DEFAULT_SET, []), [DEFAULTS_MARK]: 1 }, deletable: true } });
+      raw_config: { ...applyLevel({}, 'client', def.set, def.raw), [DEFAULTS_MARK]: 1 }, deletable: true } });
   } else if (!cur.config.raw_config?.[DEFAULTS_MARK]) {
     // Ancien client : les valeurs par défaut passent sous ce qui a déjà été choisi.
     const lv = readLevel(cur.config.raw_config);

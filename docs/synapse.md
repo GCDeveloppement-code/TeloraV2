@@ -27,7 +27,7 @@ identifiant plus tard (bouton « Modifier » de la fiche client).
   connu renvoient la fiche existante (`existing: true`) au lieu d'en créer une
   deuxième. Synapse peut donc renvoyer le même message sans risque de doublon.
 - **Lien vers Synapse** : sur la fiche client, le bouton « Synapse » ouvre
-  `SYNAPSE_CLIENT_URL` (variable du `.env` du serveur), où `{id}` est remplacé par
+  `SYNAPSE_CLIENT_URL` (ou l'adresse saisie dans Admin, Liaisons), où `{id}` est remplacé par
   l'identifiant Synapse. Exemple : `https://synapse.exemple.fr/clients/{id}`.
   Sans identifiant ou sans cette variable, le bouton reste grisé.
 
@@ -67,8 +67,8 @@ configurée, route exemptée du contrôle d'origine (pas de cookie), traces au n
 Synapse, mais le plan d'appels ne l'est plus, car la publication supprimerait ce
 qui n'est pas dans le brouillon.
 
-Réglages : `SYNAPSE_SYNC_KEY` (même valeur dans le `.env` de Telora et de Synapse,
-`openssl rand -hex 32`) et, côté Synapse, l'adresse de Telora.
+Réglages : la clé de service se génère dans Admin, Liaisons (à défaut `SYNAPSE_SYNC_KEY` dans
+le `.env` de Telora), avec la même valeur dans le `.env` de Synapse et, côté Synapse, l'adresse de Telora.
 
 ## Pas encore fait
 

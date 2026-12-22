@@ -8,12 +8,14 @@
 // surcharges sont l'écart entre Wazo et ce que le modèle produirait : rien
 // n'est stocké ailleurs que dans Wazo.
 import { normCid } from './raccordement.rules';
+import { stored } from '../settings/store';
 
 export const SECS = ['endpoint', 'aor', 'auth', 'outbound_auth', 'registration', 'registration_outbound_auth', 'identify'] as const;
 export type Sec = (typeof SECS)[number];
 export type Opts = [string, string][];
 export type Sections = Record<Sec, Opts>;
-export type Model = 'unyc' | 'orange' | 'generic';
+// « unyc » a son propre montage SIP ; tous les autres opérateurs suivent le montage standard.
+export type Model = string;
 export type Transport = 'udp' | 'tcp' | 'tls';
 export type CidFormat = '+E164' | 'E164' | 'national';
 
@@ -30,13 +32,21 @@ export interface TrunkInput extends Partial<Omit<TrunkParams, 'model' | 'registe
 // Ce qui est commun à tous les clients d'un opérateur. Jamais d'identifiant,
 // de numéro ni de mot de passe : ils sont propres à chaque client.
 // `backup` : proxy de secours proposé dans Avancé (pas posé par défaut).
-export const MODELS: Record<Model, { l: string; host: string; port: number; transport: Transport; domain: string; proxy: string; backup: string; register: boolean; cidFormat: CidFormat }> = {
+export interface ModelDef { l: string; host: string; port: number; transport: Transport; domain: string; proxy: string; backup: string; register: boolean; cidFormat: CidFormat }
+// Opérateurs d'origine, modifiables et complétables dans Admin (« generic » sert de secours).
+export const MODELS: Record<string, ModelDef> = {
   unyc: { l: 'UNYC', host: 'pbx.eqinoxe.com', port: 5060, transport: 'udp', domain: 'pbx.eqinoxe.com', proxy: 'sippbx.eqinoxe.com', backup: 'sippbx2.eqinoxe.com', register: true, cidFormat: 'national' },
   orange: { l: 'Orange', host: '', port: 5060, transport: 'udp', domain: '', proxy: '', backup: '', register: false, cidFormat: '+E164' },
   generic: { l: 'Autre', host: '', port: 5060, transport: 'udp', domain: '', proxy: '', backup: '', register: true, cidFormat: 'national' },
 };
 // Codecs de base, dans l'ordre de préférence.
 export const BASE_CODECS = ['alaw', 'ulaw', 'g722'];
+export const baseCodecs = (): string[] => stored<string[]>('operators.codecs') ?? BASE_CODECS;
+export function models(): Record<string, ModelDef> {
+  const l = stored<(ModelDef & { id: string })[]>('operators.models');
+  return l ? Object.fromEntries(l.map(({ id, ...m }) => [id, m])) : MODELS;
+}
+const modelOf = (id: unknown): ModelDef | undefined => { const m = models(); return typeof id === 'string' && Object.hasOwn(m, id) ? m[id] : undefined; };
 export const CODECS = ['alaw', 'ulaw', 'g722', 'g729', 'opus', 'gsm', 'ilbc', 'g726', 'speex'];
 
 // Clés PJSIP modifiables par section (liste blanche). Absentes volontairement :
@@ -183,7 +193,7 @@ const secOf = (ep: any, s: Sec): Opts => (ep?.[`${s}_section_options`] ?? []) as
 export interface TrunkMeta { model?: string; cid?: string; number?: string }
 // Paramètres d'un trunk relus dans Wazo (jamais le mot de passe).
 export function readParams(ep: any, trunk: any, meta: TrunkMeta = {}): TrunkParams & { hasPassword: boolean } {
-  const model: Model = meta.model && meta.model in MODELS ? (meta.model as Model) : 'generic';
+  const model: Model = modelOf(meta.model) ? meta.model! : 'generic';
   const e = secOf(ep, 'endpoint'), aor = secOf(ep, 'aor'), reg = secOf(ep, 'registration'), idf = secOf(ep, 'identify');
   const oa = secOf(ep, 'outbound_auth').length ? secOf(ep, 'outbound_auth') : secOf(ep, 'registration_outbound_auth');
   const authRaw = get(oa, 'username');
@@ -204,7 +214,7 @@ export function readParams(ep: any, trunk: any, meta: TrunkMeta = {}): TrunkPara
     number: meta.number || (regUser && regUser !== username ? regUser : '') || fromMatch, callerId: meta.cid ?? '',
     host, port: su?.port || ac?.port || 5060, transport, domain: cu?.host || get(e, 'from_domain') || '', proxy, proxy2,
     register: reg.length > 0, codecs: get(e, 'allow').replace(/!all,?/g, '').split(',').map((s) => s.trim()).filter(Boolean),
-    cidFormat: (trunk?.outgoing_caller_id_format ?? MODELS[model].cidFormat) as CidFormat, hasPassword: !!pw,
+    cidFormat: (trunk?.outgoing_caller_id_format ?? modelOf(model)!.cidFormat) as CidFormat, hasPassword: !!pw,
   };
 }
 // Surcharges et options étrangères d'un trunk, par section.
@@ -235,7 +245,7 @@ export function normNumber(v?: string | null): string | null {
 
 // Paramètres complets (valeurs du modèle pour ce qui manque) et contrôlés.
 export function normParams(t: TrunkInput): TrunkParams {
-  const m = MODELS[t.model];
+  const m = modelOf(t.model) ?? modelOf('generic')!; // opérateur inconnu : refusé par checkTrunk
   const number = normNumber(t.number) ?? (t.number ?? '').trim();
   const cid = normCid(t.callerId);
   const low = (v?: string) => (v ?? '').trim().toLowerCase();
@@ -245,7 +255,7 @@ export function normParams(t: TrunkInput): TrunkParams {
     // Champ absent (formulaire simple) : valeur du modèle ; champ vidé (Avancé) : vide.
     host: low(t.host) || m.host, port: Number(t.port) || m.port, transport: t.transport || m.transport,
     domain: t.domain === undefined ? m.domain : low(t.domain), proxy: t.proxy === undefined ? m.proxy : low(t.proxy), proxy2: low(t.proxy2),
-    register: !!t.register, codecs: t.codecs?.length ? [...t.codecs] : [...BASE_CODECS], cidFormat: t.cidFormat || m.cidFormat,
+    register: !!t.register, codecs: t.codecs?.length ? [...t.codecs] : [...baseCodecs()], cidFormat: t.cidFormat || m.cidFormat,
   };
 }
 export function optsOf(t: TrunkInput): Partial<Record<Sec, Opts>> {
@@ -256,6 +266,7 @@ export function optsOf(t: TrunkInput): Partial<Record<Sec, Opts>> {
 
 // Contrôles métier (en plus des DTO) : renvoie la première erreur en clair.
 export function checkTrunk(t: TrunkInput, p: TrunkParams, opts: Partial<Record<Sec, Opts>>, needPassword: boolean): string | null {
+  if (!modelOf(t.model)) return 'Opérateur inconnu : recharge la page';
   if (!LABEL_RE.test(p.label)) return 'Nom : 2 à 64 lettres, chiffres ou espaces';
   if (!HOST_RE.test(p.host)) return 'Serveur : nom d’hôte ou adresse IP attendu, sans « sip: » ni port';
   for (const [k, l] of [['domain', 'Domaine SIP'], ['proxy', 'Proxy sortant'], ['proxy2', 'Proxy de secours']] as const) if (p[k] && !HOST_RE.test(p[k])) return `${l} : nom d’hôte attendu, sans « sip: » ni port`;

@@ -1,5 +1,5 @@
 import type { WazoService } from '../wazo/wazo.service';
-import { normCid, presetPatterns, type Pattern } from './raccordement.rules';
+import { newClientPresets, normCid, presetPatterns, type Pattern } from './raccordement.rules';
 
 // Chemin d'un appel vers l'extérieur dans Wazo (et donc d'un renvoi vers un
 // numéro externe, qui est composé dans le contexte interne de la personne) :
@@ -58,13 +58,13 @@ export async function removePattern(w: WazoService, t: string, outcallId: number
   await w.del(`/confd/1.1/extensions/${extId}`, t);
 }
 
-// À la création d'un client : contexte sortant inclus, puis une sortie « France »
-// sans trunk (motifs sûrs + urgences, numéro principal présenté). Il ne reste
+// À la création d'un client : contexte sortant inclus, puis une sortie principale
+// sans trunk (destinations choisies dans Admin + urgences, numéro principal présenté). Il ne reste
 // qu'à déclarer le trunk de l'opérateur dans l'écran Trunk.
 export async function prepareOutgoing(w: WazoService, t: string, internalName: string, mainNumber: string | null) {
   const { out } = await ensureOutContext(w, t, internalName);
   if ((await items(w, '/confd/1.1/outcalls', t)).length) return;
   const o = await w.post<any>('/confd/1.1/outcalls', { name: 'Sortie principale', description: 'Créée par Telora', internal_caller_id: false, enabled: true }, t);
   const cid = normCid(mainNumber);
-  for (const k of ['urg', 'fr', 'free', 'eu']) for (const p of presetPatterns(k)) await addPattern(w, t, o.id, out.name, p, cid && cid !== 'invalide' ? cid : null);
+  for (const k of ['urg', ...newClientPresets()]) for (const p of presetPatterns(k)) await addPattern(w, t, o.id, out.name, p, cid && cid !== 'invalide' ? cid : null);
 }

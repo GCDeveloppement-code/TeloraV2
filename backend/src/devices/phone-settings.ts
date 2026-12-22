@@ -16,6 +16,7 @@
 // puis configuration propre au poste (telora-<poste>). Une valeur vide reprend
 // la valeur du niveau au-dessus.
 import { HOST_RE } from '../ops/trunk.rules';
+import { stored } from '../settings/store';
 
 export type FieldT = 'sel' | 'bool' | 'int' | 'text';
 export type SField = { k: string; l: string; t: FieldT; o?: [string, string][]; min?: number; max?: number; q?: string; y?: string; host?: boolean };
@@ -37,6 +38,8 @@ export const DEFAULT_SET: Record<string, string> = {
   y_time_format: '1', y_date_format: '3', y_web_lang: 'French', y_tones: 'France',
 };
 export const DEFAULTS_MARK = 'X_telora_defaults';
+// Réglages de départ d'un nouveau client : page Admin, sinon les valeurs d'origine.
+export const newClientPhones = (): { set: Values; raw: Row[] } => stored('phones.defaults') ?? { set: DEFAULT_SET, raw: [] };
 
 export const GROUPS: Group[] = [
   { k: 'aff', l: 'Langue', f: [sel('locale', 'Langue du poste', LOCALES, 'Langue de l’écran du poste, traduite par le greffon de la marque')] },

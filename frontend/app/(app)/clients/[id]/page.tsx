@@ -47,7 +47,7 @@ const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
 interface Poste { lineId: number; deviceId: string | null; ext: string; who: string; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; borne?: { pos: number | null; used: number; max: number }; sync?: Sync }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
-interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null }
+interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null; defaults: any }
 type Ic = React.ComponentType<{ size?: number }>;
 
 // Navigation : 11 entrées (10 pour un partenaire), rangées par ce que l'on configure.
@@ -190,7 +190,7 @@ function ClientView({ id }: { id: string }) {
     return {
       cv: { id, name: c.name, num: c.mainNumber ?? '' }, U, wz: { q: { agents: [], calls: [] } }, PUBC,
       versions: cfg.versions.map((v) => ({ id: v.id, t: new Date(v.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), n: v.changes.length, diff: v.changes, who: v.actorName })),
-      closure: cfg.closure, persist, publish, say, log: () => undefined,
+      closure: cfg.closure, defaults: cfg.defaults, persist, publish, say, log: () => undefined,
       discard: () => api(`/clients/${id}/draft`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Brouillon abandonné, retour à la version publiée'); }).catch((e) => say(e.message)),
       restore: (vid: string) => api(`/clients/${id}/versions/${vid}/restore`, { method: 'POST', body: {} }).then(() => { loadCfg(); loadLogs(); say('Version remise dans le brouillon, publie pour l’appliquer'); }).catch((e) => say(e.message)),
       close: (until: string, sound: string, dest?: { t: string; id: string } | null) => api(`/clients/${id}/closure`, { method: 'POST', body: { until, sound: sound || undefined, dest: dest || undefined } }).then(() => { loadCfg(); loadLogs(); say('Fermé : les appels suivent la branche « Fermé »'); }).catch((e) => say(`Échec : ${e.message}`)),

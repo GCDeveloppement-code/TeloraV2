@@ -23,5 +23,5 @@ test('plage ouverte à la volée : jamais sur un numéro d’urgence', () => {
   const R = require('../dist/config/wazo-ranges.js');
   assert.deepEqual(R.block('150'), E.userRanges(100, 199));
   assert.deepEqual(R.block('602'), [{ start: '600', end: '699' }]);
-  assert.ok(!R.DEFAULT_RANGES.user_ranges.some((r) => +r.start <= 112 && 112 <= +r.end));
+  assert.ok(!R.contextRanges().user_ranges.some((r) => +r.start <= 112 && 112 <= +r.end));
 });

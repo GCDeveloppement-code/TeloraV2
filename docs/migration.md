@@ -41,7 +41,7 @@ Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
    - base Telora : `docker compose exec -T db pg_dump -U telora telora > telora.sql`
      (dans `/opt/telora/app`) ;
    - `/opt/telora/app/.env` : **`TELORA_SECRET_KEY` doit être gardée**, sinon ce
-     qu'elle chiffre en base devient illisible ;
+     qu'elle chiffre en base (clés des liaisons comprises) devient illisible ;
    - `/opt/telora/secrets/` et `/root/telora-secrets/` ;
    - le conteneur Wazo entier : `incus stop wazo && incus export wazo wazo.tar.gz`
      (tenants, lignes, trunks, provd, clés de provisioning : tout part ensemble).

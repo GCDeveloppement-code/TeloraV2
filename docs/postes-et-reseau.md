@@ -38,7 +38,7 @@ client se configure seul sur un Wazo hébergé sur internet.
 | Clé exigée | provd `http_auth_strategy` = `url_key` | `/etc/wazo-provd/conf.d/60-telora.yml` |
 | NAT des postes en attente | compte autoprov partagé | `/etc/asterisk/pjsip.d/06-telora-autoprov-nat.conf` |
 | Annuaire des postes | provd, configuration `base` | `X_xivo_phonebook_ip` = adresse publique |
-| Heure des postes | provd, configuration `telora-<poste>` | posée par Telora, voir « Heure des postes » ci-dessous (`TELORA_NTP_SERVER` pour changer le serveur de temps) |
+| Heure des postes | provd, configuration `telora-<poste>` | posée par Telora, voir « Heure des postes » ci-dessous (serveur de temps réglable dans Admin, Postes) |
 | Réglages des postes | provd, `telora-cli-<tenant>` (client) puis `telora-<poste>` | voir [reglages-postes.md](reglages-postes.md) ; modèle Yealink Telora posé par `deploy/wazo-provisioning.sh`, entretenu ensuite par l'unité `telora-yealink-templates.path` |
 | Droits de Telora | politique wazo-auth `telora-backend` | `confd.#`, `provd.#`, `dird.#`, `calld.#`, `call-logd.#`, `amid.action.PJSIPShowEndpoints.create`, `amid.action.PJSIPShowContacts.create`, `amid.action.PJSIPNotify.create` |
 | Ports ouverts | hôte, `deploy/wazo-nat.sh` (rejoué à chaque déploiement) | ouverts à toutes les IP, protégés par fail2ban dans le conteneur (voir [migration.md](migration.md)) |
@@ -100,7 +100,7 @@ Suisse, Monaco, outre-mer), l'heure d'été et un serveur de temps.
   (assistant Wazo), qui écrase celle de `base`. Ce serveur n'est pas joignable
   par les postes (NAT, port 123 fermé) : sans Telora, les postes restent à l'heure
   d'usine.
-- **Serveur de temps** : `fr.pool.ntp.org`, ou la variable `TELORA_NTP_SERVER`
+- **Serveur de temps** : `fr.pool.ntp.org`, ou celui choisi dans Admin, Postes, sinon la variable `TELORA_NTP_SERVER`
   (nom ou adresse IP) dans le `.env` du backend.
 - **Par marque** (`backend/src/devices/clock.ts`) :
 
@@ -127,7 +127,8 @@ Suisse, Monaco, outre-mer), l'heure d'été et un serveur de temps.
   - chaque nuit vers 3 h (heure de Paris), Telora corrige et resynchronise
     seulement les postes dont le réglage n'est pas le bon (ancien poste, marque
     découverte depuis, fuseau changé). Jamais en journée : une resynchronisation
-    peut couper un appel. `TELORA_CLOCK_NIGHTLY=0` la désactive.
+    peut couper un appel. Elle se désactive et change d'heure dans Admin, Postes
+    (`TELORA_CLOCK_NIGHTLY=0` la désactive aussi tant que rien n'est réglé dans Admin).
 - Un ancien poste sans configuration propre en reçoit une qui ne contient que
   l'heure : son mot de passe d'administration ne change pas (il reste celui du
   modèle commun, la fiche du poste le signale toujours).

@@ -10,7 +10,7 @@ import {
   presetPatterns, riskOf, type Pattern, type Risk,
 } from './raccordement.rules';
 import {
-  BASE_CODECS, CODECS, KNOWN, MANAGED, MODELS, SECS, build, checkTrunk, currentPassword, generate, normParams, optsOf, readOpts, readParams, safeParams,
+  CODECS, KNOWN, MANAGED, baseCodecs, models, SECS, build, checkTrunk, currentPassword, generate, normParams, optsOf, readOpts, readParams, safeParams,
   type Opts, type Sec, type TrunkInput, type TrunkMeta, type TrunkParams,
 } from './trunk.rules';
 import { addPattern, contextsOf, ensureOutContext, patternsOf, removePattern } from './raccordement.wazo';
@@ -96,7 +96,7 @@ export class RaccordementService {
       trunks: tv, outcalls: ov, statusErr, mainNumber: x.c.mainNumber ?? '',
       presets: PRESETS.map((p) => ({ k: p.k, l: p.l, d: p.d, risk: p.risk ?? null, forced: !!p.forced, def: p.def, n: p.patterns.length })),
       allow: { premium: m.allow?.premium ?? null, world: m.allow?.world ?? null }, outPrefixes: OUT_PREFIXES,
-      sip: { models: MODELS, codecs: CODECS, base: BASE_CODECS, keys: Object.fromEntries(SECS.map((k) => [k, KNOWN[k].filter((y) => !MANAGED[k].includes(y))])),
+      sip: { models: models(), codecs: CODECS, base: baseCodecs(), keys: Object.fromEntries(SECS.map((k) => [k, KNOWN[k].filter((y) => !MANAGED[k].includes(y))])),
         transports: L.transports, templates: L.templates, incalls: L.incalls, defTemplates: { global: L.global, reg: L.reg } },
     };
   }

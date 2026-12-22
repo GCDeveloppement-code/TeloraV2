@@ -1,0 +1,38 @@
+'use client';
+// Colonne commune à la page Admin et aux comptes (équipes GC seulement).
+import Link from 'next/link';
+import { Activity, Bell, Building2, Cable, Hash, Link2, MonitorSmartphone, PhoneForwarded, ScrollText, Server, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { CmdButton, type CmdItem } from '@/components/CmdPalette';
+import { UserBlock } from '@/components/RailParts';
+import type { Me } from '@/components/Shell';
+import { Lockup } from '@/components/Brand';
+import './admin.css';
+
+export type AdminSec = 'clients' | 'appels' | 'operateurs' | 'postes' | 'codes' | 'serveur' | 'alertes' | 'securite' | 'liaisons' | 'etat' | 'journal';
+export const ADMIN_NAV: { l: string; items: { k: AdminSec; l: string; i: React.ComponentType<{ size?: number }> }[] }[] = [
+  { l: 'Téléphonie', items: [
+    { k: 'clients', l: 'Nouveaux clients', i: UserPlus }, { k: 'appels', l: 'Appels', i: PhoneForwarded }, { k: 'operateurs', l: 'Opérateurs', i: Cable }, { k: 'postes', l: 'Postes', i: MonitorSmartphone },
+    { k: 'codes', l: 'Codes de service', i: Hash }, { k: 'serveur', l: 'Serveur téléphonique', i: Server }] },
+  { l: 'Telora', items: [
+    { k: 'alertes', l: 'Alertes', i: Bell }, { k: 'securite', l: 'Sécurité', i: ShieldCheck }, { k: 'liaisons', l: 'Liaisons', i: Link2 }, { k: 'etat', l: 'État', i: Activity }, { k: 'journal', l: 'Journal', i: ScrollText }] },
+];
+export const ADMIN_ITEMS = ADMIN_NAV.flatMap((g) => g.items);
+export const adminCmd = (go: (href: string) => void): CmdItem[] => [
+  ...ADMIN_ITEMS.map((x) => ({ kind: 'Admin', t: x.l, go: () => go(`/admin?s=${x.k}`) })), { kind: 'Admin', t: 'Comptes', s: 'Accès GC et partenaires', go: () => go('/comptes') }];
+
+export function AdminSide({ me, cur, onPal, mod, leave }: { me: Me; cur: AdminSec | 'comptes'; onPal: () => void; mod?: Set<string>; leave?: () => boolean }) {
+  const out = (e: React.MouseEvent) => { if (leave && !leave()) e.preventDefault(); };
+  return (
+    <aside className="side ads">
+      <div className="sbl"><Lockup /></div>
+      <CmdButton onClick={onPal} />
+      <Link href="/" className="sp" onClick={out}><Building2 size={16} />Clients</Link>
+      {ADMIN_NAV.map((g, n) => (
+        <nav key={g.l} className="sw" aria-label={g.l}><h3>{g.l}</h3>
+          {g.items.map((x) => <Link key={x.k} href={`/admin?s=${x.k}`} className={`sp ${cur === x.k ? 'on' : ''}`} aria-current={cur === x.k ? 'page' : undefined}><x.i size={16} />{x.l}{mod?.has(x.k) && <span className="dot off adm-mod" title="Changements à enregistrer" />}</Link>)}
+          {n === 1 && <Link href="/comptes" className={`sp ${cur === 'comptes' ? 'on' : ''}`} onClick={out}><Users size={16} />Comptes</Link>}
+        </nav>))}
+      <span style={{ flex: 1 }} />
+      <UserBlock me={me} />
+    </aside>);
+}

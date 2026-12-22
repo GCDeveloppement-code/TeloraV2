@@ -6,8 +6,9 @@ import { useState, type ReactNode } from 'react';
 
 export interface ThemeItem { k: string; l: string; icon: ReactNode; n?: number; tag?: ReactNode; body: ReactNode }
 
-export function ThemeNav({ items, needle }: { items: ThemeItem[]; needle: string }) {
-  const [cur, setCur] = useState<string | null>(null);
+export function ThemeNav({ items, needle, at, onAt }: { items: ThemeItem[]; needle: string; at?: string | null; onAt?: (k: string) => void }) {
+  const [own, setOwn] = useState<string | null>(null);
+  const cur = at !== undefined ? at : own, setCur = onAt ?? setOwn;
   if (!items.length) return null;
   if (needle) return (
     <div className="tnv-all">{items.map((it) => (

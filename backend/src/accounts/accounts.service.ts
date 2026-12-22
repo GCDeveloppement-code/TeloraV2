@@ -1,3 +1,4 @@
+import { HOUR, num } from '../settings/store';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,7 +10,7 @@ import type { AuthUser } from '../auth/auth.types';
 // Pas de mot de passe choisi par quelqu'un d'autre : on crée un lien à usage
 // unique, valable 72 h, avec lequel la personne choisit son mot de passe puis
 // active sa double authentification. Seule l'empreinte du lien est gardée.
-export const INVITE_MS = 72 * 60 * 60 * 1000;
+export const inviteMs = () => num('auth.inviteHours') * HOUR;
 export const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 
 @Injectable()
@@ -22,7 +23,7 @@ export class AccountsService {
   // peut pas servir avant que la personne ait utilisé son lien.
   private async invite() {
     const token = randomBytes(32).toString('base64url');
-    return { token, data: { inviteHash: sha(token), inviteExpiresAt: new Date(Date.now() + INVITE_MS), passwordHash: await AuthService.hashPassword(randomBytes(32).toString('hex')) } };
+    return { token, data: { inviteHash: sha(token), inviteExpiresAt: new Date(Date.now() + inviteMs()), passwordHash: await AuthService.hashPassword(randomBytes(32).toString('hex')) } };
   }
 
   async list(u: AuthUser) {

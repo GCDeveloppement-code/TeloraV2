@@ -4,15 +4,16 @@ import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
 import { ClientsService } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
+import { num } from '../settings/store';
 import { cfgId, editableDevice } from './devices.service';
 import { ensureClientCfg, withClientParent } from './provd-chain';
-import { clockRaw, describe, LOCALE, ntpServer, parisNow, sameClock, withClock, type Zone, zoneById, zoneOf, ZONES } from './clock';
+import { clockRaw, describe, LOCALE, nightlyOn, ntpServer, parisNow, sameClock, withClock, type Zone, zoneById, zoneOf, ZONES } from './clock';
 
 // Heure des postes d'un client : fuseau réglable par client (Europe/Paris par défaut),
 // appliqué à chaque poste dans sa configuration wazo-provd « telora-<poste> ».
 // - À la préparation et à l'attribution d'un poste : posé avec son mot de passe (DevicesService.secure).
 // - Bouton « Mettre les postes à l'heure » : tous les postes du client, puis resynchronisation.
-// - Chaque nuit vers 3 h : les postes dont le réglage n'est pas le bon (marque connue
+// - Chaque nuit (3 h, réglable dans Admin) : les postes dont le réglage n'est pas le bon (marque connue
 //   depuis, ancien poste, fuseau changé) sont corrigés et resynchronisés. Jamais en
 //   journée : une resynchronisation peut couper un appel.
 
@@ -29,8 +30,7 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
   constructor(private prisma: PrismaService, private wazo: WazoService, private audit: AuditService, private clients: ClientsService) {}
 
   onModuleInit() {
-    if (process.env.TELORA_CLOCK_NIGHTLY === '0') return;
-    this.timer = setInterval(() => this.nightly().catch((e) => this.log.warn(`Tâche de nuit : ${(e as Error).message}`)), 10 * 60_000);
+    this.timer = setInterval(() => nightlyOn() && this.nightly().catch((e) => this.log.warn(`Tâche de nuit : ${(e as Error).message}`)), 10 * 60_000);
     this.timer.unref?.();
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
@@ -121,7 +121,7 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
   // Tâche de nuit : vers 3 h à Paris, une fois par nuit.
   async nightly(now = new Date()) {
     const p = parisNow(now);
-    if (p.hour !== 3 || this.lastNight === p.day || this.running) return null;
+    if (p.hour !== num('clock.hour') || this.lastNight === p.day || this.running) return null;
     this.lastNight = p.day; this.running = true;
     try { return await this.reconcileAll(); } finally { this.running = false; }
   }

@@ -11,7 +11,7 @@ chaque enregistrement est tracé avec ses changements.
   l'emportent. Un champ vide reprend la valeur du client (affichée en grisé).
 - **Appliquer** : un poste ne lit sa configuration qu'en se resynchronisant, ce qui
   le redémarre et coupe un appel. « Cette nuit » (par défaut) : la tâche de 3 h
-  resynchronise les postes concernés (désactivée avec `TELORA_CLOCK_NIGHTLY=0` :
+  resynchronise les postes concernés (désactivée dans Admin, Postes, ou avec `TELORA_CLOCK_NIGHTLY=0` :
   il faut alors choisir « Maintenant »). « Maintenant » : tout de suite.
 
 ### Trois étages

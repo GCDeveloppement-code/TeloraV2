@@ -1,3 +1,4 @@
+import { fixedHolidays, weekOf } from './call-defaults';
 import { Logger } from '@nestjs/common';
 import type { WazoService } from '../wazo/wazo.service';
 import type { Config, Dest, Grp, Hor, Ivr, Meta, Num, Queue, Snd, UserBase, Vm } from './config.types';
@@ -195,8 +196,7 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
     const followsPlan = i === main || (!!planHor && i.schedules?.[0]?.id && `h${i.schedules[0].id}` === planHor && JSON.stringify(i.destination) === JSON.stringify(main?.destination));
     return { id: `n${i.id}`, num: fmtNum(i.extensions?.[0]?.exten ?? ''), type: i === main ? 'Principal' : i.description || 'Ligne directe', d: followsPlan ? { t: 'plan' } : toDest(i.destination, ctx) }; });
   if (!hor.length) {
-    const bands = [[9, 12.5], [14, 17.5]];
-    hor.push({ id: 'new-h-bureaux', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? bands.map((b) => [...b]) : [])), hol: ['01/01', '01/05', '08/05', '14/07', '15/08', '01/11', '11/11', '25/12'], exc: [] });
+    hor.push({ id: 'new-h-bureaux', name: 'Bureaux', days: weekOf(), hol: fixedHolidays(), exc: [] });
     plan.hor = 'new-h-bureaux';
   }
   if (!plan.hor) plan.hor = hor[0].id;

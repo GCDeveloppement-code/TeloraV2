@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2, ChevronRight, Eye, Loader2, Pencil, Plus, Search, Users } from 'lucide-react';
+import { Building2, ChevronRight, Eye, Loader2, Pencil, Plus, Search, SlidersHorizontal, Users } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { prefetch, useApi } from '@/lib/cache';
 import { Toast, useTheme } from '@/components/AppRoot';
@@ -10,6 +10,7 @@ import { useMe, type Partner } from '@/components/Shell';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { UserBlock } from '@/components/RailParts';
 import { Lockup } from '@/components/Brand';
+import { adminCmd } from '@/components/admin/AdminSide';
 import { ClientForm, PartnerForm } from '@/components/directory/forms';
 
 interface ClientRow { id: string; name: string; city: string; partner: { id: string; name: string; color: string }; total: number; reg: number; off: number; fail: number; wazoOk: boolean; mainNumber: string | null }
@@ -51,7 +52,7 @@ function Espace() {
   const palItems: CmdItem[] = [
     ...(clients ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}${c.mainNumber ? ` · ${c.mainNumber}` : ''}`, go: () => router.push(`/clients/${c.id}`) })),
     ...partners.map((p) => ({ kind: 'Partenaire', t: p.name, s: `${p._count.clients} clients`, go: () => setScope(p.id) })),
-    ...(gc ? [{ kind: 'Page', t: 'Comptes', s: 'Accès GC et partenaires', go: () => router.push('/comptes') }] : []),
+    ...(gc ? adminCmd((h) => router.push(h)) : []),
   ];
   return (
     <div className="sh scr" style={sp ? ({ ['--acc' as any]: sp.color } as React.CSSProperties) : undefined}>
@@ -67,7 +68,7 @@ function Espace() {
           {gc && <button className="sp addp" onClick={() => setForm('partner')}><Plus size={16} />Nouveau partenaire</button>}
         </div>
         <button className="pvt" onClick={() => setPview(!pview)}><Eye size={16} /><span>Voir comme le partenaire</span><span className="sw2" /></button>
-        {me.kind === 'GC' && <Link href="/comptes" className="sp"><Users size={16} />Comptes</Link>}
+        {gc && <div className="sw"><Link href="/admin" className="sp"><SlidersHorizontal size={16} />Admin</Link><Link href="/comptes" className="sp"><Users size={16} />Comptes</Link></div>}
         <span style={{ flex: 1 }} />
         <UserBlock me={me} />
       </aside>
