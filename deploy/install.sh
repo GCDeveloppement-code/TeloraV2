@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installation / mise a jour de Telora sur le serveur de demo. A lancer en root.
+# Installation / mise a jour de Telora sur le serveur de production. A lancer en root.
 set -euo pipefail
 APP=/opt/telora/app
 SEC=/opt/telora/secrets

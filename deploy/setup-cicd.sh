@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prépare le serveur de démonstration pour le déploiement automatique. À lancer UNE
+# Prépare le serveur de production pour le déploiement automatique. À lancer UNE
 # fois en root depuis /opt/telora/app (le relancer change la clé : rotation).
 #   sudo bash deploy/setup-cicd.sh [adresse publique] [port ssh]
 # Crée le compte telora-deploy, sans mot de passe, qui ne peut faire qu'une chose :
@@ -8,7 +8,7 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "À lancer en root (sudo)."; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
-HOST=${1:-51.210.247.63}
+HOST=${1:-57.129.161.129}
 PORT=${2:-$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')}
 PORT=${PORT:-22}
 U=telora-deploy
@@ -50,8 +50,8 @@ KNOWN=$(for f in /etc/ssh/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_ecdsa_key.p
 cat <<EOF
 
 =====================================================================
-Secrets à créer dans GitHub : dépôt > Settings > Environments > « demo »
-(crée l'environnement « demo » s'il n'existe pas), rubrique Environment secrets.
+Secrets à créer dans GitHub : dépôt > Settings > Environments > « production »
+(crée l'environnement « production » s'il n'existe pas), rubrique Environment secrets.
 
 DEPLOY_HOST        $HOST
 DEPLOY_PORT        $PORT

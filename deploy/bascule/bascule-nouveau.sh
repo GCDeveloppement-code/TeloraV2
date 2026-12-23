@@ -93,7 +93,7 @@ verifier(){
   if [ ! -f "$MARQUE" ]; then
     for p in $FRONT $BACK; do [ -z "$(ss -Htln "sport = :$p")" ] && ok "port $p libre" || ko "port $p déjà pris"; done
     [ ! -e /opt/telora ] || ko "/opt/telora existe déjà et ne vient pas de ce script"
-    ! docker volume inspect app_db_data >/dev/null 2>&1 || ko "un volume Docker app_db_data existe déjà (projet « app »)"
+    ! docker volume inspect telora_db_data >/dev/null 2>&1 || ko "un volume Docker telora_db_data existe déjà"
     [ -z "$(docker ps -aq --filter label=com.docker.compose.project=app 2>/dev/null)" ] || ko "un projet Docker nommé « app » existe déjà"
   fi
   l=$(ss -Htln '( sport = :8667 or sport = :9498 )'; ss -Huln '( sport = :5060 or ( sport >= :10000 and sport <= :20000 ) )')
@@ -221,8 +221,9 @@ basculer)
   tar xzf "$DEPOT/transfert-config.tgz" -C / --skip-old-files etc/letsencrypt
   for n in $NOMS; do [ -r "/etc/letsencrypt/live/$n/fullchain.pem" ] || die "certificat de $n absent."; done
   install -d -m 755 /var/www/html
-  sed -i '/^TELORA_\(FRONT\|BACK\)_PORT=/d; /^APP_ORIGIN=/d' "$APP/.env"
-  printf '\nTELORA_FRONT_PORT=%s\nTELORA_BACK_PORT=%s\nAPP_ORIGIN=https://%s\n' "$FRONT" "$BACK" "$TELORA" >> "$APP/.env"
+  sed -i '/^TELORA_\(FRONT\|BACK\)_PORT=/d; /^APP_ORIGIN=/d; /^COMPOSE_PROJECT_NAME=/d' "$APP/.env"
+  # COMPOSE_PROJECT_NAME : conteneurs nommés telora-…, pas app-… (nom du dossier).
+  printf '\nTELORA_FRONT_PORT=%s\nTELORA_BACK_PORT=%s\nAPP_ORIGIN=https://%s\nCOMPOSE_PROJECT_NAME=telora\n' "$FRONT" "$BACK" "$TELORA" >> "$APP/.env"
   git -c safe.directory="$APP" -C "$APP" fetch --quiet origin || die "ce serveur ne lit pas le dépôt GitHub de Telora."
   ok "Telora : https://$TELORA, ports $FRONT et $BACK"
 
@@ -285,8 +286,7 @@ dns)
   1. ouvrir https://$TELORA et se connecter
   2. ici :  sudo bash $APP/deploy/setup-cicd.sh $IP_NOUVEAU $PORT_SSH
             sudo usermod -aG ssh-users telora-deploy
-            puis, dans GitHub, environnement « demo » : remplacer les 4 secrets
-            et créer la variable TELORA_URL = https://$TELORA
+            puis, dans GitHub, environnement « production » : remplacer les 4 secrets
   3. ici :  sudo python3 $APP/deploy/verifier-serveur.py $IP_NOUVEAU
   4. brancher un poste, tester un appel entrant et un appel sortant
  Problème grave : ici « sudo bash $0 retour », puis « retour » sur l'ancien.
