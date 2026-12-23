@@ -1,7 +1,7 @@
 'use client';
 // Trunk d'un client (équipes GC) : trunks SIP, sorties et leurs motifs,
 // test de bout en bout ; les numéros à risque se règlent dans Sécurité (RiskAllow). Données lues et écrites en
-// direct dans Wazo par /clients/:id/raccordement. Fiche du trunk : TrunkEditor.
+// direct dans Wazo par /clients/:id/raccordement. Fiche du trunk (dans la page) : TrunkEditor.
 import './raccordement.css';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -64,8 +64,15 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
   const editOut = (o: Oc) => setEd({ k: 'out', f: { ...o, custom: o.custom.map((p: any) => ({ exten: p.exten, strip: p.strip, ext: p.ext })), x: o.custom.length > 0 } });
   const order = (o: Oc, ids: number[]) => run('ord', 'Ordre des trunks enregistré', () => api(`${base}/sorties/${o.id}/trunks`, { method: 'PUT', body: { trunkIds: ids } }));
 
+  // Fiche d'un trunk : dans la page, à la place du schéma (pas de volet latéral).
+  if (ed?.k === 'trunk') return (
+    <TrunkEd f={ed.f} live={ed.f.id ? T.get(ed.f.id) : undefined} set={(f) => setEd({ k: 'trunk', f })} d={d} base={base} busy={busy} close={() => setEd(null)}
+      save={(b) => run('save', ed.f.id ? 'Trunk enregistré' : 'Trunk créé', () => api(ed.f.id ? `${base}/trunks/${ed.f.id}` : `${base}/trunks`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)
+        .then((r) => { if (r) setRecon(Date.now() + 90_000); })}
+      del={() => confirm(`Supprimer le trunk ${ed.f.label} ?`) && run('del', 'Trunk supprimé', () => api(`${base}/trunks/${ed.f.id}`, { method: 'DELETE' }), true)} />);
+
   return (
-    <div className={`rk ${ed ? 'open' : ''} ${ed?.k === 'trunk' && ed.f.tab === 'adv' ? 'wide' : ''}`}>
+    <div className="rk">
       <div className="rk-bar">
         <input className="in rk-num mono" value={num} onChange={(e) => setNum(e.target.value)} placeholder="06 12 34 56 78" aria-label="Numéro à tester" onKeyDown={(e) => e.key === 'Enter' && test()} />
         <button className="btn pri sm2" disabled={!!busy} onClick={test}>{busy === 'test' ? <Loader2 size={14} className="spin" /> : <FlaskConical size={14} />}Tester</button>
@@ -112,10 +119,6 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
         </section>
       </div>
 
-      {ed?.k === 'trunk' && <TrunkEd f={ed.f} live={ed.f.id ? T.get(ed.f.id) : undefined} set={(f) => setEd({ k: 'trunk', f })} d={d} base={base} busy={busy} close={() => setEd(null)}
-        save={(b) => run('save', ed.f.id ? 'Trunk enregistré' : 'Trunk créé', () => api(ed.f.id ? `${base}/trunks/${ed.f.id}` : `${base}/trunks`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)
-          .then((r) => { if (r) setRecon(Date.now() + 90_000); })}
-        del={() => confirm(`Supprimer le trunk ${ed.f.label} ?`) && run('del', 'Trunk supprimé', () => api(`${base}/trunks/${ed.f.id}`, { method: 'DELETE' }), true)} />}
       {ed?.k === 'out' && <OutEd f={ed.f} set={(f) => setEd({ k: 'out', f })} d={d} busy={busy} close={() => setEd(null)}
         save={(b) => run('save', ed.f.id ? 'Sortie enregistrée' : 'Sortie créée', () => api(ed.f.id ? `${base}/sorties/${ed.f.id}` : `${base}/sorties`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)}
         del={() => confirm(`Supprimer la sortie ${ed.f.name} ?`) && run('del', 'Sortie supprimée', () => api(`${base}/sorties/${ed.f.id}`, { method: 'DELETE' }), true)} />}

@@ -37,6 +37,8 @@ vide garde le mot de passe actuel. Il n'apparaît pas non plus dans le journal.
 
 ## Fiche d'un trunk : Trunk, Codecs, Avancé
 
+La fiche s'ouvre dans la page, à la place du schéma (pas de volet latéral).
+
 - **Trunk** : le formulaire court du modèle d'opérateur, rien d'autre.
   - UNYC : identifiant SIP, mot de passe SIP, numéro du trunk, numéro présenté
     (facultatif, sinon le numéro du trunk).
@@ -45,19 +47,20 @@ vide garde le mot de passe actuel. Il n'apparaît pas non plus dans le journal.
   - Autre : serveur, identifiant SIP, mot de passe, numéro du trunk, numéro présenté.
 - **Codecs** : ordre de préférence au glisser-déposer (ou flèches haut et bas).
   Par défaut G.711 A-law, puis G.711 u-law, puis G.722 (`allow = !all,alaw,ulaw,g722`).
-- **Avancé** : tous les réglages, rangés par thème (Connexion, Enregistrement,
-  Authentification, Identification des appels entrants, Numéro présenté, En-têtes
-  SIP, Média et codecs, NAT, Minuteries, DTMF), puis « Options PJSIP » : un éditeur
-  libre clé/valeur par section (`endpoint`, `aor`, `auth`, `outbound_auth`,
-  `registration`, `registration_outbound_auth`, `identify`) avec la liste des clés
-  connues en autocomplétion. Un champ vide reprend la valeur du modèle (affichée
-  en grisé) ; dans l'éditeur libre, une valeur vide retire l'option du modèle.
-
-Correspondance avec les onglets d'un Yeastar : Basic = Trunk + Connexion ;
-Advanced = Enregistrement, Minuteries, NAT, DTMF, Média ; DIDs/DDIs et Inbound
-Caller ID Reformatting = Identification des appels entrants (les numéros entrants
-eux-mêmes restent dans « Numéros entrants ») ; Outbound Caller ID = Numéro
-présenté ; SIP Headers = En-têtes SIP.
+- **Avancé** : les huit onglets de la fiche Trunk de Wazo, dans son ordre et avec ses
+  noms : Outbound Auth, Registration Outbound Auth, Registration, Identify, Endpoint,
+  Authentication, AOR, Trunk. Chacun est un tableau Option Key / Option Value.
+  - Les lignes marquées « auto » sont remplies par Telora avec le modèle d'opérateur et
+    les informations de **ce** trunk (identifiant, numéro, serveur) : `POST trunks/apercu`.
+    Elles se recalculent quand le formulaire change.
+  - Modifier une ligne la fige (surcharge) ; la flèche rend la valeur automatique. Le moins
+    retire l'option ; une option du modèle retirée reste proposée sous le tableau.
+  - « + Option » propose les clés autorisées de la section. La recherche trouve une option
+    dans tous les onglets, par son nom PJSIP ou son nom français.
+  - L'identifiant est le même partout ; l'onglet Trunk permet d'en donner un autre pour
+    l'authentification seule.
+  - L'onglet Trunk ajoute, sous les champs de Wazo, ceux qui servent au remplissage :
+    serveur, port, domaine, proxys, enregistrement, format du numéro présenté.
 
 ### Ce que Telora écrit dans Wazo
 
