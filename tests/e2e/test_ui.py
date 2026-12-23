@@ -472,6 +472,13 @@ with sync_playwright() as p:
     check(save.is_disabled(), 'Admin : liaison bloquée sans code de double authentification')
     pg.get_by_label('Code de double authentification').fill('123456'); save.click(); pg.wait_for_timeout(800)
     check(bar.count() == 0, 'Admin : liaison enregistrée avec le code')
+    dis = pg.locator('.adb', has_text='Salon sécurité'); dis.get_by_role('button', name='Tester').click(); pg.wait_for_timeout(500)
+    check('Aucun salon renseigné' in dis.inner_text(), 'Admin : test Discord sans salon')
+    pg.get_by_label('Salon sécurité', exact=True).fill('https://pirate.test/api/webhooks/1/x'); pg.get_by_label('Code de double authentification').fill('123456'); save.click(); pg.wait_for_timeout(700)
+    check('discord.com' in bar.inner_text(), 'Admin : adresse de salon hors Discord refusée')
+    hook = 'https://discord.com/api/webhooks/123456789012345678/' + 'a' * 68
+    pg.get_by_label('Salon sécurité', exact=True).fill(hook); save.click(); pg.wait_for_timeout(800)
+    check(bar.count() == 0 and hook not in pg.content(), 'Admin : salon Discord enregistré, adresse jamais réaffichée'); shot('admin_liaisons')
     pg.get_by_label('Trouver un réglage').fill('silence'); pg.wait_for_timeout(1200)
     pg.locator('.adfound button', has_text='Seuil de silence').click(); pg.wait_for_timeout(900)
     check(pg.locator('.adr.hit', has_text='Seuil de silence').count() == 1, 'Admin : la recherche ouvre le bon réglage')

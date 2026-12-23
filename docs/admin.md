@@ -11,14 +11,14 @@ Réglages communs à tous les clients, réservés aux équipes GC (`/admin`, lie
 | Codes de service | codes étoile de Wazo | **tous les clients**, tout de suite |
 | Serveur téléphonique | sections générales d'Asterisk (transferts, RTP, messagerie, files, conférences, SIP) | **tous les clients**, tout de suite |
 | Alertes, Sécurité | seuils d'alerte, durée de connexion, blocage, liens d'accès | tout de suite |
-| Liaisons | Synapse, RPS Yealink | tout de suite, avec un code de double authentification |
+| Liaisons | Synapse, RPS Yealink, salons Discord ([alertes-discord.md](alertes-discord.md)) | tout de suite, avec un code de double authentification |
 | État, Journal | lecture seule | |
 
 ## Où sont rangées les valeurs
 
 - Réglages de Telora : table `Setting`. Priorité : page Admin, puis variable du `.env`, puis valeur
   d'origine. Ils suivent donc la sauvegarde de la base lors d'une migration.
-- Secrets (clés Synapse et RPS) : chiffrés avec `TELORA_SECRET_KEY`, jamais renvoyés à l'écran ni
+- Secrets (clés Synapse et RPS, adresses des salons Discord) : chiffrés avec `TELORA_SECRET_KEY`, jamais renvoyés à l'écran ni
   écrits dans le journal.
 - Codes de service et serveur : dans Wazo seulement. Telora relit avant d'écrire et ne change que
   ce qui est demandé.

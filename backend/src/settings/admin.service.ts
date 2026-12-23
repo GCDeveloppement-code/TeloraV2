@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
+import { alert, plain, post, ROOMS, webhook } from '../alerts/discord';
 import type { AuthUser } from '../auth/auth.types';
 import { open, seal } from '../common/secret-box';
 import { catalog } from '../devices/phone-settings';
@@ -94,6 +95,9 @@ export class AdminService implements OnModuleInit {
       const data = { value: (d.t === 'secret' ? seal(String(v)) : v) as Prisma.InputJsonValue, updatedBy: u.name, updatedAt: at };
       return this.prisma.setting.upsert({ where: { key: d.k }, create: { key: d.k, ...data }, update: data });
     }) as Prisma.PrismaPromise<unknown>[]);
+    // Lu avant d'appliquer : si quelqu'un retire ou remplace le salon, c'est l'ancien qui est prévenu.
+    const url = webhook('security'); const links = todo.filter((x) => x.d.code).map((x) => x.d.l);
+    if (url && links.length) void alert('security', 'LIAISONS', `${plain(links.join(', '), 200)} | modifié par ${plain(u.name)} | IP ${plain(ip, 45)}`, { url });
     for (const { d, v } of todo) {
       const before = stored(d.k) ?? this.base(d);
       if (v === null) { forget(d.k); this.marks.delete(d.k); } else { remember(d.k, v); this.marks.set(d.k, { at: at.toISOString(), by: u.name }); }
@@ -120,8 +124,14 @@ export class AdminService implements OnModuleInit {
     remember('codes.known', next);
   }
 
-  async test(u: AuthUser, what: 'rps' | 'synapse') {
+  async test(u: AuthUser, what: 'rps' | 'synapse' | 'discord') {
     gcOnly(u);
+    if (what === 'discord') {
+      const set = ROOMS.filter(([r]) => webhook(r)); if (!set.length) return { ok: false, msg: 'Aucun salon renseigné' };
+      const res = await Promise.all(set.map(async ([r, l]) => ({ l, err: await post(webhook(r)!, `[TEST] Salon ${l} relié à Telora, par ${plain(u.name)}`) })));
+      const bad = res.filter((x) => x.err);
+      return bad.length ? { ok: false, msg: bad.map((x) => `Salon ${x.l} : ${x.err}`).join(', ') } : { ok: true, msg: `Message envoyé : ${res.map((x) => x.l).join(', ')}` };
+    }
     if (what === 'rps') {
       const cfg = rpsConfig(); if (!cfg) return { ok: false, msg: 'Domaine, identifiant et secret à renseigner' };
       return new YealinkRps(cfg).check().then(() => ({ ok: true, msg: 'Yealink accepte les clés' }), (e: Error) => ({ ok: false, msg: e.message }));

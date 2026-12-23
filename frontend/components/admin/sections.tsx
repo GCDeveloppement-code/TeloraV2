@@ -145,7 +145,7 @@ export function Links({ items, draft, set, hit, reload, say }: { items: Setting[
       <button className={`btn ${copied ? 'ok2' : 'pri'}`} onClick={async () => { await navigator.clipboard.writeText(key).catch(() => null); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copié' : 'Copier'}</button><button className="ico" onClick={() => setKey('')} aria-label="Fermer"><X size={16} /></button></div>
       : gen === null ? <button className="btn sm2 adgen" onClick={() => setGen('')}><KeyRound size={14} />Générer une clé</button>
       : <form className="dcode adgen" onSubmit={make}><input className="in" autoFocus inputMode="numeric" maxLength={6} value={gen} onChange={(e) => setGen(e.target.value.replace(/\D/g, ''))} placeholder="Code" aria-label="Code de double authentification pour la nouvelle clé" /><button className="btn pri" disabled={busy || gen.length !== 6}>Remplacer la clé</button><button type="button" className="btn ghost" onClick={() => setGen(null)}>Annuler</button></form>)}
-    {card('rps', 'Yealink RPS')}</>;
+    {card('rps', 'Yealink RPS')}{card('discord', 'Discord')}</>;
 }
 
 // ---------- état ----------

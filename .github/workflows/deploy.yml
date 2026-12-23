@@ -73,3 +73,30 @@ jobs:
           done; exit 0
       - if: always()
         run: rm -f ~/.ssh/deploy
+
+  # Salon ci-cd de Discord. Sans le secret DISCORD_WEBHOOK_URL (secret du dépôt, pas de
+  # l'environnement « demo »), cette étape ne fait rien. Un échec d'envoi n'échoue pas le déploiement.
+  discord:
+    name: Annonce sur Discord
+    needs: [ci, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          HOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          CI: ${{ needs.ci.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          REF: ${{ github.ref_name }}
+          WHO: ${{ github.actor }}
+          SHA: ${{ github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$HOOK" ] || { echo "DISCORD_WEBHOOK_URL absent : rien à annoncer"; exit 0; }
+          if [ "$DEPLOY" = success ]; then T="DÉPLOIEMENT OK"
+          elif [ "$CI" = cancelled ] || [ "$DEPLOY" = cancelled ]; then T="DÉPLOIEMENT ANNULÉ"
+          elif [ "$CI" != success ]; then T="DÉPLOIEMENT BLOQUÉ, CI EN ÉCHEC"
+          else T="DÉPLOIEMENT EN ÉCHEC"; fi
+          jq -n --arg c "[$T] Telora - $REF (${SHA:0:7}) - $WHO - <$RUN>" '{content: $c, allowed_mentions: {parse: []}}' \
+            | curl -sS -o /dev/null -w 'Discord : HTTP %{http_code}\n' --max-time 20 -H 'Content-Type: application/json' -d @- "$HOOK" \
+            || echo "Discord injoignable"
