@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 30
     environment:
       name: demo
-      url: https://telora.quentindurant.com
+      url: ${{ vars.TELORA_URL || 'https://telora.quentindurant.com' }}
     steps:
       - name: Branche à déployer
         id: ref
@@ -59,8 +59,10 @@ jobs:
           ssh -i ~/.ssh/deploy -p "${PORT:-22}" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 \
             "telora-deploy@$HOST" "$REF"
       - name: Vérification depuis internet
+        # TELORA_URL : variable de l'environnement « demo », à changer avec l'adresse de Telora.
+        env: { URL: "${{ vars.TELORA_URL || 'https://telora.quentindurant.com' }}" }
         run: |
-          for i in $(seq 1 12); do curl -fsS https://telora.quentindurant.com/api/health && exit 0; sleep 5; done
+          for i in $(seq 1 12); do curl -fsS "$URL/api/health" && exit 0; sleep 5; done
           echo "Telora ne répond pas depuis internet"; exit 1
       - name: Provisioning sans clé refusé
         # Le provisioning est ouvert à toutes les IP : seule la clé du client protège les

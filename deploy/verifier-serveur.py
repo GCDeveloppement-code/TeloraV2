@@ -14,7 +14,6 @@ import base64, http.client, json, os, socket, ssl, subprocess, sys, urllib.reque
 WAZO_IP = os.environ.get('WAZO_IP', '10.77.0.10')
 SEC = '/opt/telora/secrets'
 APP = '/opt/telora/app'
-NOMS = ['telora.quentindurant.com', 'prov.appgcd.fr']
 PROV_URL = 'https://prov.appgcd.fr'
 KO = []
 
@@ -38,6 +37,11 @@ def sh(*a):
 def env_file(p):
     return dict(l.strip().split('=', 1) for l in open(p) if '=' in l)
 
+
+PORTS = env_file(f'{APP}/.env') if os.path.exists(f'{APP}/.env') else {}
+FRONT, BACK = PORTS.get('TELORA_FRONT_PORT') or '4100', PORTS.get('TELORA_BACK_PORT') or '4101'
+ORIGINE = (PORTS.get('APP_ORIGIN') or 'https://telora.quentindurant.com').rstrip('/')
+NOMS = [ORIGINE.split('://')[1], 'prov.appgcd.fr']
 
 IP = sys.argv[1] if len(sys.argv) > 1 else sh('ip', '-4', 'route', 'get', '1.1.1.1').stdout.split(' src ')[1].split()[0]
 print(f'Serveur : adresse publique {IP}\n')
@@ -145,9 +149,9 @@ check('fail2ban actif dans le Wazo', fail2ban)
 check('Pare-feu Wazo réappliqué au démarrage', service('wazo-nat.service'))
 check('Script de déploiement à jour', deploy_a_jour)
 check('Secrets présents (.env, compte Wazo, CA)', lambda: [p for p in (f'{APP}/.env', f'{SEC}/wazo-backend.env', f'{SEC}/wazo-ca.crt') if not os.path.exists(p)] or True)
-check('Telora répond (API)', http_ok('http://127.0.0.1:4101/api/health'))
-check('Telora répond (pages)', http_ok('http://127.0.0.1:4100/login'))
-check('Telora répond depuis internet', http_ok('https://telora.quentindurant.com/api/health'))
+check('Telora répond (API)', http_ok(f'http://127.0.0.1:{BACK}/api/health'))
+check('Telora répond (pages)', http_ok(f'http://127.0.0.1:{FRONT}/login'))
+check('Telora répond depuis internet', http_ok(f'{ORIGINE}/api/health'))
 
 print('\nWazo')
 check('NAT du serveur (transport-udp → adresse publique)', transport)

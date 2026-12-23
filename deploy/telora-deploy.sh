@@ -26,6 +26,12 @@ G() { git -c safe.directory="$APP" "$@"; }
 [ -z "$(G status --porcelain --untracked-files=no)" ] || die "le code du serveur a été modifié à la main (git status) : rien n'est fait"
 [ -f .env ] || die ".env absent : lancer d'abord deploy/install.sh"
 
+# Ports de Telora sur l'hôte, réglables dans .env (4100 et 4101 par défaut, comme le compose).
+port_env() { local v; v=$(sed -n "s/^$1=//p" .env | tail -1); [[ "$v" =~ ^[0-9]{2,5}$ ]] && echo "$v" || echo "$2"; }
+FRONT=$(port_env TELORA_FRONT_PORT 4100); BACK=$(port_env TELORA_BACK_PORT 4101)
+# Nom public de Telora : celui d'APP_ORIGIN.
+SITE=$(sed -n 's#^APP_ORIGIN=https://\([a-z0-9.-]*\).*#\1#p' .env | tail -1); SITE=${SITE:-telora.quentindurant.com}
+
 # Secret partagé entre le nginx de l'hôte et le backend (route interne prov-hit).
 grep -q '^PROV_HIT_SECRET=.' .env || { printf '\nPROV_HIT_SECRET=%s\n' "$(openssl rand -hex 24)" >> .env; say "PROV_HIT_SECRET créé dans .env"; }
 
@@ -43,14 +49,17 @@ sync_nginx() {
   for f in telora-proxy.conf; do cp -a "$D/$f" "$tmp/$f.bak" 2>/dev/null || true; install -m 644 "$APP/deploy/$f" "$D/$f"; done
   local sa=$D/sites-available sn=$D/sites-enabled
   local done_dst="" new_links=""
-  for f in nginx-telora.conf:telora.quentindurant.com nginx-prov.conf:prov.appgcd.fr; do
+  for f in nginx-telora.conf:$SITE nginx-prov.conf:prov.appgcd.fr; do
     local src=${f%%:*} name=${f##*:} dst
     # Fichier déjà en place pour ce nom (installé à la main sous un autre nom ?) : on le réutilise,
     # sinon deux blocs server auraient le même server_name.
     dst=$(grep -lE "server_name[^;]*\b${name//./\\.}\b" "$sa"/* 2>/dev/null | head -1); dst=${dst##*/}; [ -n "$dst" ] || dst=$name
     cp -a "$sa/$dst" "$tmp/$dst.bak" 2>/dev/null || true
     [ -e "$sn/$dst" ] || new_links="$new_links $dst"
-    install -m 644 "$APP/deploy/$src" "$sa/$dst"; ln -sf "$sa/$dst" "$sn/$dst"; done_dst="$done_dst $dst"
+    install -m 644 "$APP/deploy/$src" "$sa/$dst"
+    # Les confs du dépôt portent le nom et les ports par défaut : on met ceux de ce serveur.
+    sed -i "s/127\.0\.0\.1:4100\b/127.0.0.1:$FRONT/; s/127\.0\.0\.1:4101\b/127.0.0.1:$BACK/; s/telora\.quentindurant\.com/$SITE/g" "$sa/$dst"
+    ln -sf "$sa/$dst" "$sn/$dst"; done_dst="$done_dst $dst"
   done
   if nginx -t >> "$LOG" 2>&1 && ! nginx -t 2>&1 | grep -q 'conflicting server name'; then systemctl reload nginx >> "$LOG" 2>&1 || nginx -s reload >> "$LOG" 2>&1; say "nginx : configuration du dépôt appliquée"; return 0; fi
   for f in telora-proxy.conf; do [ -f "$tmp/$f.bak" ] && cp -a "$tmp/$f.bak" "$D/$f"; done
@@ -59,8 +68,31 @@ sync_nginx() {
   [ -f "$tmp/hit.bak" ] && cp -a "$tmp/hit.bak" "$D/telora-prov-hit.conf"
   return 1
 }
-nginx_step() {
-  sync_nginx || say "ATTENTION : nginx non mis à jour (nginx -t refusé, anciennes confs rétablies) : voir $LOG"
+# Même chose quand c'est Apache qui tient 80 et 443 (serveur partagé avec Synapse) : seuls
+# les deux sites de Telora sont écrits, et retirés ou rétablis si configtest échoue.
+sync_apache() {
+  local sa=/etc/apache2/sites-available sn=/etc/apache2/sites-enabled tmp f dst; tmp=$(mktemp -d) || return 1
+  install -m 755 "$APP/deploy/telora-prov-hit.py" /usr/local/sbin/telora-prov-hit
+  for f in apache-telora.conf:telora.conf apache-prov.conf:telora-prov.conf; do
+    dst=${f##*:}
+    cp -a "$sa/$dst" "$tmp/$dst" 2>/dev/null || true
+    [ ! -e "$sn/$dst" ] || touch "$tmp/$dst.actif"
+    sed "s/127\.0\.0\.1:4100\b/127.0.0.1:$FRONT/; s/127\.0\.0\.1:4101\b/127.0.0.1:$BACK/; s/telora\.quentindurant\.com/$SITE/g" "$APP/deploy/${f%%:*}" > "$sa/$dst"
+    chmod 644 "$sa/$dst"; ln -sf "../sites-available/$dst" "$sn/$dst"
+  done
+  if apache2ctl configtest >> "$LOG" 2>&1 && systemctl reload apache2 >> "$LOG" 2>&1; then sleep 2; say "Apache : configuration du dépôt appliquée"; return 0; fi
+  for dst in telora.conf telora-prov.conf; do
+    if [ -f "$tmp/$dst" ]; then cp -a "$tmp/$dst" "$sa/$dst"; else rm -f "$sa/$dst"; fi
+    [ -e "$tmp/$dst.actif" ] || rm -f "$sn/$dst"
+  done
+  return 1
+}
+web_step() {
+  if [ "$(systemctl is-active apache2 2>/dev/null)" = active ]; then
+    sync_apache || say "ATTENTION : Apache non mis à jour (configtest refusé, anciennes confs rétablies) : voir $LOG"
+  else
+    sync_nginx || say "ATTENTION : nginx non mis à jour (nginx -t refusé, anciennes confs rétablies) : voir $LOG"
+  fi
 }
 
 PREV=$(G rev-parse HEAD)
@@ -70,7 +102,7 @@ NEXT=$(G rev-parse --verify --quiet "refs/remotes/origin/$REF^{commit}") || die 
 
 healthy() {
   for _ in $(seq 1 40); do
-    if curl -fsS -o /dev/null http://127.0.0.1:4101/api/health && curl -fsS -o /dev/null http://127.0.0.1:4100/login; then return 0; fi
+    if curl -fsS -o /dev/null http://127.0.0.1:$BACK/api/health && curl -fsS -o /dev/null http://127.0.0.1:$FRONT/login; then return 0; fi
     sleep 4
   done
   return 1
@@ -85,7 +117,7 @@ if healthy; then
   # Réglages de l'hôte suivis par le dépôt : rien à recopier à la main, ni ici ni
   # sur un serveur neuf. Un échec ne casse pas le déploiement mais se voit au journal.
   bash "$APP/deploy/wazo-nat.sh" --install >> "$LOG" 2>&1 || say "ATTENTION : pare-feu du Wazo non appliqué (deploy/wazo-nat.sh)"
-  nginx_step
+  web_step
   install -m 755 "$APP/deploy/telora-deploy.sh" /usr/local/sbin/telora-deploy || say "ATTENTION : telora-deploy non mis à jour"
   docker image prune -f > /dev/null 2>&1 || true
   exit 0
