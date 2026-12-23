@@ -33,6 +33,8 @@ suite de ce document reste la référence pour comprendre ou reprendre une étap
 - **Pare-feu fermé par défaut** : `deploy/wazo-nat.sh` ouvre les ports de Wazo, et le DHCP et
   le DNS du conteneur. Rien d'autre ne change dans les règles existantes.
 - **SSH** : réservé au groupe `ssh-users`, `telora-deploy` doit y être.
+- **Conteneurs** : `telora-db-1`, `telora-backend-1`, `telora-frontend-1` et le volume
+  `telora_db_data` (`COMPOSE_PROJECT_NAME` dans `.env`), séparés de ceux de Synapse.
 - **Jamais deux Wazo allumés** : ils s'enregistreraient tous les deux chez l'opérateur et
   les appels entrants partiraient vers l'un ou l'autre.
 - **Adresse** : Telora passe de `telora.quentindurant.com` à `telora.appgcd.fr` (`APP_ORIGIN`
