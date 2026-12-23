@@ -54,9 +54,10 @@ MSG
 tester)
   [ -f "$CLE" ] || die "lance d'abord : sudo bash $0 preparer"
   case "${2:-}" in "[$NOUVEAU_IP]:$NOUVEAU_PORT ssh-ed25519 "*) printf '%s\n' "$2" > "$KNOWN" ;; "") [ -f "$KNOWN" ] || die "passe la ligne affichée par « bascule-nouveau.sh preparer », entre guillemets." ;; *) die "ligne non reconnue." ;; esac
-  f=$(mktemp); echo "test $(date -Is)" > "$f"
-  rsync -a -e "$SSH" "$f" "sauvegarde@$NOUVEAU_IP:test-transfert.txt" || { rm -f "$f"; die "transfert refusé (voir ci-dessus)."; }
-  rm -f "$f"; ok "transfert vers le nouveau serveur"
+  # Toujours vers le dossier : le rrsync du nouveau serveur (3.5) refuse un nom de fichier déjà présent.
+  t=$(mktemp -d); f=$t/test-transfert.txt; echo "test $(date -Is)" > "$f"
+  rsync -a -e "$SSH" "$f" "sauvegarde@$NOUVEAU_IP:" || { rm -r "$t"; die "transfert refusé (voir ci-dessus)."; }
+  rm -r "$t"; ok "transfert vers le nouveau serveur"
   if rsync --list-only -e "$SSH" "sauvegarde@$NOUVEAU_IP:" >/dev/null 2>&1; then echo "  ATTENTION : la clé permet aussi de LIRE."; else ok "la clé ne permet que d'écrire"; fi
   [ "$(libre /var/tmp)" -ge 10 ] && ok "$(libre /var/tmp) Go libres dans /var/tmp" || die "il faut 10 Go libres dans /var/tmp."
   grep -q TELORA_BACK_PORT "$APP/docker-compose.yml" && ok "version de Telora à ports réglables" || echo "  ATTENTION : la version en ligne n'a pas encore les ports réglables. Fusionne la PR de la bascule avant le jour J."
@@ -69,7 +70,7 @@ basculer)
   [ -z "$(git -c safe.directory="$APP" -C "$APP" status --porcelain --untracked-files=no)" ] || die "le code de $APP a été modifié à la main."
   for n in $NOMS; do [ -e "/etc/letsencrypt/live/$n/fullchain.pem" ] || die "certificat de $n introuvable."; done
   [ "$(libre /var/tmp)" -ge 10 ] || die "moins de 10 Go libres dans /var/tmp."
-  rsync -a -e "$SSH" "$KNOWN" "sauvegarde@$NOUVEAU_IP:test-transfert.txt" || die "le nouveau serveur refuse le transfert : relance tester. Rien n'a été arrêté."
+  rsync -a -e "$SSH" "$KNOWN" "sauvegarde@$NOUVEAU_IP:" || die "le nouveau serveur refuse le transfert : relance tester. Rien n'a été arrêté."
   cat <<MSG
 
   Ce qui va se passer :
