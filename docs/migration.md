@@ -64,7 +64,7 @@ Ces valeurs contiennent l'adresse publique. Elles ne changent pas toutes seules.
 | Wazo `confd registrars/default` | `main_host`, `proxy_main_host` | les postes s'enregistrent sur l'ancien serveur |
 | Wazo `confd provisioning/networking` | `provision_host` | postes neufs non provisionnés |
 | Wazo provd, configuration `base` | `X_xivo_phonebook_ip` | annuaire des postes vide |
-| GitHub, environnement `demo` | `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY` | plus de déploiement |
+| GitHub, environnement `production` | `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY` | plus de déploiement |
 
 Les postes en service gardent l'ancienne adresse jusqu'à ce qu'ils retéléchargent
 leur configuration. Il faut donc les redémarrer une fois le DNS changé.
@@ -109,7 +109,7 @@ Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
    `sudo python3 deploy/wazo-adresse.py <ancienne> <nouvelle>`.
 9. DNS : les deux enregistrements A vers la nouvelle adresse.
 10. CI : `sudo bash deploy/setup-cicd.sh <adresse> <port ssh>`, puis remplacer les 4
-    secrets de l'environnement `demo` dans GitHub.
+    secrets de l'environnement `production` dans GitHub.
 11. `sudo python3 deploy/verifier-serveur.py` jusqu'à « Tout est en place ».
 12. Redémarrer les postes, puis tester : appel sortant, appel entrant sur chaque
     numéro, un poste qui redémarre, la page Telora depuis l'extérieur.
