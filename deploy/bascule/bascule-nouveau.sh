@@ -3,10 +3,9 @@
 #  BASCULE de Telora et Wazo : côté NOUVEAU serveur (57.129.161.129), qui
 #  héberge déjà la prod de Synapse. En marco, avec sudo, dans cet ordre :
 #    sudo bash bascule-nouveau.sh verifier           ne change RIEN : dit si Telora peut cohabiter
-#    sudo bash bascule-nouveau.sh preparer "<clé>"   AVANT : incus, clé de transfert, TTL DNS
+#    sudo bash bascule-nouveau.sh preparer "<clé>"   AVANT : incus, clé de transfert, certificat, TTL DNS
 #    sudo bash bascule-nouveau.sh basculer           JOUR J, après « bascule-ancien.sh basculer »
-#    sudo bash bascule-nouveau.sh dns                (re)fait pointer les deux noms ici
-#    sudo bash bascule-nouveau.sh postes             JOUR J, après « bascule-ancien.sh relais »
+#    sudo bash bascule-nouveau.sh dns                (re)fait pointer prov.appgcd.fr ici
 #    sudo bash bascule-nouveau.sh retour             RETOUR ARRIÈRE : arrête tout ici, DNS vers l'ancien
 #    sudo bash bascule-nouveau.sh fermer             LE LENDEMAIN : clé et fichiers retirés, TTL à 1 h
 #
@@ -27,7 +26,8 @@ FRONT=4200                            # 4100 et 4101 sont à Synapse prod
 BACK=4201
 WAZO=10.77.0.10
 PONT=incusbr0
-NOMS="telora.quentindurant.com prov.appgcd.fr"
+TELORA=telora.appgcd.fr               # nouvelle adresse de Telora, pointe déjà ici
+NOMS="prov.appgcd.fr"                 # nom à faire basculer (l'ancienne adresse de Telora ne bouge pas)
 OVH_ENV=/opt/netbird/ovh.env
 API=https://eu.api.ovh.com/1.0
 MODE="${1:-}"
@@ -132,6 +132,20 @@ verifier(){
   [ "$KO" = 0 ] && echo "  Rien de bloquant." || echo "  $KO point(s) bloquant(s)."
 }
 
+certificat(){   # certificat de la nouvelle adresse, qui pointe déjà ici
+  local v c=/etc/nginx/sites-available/telora-certificat l=/etc/nginx/sites-enabled/telora-certificat r=0
+  [ ! -r "/etc/letsencrypt/live/$TELORA/fullchain.pem" ] || { ok "certificat de $TELORA présent"; return 0; }
+  v=$(dns_public "$TELORA"); [ "$v" = "$IP_NOUVEAU" ] || die "$TELORA répond « ${v:-rien} », $IP_NOUVEAU attendu."
+  install -d -m 755 /var/www/html
+  # Site provisoire, le temps que Let's Encrypt vérifie le nom ; retiré dans tous les cas.
+  printf 'server {\n    listen 80;\n    server_name %s;\n    location /.well-known/acme-challenge/ { root /var/www/html; }\n    location / { return 404; }\n}\n' "$TELORA" > "$c"
+  ln -sf "$c" "$l"
+  if nginx -t 2>/dev/null; then systemctl reload nginx; certbot certonly --webroot -w /var/www/html -d "$TELORA" || r=1; else r=1; fi
+  rm -f "$l" "$c"; nginx -t 2>/dev/null && systemctl reload nginx
+  [ "$r" = 0 ] || die "certificat de $TELORA refusé (voir ci-dessus). Synapse n'est pas touché."
+  ok "certificat de $TELORA obtenu"
+}
+
 vider_essai(){   # retire la copie d'un essai précédent (refusé plus haut si elle est en service)
   [ -f "$MARQUE" ] || return 0
   echo "  Un essai précédent de cette bascule est encore ici."
@@ -168,7 +182,10 @@ preparer)
   printf 'from="%s",restrict,command="%s -wo %s" %s\n' "$IP_ANCIEN" "$(command -v rrsync)" "$DEPOT" "$CLE" >> "$AK"
   ok "clé acceptée"
 
-  etape "3. TTL DNS à 5 minutes"
+  etape "3. Certificat de $TELORA"
+  certificat
+
+  etape "4. TTL DNS à 5 minutes"
   dns_tous - 300
   cat <<MSG
 
@@ -185,6 +202,7 @@ basculer)
   (cd "$DEPOT" && sha256sum -c --quiet SHA256SUMS) || die "fichiers abîmés pendant le transfert."
   ok "fichiers intacts"
   verifier; [ "$KO" = 0 ] || die "points bloquants. Retour arrière : « bascule-ancien.sh retour » sur l'ancien."
+  [ -r "/etc/letsencrypt/live/$TELORA/fullchain.pem" ] || die "certificat de $TELORA absent : relance preparer."
   oui "Restaurer Telora et Wazo ici ? (le DNS ne change qu'après une autre confirmation)" || die "annulé, rien n'a été modifié ici."
   vider_essai
   AVANT=$(docker ps --format '{{.Names}}' | sort)
@@ -195,10 +213,10 @@ basculer)
   tar xzf "$DEPOT/transfert-config.tgz" -C / --skip-old-files etc/letsencrypt
   for n in $NOMS; do [ -r "/etc/letsencrypt/live/$n/fullchain.pem" ] || die "certificat de $n absent."; done
   install -d -m 755 /var/www/html
-  sed -i '/^TELORA_\(FRONT\|BACK\)_PORT=/d' "$APP/.env"
-  printf '\nTELORA_FRONT_PORT=%s\nTELORA_BACK_PORT=%s\n' "$FRONT" "$BACK" >> "$APP/.env"
+  sed -i '/^TELORA_\(FRONT\|BACK\)_PORT=/d; /^APP_ORIGIN=/d' "$APP/.env"
+  printf '\nTELORA_FRONT_PORT=%s\nTELORA_BACK_PORT=%s\nAPP_ORIGIN=https://%s\n' "$FRONT" "$BACK" "$TELORA" >> "$APP/.env"
   git -c safe.directory="$APP" -C "$APP" fetch --quiet origin || die "ce serveur ne lit pas le dépôt GitHub de Telora."
-  ok "Telora sur les ports $FRONT et $BACK"
+  ok "Telora : https://$TELORA, ports $FRONT et $BACK"
 
   etape "3. Wazo"
   incus import "$DEPOT/transfert-wazo.tar.gz" --storage default
@@ -229,7 +247,7 @@ basculer)
   install -m 755 "$APP/deploy/telora-deploy.sh" /usr/local/sbin/telora-deploy
   touch /var/log/telora-deploy.log; chmod 640 /var/log/telora-deploy.log
   /usr/local/sbin/telora-deploy develop || die "Telora ne démarre pas. DNS inchangé."
-  for u in https://telora.quentindurant.com/api/health https://telora.quentindurant.com/login; do
+  for u in "https://$TELORA/api/health" "https://$TELORA/login"; do
     h=${u#https://}; h=${h%%/*}
     [ "$(curl -s -m 15 -o /dev/null -w '%{http_code}' --resolve "$h:443:$IP_NOUVEAU" "$u")" = 200 ] || die "$u ne répond pas ici (voir /var/log/telora-deploy.log). DNS inchangé."
     ok "$u"
@@ -240,7 +258,7 @@ basculer)
   [ -z "$P" ] && ok "les conteneurs déjà présents (Synapse compris) tournent toujours" || note "ne tournent plus depuis le début : $P"
 
   etape "7. DNS"
-  if oui "Faire pointer les deux noms sur ce serveur maintenant ?"; then bash "$0" dns; else echo "  DNS inchangé. Plus tard : sudo bash $0 dns"; fi
+  if oui "Faire pointer $NOMS sur ce serveur maintenant ?"; then bash "$0" dns; else echo "  DNS inchangé. Plus tard : sudo bash $0 dns"; fi
   ;;
 
 dns)
@@ -256,18 +274,16 @@ dns)
 
 ==============================================================================
  Suite :
-  1. ANCIEN :  sudo bash bascule-ancien.sh relais      (puis attendre 5 minutes)
-  2. ici :     sudo bash $0 postes
-  3. ici :     sudo bash $APP/deploy/setup-cicd.sh $IP_NOUVEAU $PORT_SSH
-               puis remplacer les 4 secrets de l'environnement « demo » dans GitHub
-  4. ici :     sudo python3 $APP/deploy/verifier-serveur.py $IP_NOUVEAU
-  5. tester un appel entrant, un appel sortant et un redémarrage de poste
+  1. ouvrir https://$TELORA et se connecter
+  2. ici :  sudo bash $APP/deploy/setup-cicd.sh $IP_NOUVEAU $PORT_SSH
+            puis, dans GitHub, environnement « demo » : remplacer les 4 secrets
+            et créer la variable TELORA_URL = https://$TELORA
+  3. ici :  sudo python3 $APP/deploy/verifier-serveur.py $IP_NOUVEAU
+  4. brancher un poste, tester un appel entrant et un appel sortant
  Problème grave : ici « sudo bash $0 retour », puis « retour » sur l'ancien.
 ==============================================================================
 MSG
   ;;
-
-postes) python3 "$APP/deploy/wazo-adresse.py" --resync ;;
 
 retour)
   echo "  Telora et Wazo s'arrêtent ici, le DNS repart vers $IP_ANCIEN."
@@ -289,8 +305,8 @@ fermer)
   sed -i '/bascule-telora@ancien-serveur$/d' /home/sauvegarde/.ssh/authorized_keys
   rm -rf "$DEPOT"
   dns_tous - 3600
-  for n in $NOMS; do certbot renew --cert-name "$n" --dry-run >/dev/null 2>&1 && ok "renouvellement du certificat de $n" || note "le renouvellement de $n échoue : certbot renew --cert-name $n --dry-run"; done
+  for n in $NOMS "$TELORA"; do certbot renew --cert-name "$n" --dry-run >/dev/null 2>&1 && ok "renouvellement du certificat de $n" || note "le renouvellement de $n échoue : certbot renew --cert-name $n --dry-run"; done
   ;;
 
-*) die "usage : sudo bash $0 verifier | preparer \"<clé>\" | basculer | dns | postes | retour | fermer" ;;
+*) die "usage : sudo bash $0 verifier | preparer \"<clé>\" | basculer | dns | retour | fermer" ;;
 esac

@@ -19,9 +19,7 @@ suite de ce document reste la référence pour comprendre ou reprendre une étap
 | Avant | `bascule-ancien.sh tester "<ligne>"` | |
 | Jour J | `bascule-ancien.sh basculer` (coupe Telora et les appels) | |
 | Jour J | | `bascule-nouveau.sh basculer` |
-| Jour J | `bascule-ancien.sh relais` | |
-| Jour J, 5 min après | | `bascule-nouveau.sh postes` |
-| Jour J | | `setup-cicd.sh`, secrets GitHub, `verifier-serveur.py` |
+| Jour J | | `setup-cicd.sh`, secrets et variable `TELORA_URL` dans GitHub, `verifier-serveur.py` |
 | Problème | 2. `bascule-ancien.sh retour` | 1. `bascule-nouveau.sh retour` |
 | Lendemain | `bascule-ancien.sh fermer` | `bascule-nouveau.sh fermer` |
 
@@ -29,10 +27,11 @@ suite de ce document reste la référence pour comprendre ou reprendre une étap
   (`TELORA_FRONT_PORT`, `TELORA_BACK_PORT` dans `.env`).
 - **Jamais deux Wazo allumés** : ils s'enregistreraient tous les deux chez l'opérateur et
   les appels entrants partiraient vers l'un ou l'autre.
-- **Relais** : un poste en service garde l'ancienne adresse et reste enregistré là-bas ; le
-  nouveau Wazo ne peut donc pas le prévenir. Le relais fait passer les postes des bureaux par
-  l'ancien serveur, le temps qu'ils soient resynchronisés. Un poste installé ailleurs :
-  `RELAIS_SOURCES="ip1 ip2" bascule-ancien.sh relais`, ou le redémarrer.
+- **Adresse** : Telora passe de `telora.quentindurant.com` à `telora.appgcd.fr` (`APP_ORIGIN`
+  dans `.env` ; `telora-deploy` met ce nom dans nginx). `prov.appgcd.fr` ne change pas de nom.
+- **Postes** : aucun poste n'est branché sur Telora au 23/12/2026, rien à prévoir. Sinon : un
+  poste en service reste enregistré à l'ancienne adresse, le nouveau Wazo ne peut pas le
+  prévenir. Il faut le redémarrer une fois le DNS changé.
 - Même version de Wazo des deux côtés : une mise à jour se fait à part, jamais le même jour.
 
 ## Ce qui suit le dépôt tout seul
@@ -58,8 +57,7 @@ Ces valeurs contiennent l'adresse publique. Elles ne changent pas toutes seules.
 | GitHub, environnement `demo` | `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY` | plus de déploiement |
 
 Les postes en service gardent l'ancienne adresse jusqu'à ce qu'ils retéléchargent
-leur configuration. Il faut donc le relais ci-dessus, puis resynchroniser tous les postes
-(`deploy/wazo-adresse.py --resync`), ou les redémarrer.
+leur configuration. Il faut donc les redémarrer une fois le DNS changé.
 
 Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
 
@@ -102,7 +100,7 @@ Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
 10. CI : `sudo bash deploy/setup-cicd.sh <adresse> <port ssh>`, puis remplacer les 4
     secrets de l'environnement `demo` dans GitHub.
 11. `sudo python3 deploy/verifier-serveur.py` jusqu'à « Tout est en place ».
-12. Resynchroniser les postes, puis tester : appel sortant, appel entrant sur chaque
+12. Redémarrer les postes, puis tester : appel sortant, appel entrant sur chaque
     numéro, un poste qui redémarre, la page Telora depuis l'extérieur.
 
 ## Ouverture du Wazo

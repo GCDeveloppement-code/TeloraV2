@@ -5,9 +5,8 @@
 #    sudo bash bascule-ancien.sh preparer          AVANT : clé de transfert à donner au nouveau
 #    sudo bash bascule-ancien.sh tester "<ligne>"  AVANT : essai, avec la ligne affichée par le nouveau
 #    sudo bash bascule-ancien.sh basculer          JOUR J : arrête Telora et Wazo, envoie tout
-#    sudo bash bascule-ancien.sh relais            JOUR J, à la fin : renvoie les postes vers le nouveau
 #    sudo bash bascule-ancien.sh retour            RETOUR ARRIÈRE : relance tout ici
-#    sudo bash bascule-ancien.sh fermer            LE LENDEMAIN : retire relais, clé et fichiers
+#    sudo bash bascule-ancien.sh fermer            LE LENDEMAIN : retire la clé et les fichiers
 #
 #  « basculer » coupe Telora ET la téléphonie. Rien n'est supprimé ici.
 #  Les deux Wazo ne doivent JAMAIS tourner ensemble : ils s'enregistreraient tous
@@ -24,9 +23,7 @@ CLE=/root/.ssh/bascule_telora
 KNOWN=/root/.ssh/known_hosts_bascule_telora
 TRAVAIL=/var/tmp/telora-bascule
 DEPLOY=/usr/local/sbin/telora-deploy
-NOMS="telora.quentindurant.com prov.appgcd.fr"
-# Le relais ne sert que ces adresses (bureaux) : pas de porte ouverte aux robots.
-RELAIS_SOURCES=${RELAIS_SOURCES:-23.90.242.164}
+NOMS="prov.appgcd.fr"   # certificats à emporter
 MODE="${1:-}"
 
 die()  { echo "ERREUR : $*" >&2; exit 1; }
@@ -38,11 +35,6 @@ SSH="ssh -i $CLE -p $NOUVEAU_PORT -o IdentitiesOnly=yes -o BatchMode=yes -o Stri
 SQL_COMPTAGE="select table_name || '=' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I', table_name), false, true, '')))[1]::text from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by table_name;"
 libre(){ df -BG --output=avail "$1" | tail -1 | tr -dc 0-9; }
 wazo_etat(){ incus list '^wazo$' -c s -f csv; }
-relais_off(){
-  nft delete table ip telora_relais 2>/dev/null || true
-  iptables -D DOCKER-USER -d "$NOUVEAU_IP" -m conntrack --ctstate DNAT -j ACCEPT 2>/dev/null || true
-  iptables -D DOCKER-USER -s "$NOUVEAU_IP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true
-}
 
 [ "$(id -u)" = 0 ] || die "lance-moi avec sudo."
 [ -f "$APP/docker-compose.yml" ] && command -v incus >/dev/null || die "Telora ou incus introuvable : est-ce bien l'ancien serveur ?"
@@ -50,7 +42,6 @@ relais_off(){
 
 case "$MODE" in
 preparer)
-  command -v conntrack >/dev/null || { oui "Installer le paquet conntrack (nécessaire au relais) ?" && apt-get install -y conntrack; } || die "conntrack est nécessaire."
   install -d -m 700 /root/.ssh
   [ -f "$CLE" ] || ssh-keygen -q -t ed25519 -N '' -C "bascule-telora@ancien-serveur" -f "$CLE"
   cat <<MSG
@@ -126,55 +117,23 @@ MSG
 MSG
   ;;
 
-relais)
-  [ "$(wazo_etat)" = STOPPED ] || die "Wazo tourne encore ici : le relais ne s'active qu'après « basculer »."
-  command -v conntrack >/dev/null || die "conntrack absent : lance preparer."
-  systemctl stop wazo-nat.service 2>/dev/null || true; systemctl disable --quiet wazo-nat.service 2>/dev/null || true
-  nft delete table ip wazonat 2>/dev/null || true
-  relais_off
-  nft -f - <<EOF
-table ip telora_relais {
-	chain prerouting {
-		type nat hook prerouting priority dstnat; policy accept;
-		ip saddr != { ${RELAIS_SOURCES// /, } } return
-		fib daddr type != local return
-		tcp dport { 8667, 9498 } dnat to $NOUVEAU_IP
-		udp dport { 5060, 10000-20000 } dnat to $NOUVEAU_IP
-	}
-	chain postrouting {
-		type nat hook postrouting priority srcnat; policy accept;
-		ip daddr $NOUVEAU_IP ct status dnat masquerade
-	}
-}
-EOF
-  iptables -I DOCKER-USER -d "$NOUVEAU_IP" -m conntrack --ctstate DNAT -j ACCEPT
-  iptables -I DOCKER-USER -s "$NOUVEAU_IP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-  conntrack -D -p udp --orig-port-dst 5060 >/dev/null 2>&1 || true   # sinon les postes restent collés à l'ancien Wazo
-  ok "relais actif pour : $RELAIS_SOURCES (jusqu'à « fermer » ou au redémarrage de ce serveur)"
-  echo "  Attends 5 minutes que les postes s'enregistrent, puis sur le NOUVEAU : sudo bash bascule-nouveau.sh postes"
-  ;;
-
 retour)
   echo "  Fais D'ABORD, sur le nouveau : sudo bash bascule-nouveau.sh retour (il arrête le Wazo de là-bas)."
   oui "Le Wazo du nouveau serveur est bien arrêté (ou n'a jamais démarré), on relance tout ICI ?" || die "annulé."
-  relais_off
   incus config set wazo boot.autostart=true
   [ "$(wazo_etat)" = RUNNING ] || incus start wazo
   [ ! -f "$DEPLOY.suspendu" ] || mv "$DEPLOY.suspendu" "$DEPLOY"
   systemctl enable --quiet wazo-nat.service; systemctl restart wazo-nat.service
-  conntrack -D -p udp --orig-port-dst 5060 >/dev/null 2>&1 || true
   dc up -d
   ok "Telora et Wazo tournent de nouveau ici (compter 2 minutes pour Wazo)."
   echo "  Ce qui a été saisi sur le nouveau serveur depuis la bascule n'existe pas ici."
   ;;
 
 fermer)
-  echo "  À faire quand tous les postes sont enregistrés sur le nouveau serveur."
-  oui "Retirer le relais, la clé et les fichiers de transfert ?" || die "annulé."
-  relais_off
+  oui "Retirer la clé et les fichiers de transfert ?" || die "annulé."
   rm -f "$CLE" "$CLE.pub" "$KNOWN"; rm -rf "$TRAVAIL"
   ok "terminé. Telora et Wazo restent ici, arrêtés, comme copie de secours."
   ;;
 
-*) die "usage : sudo bash $0 preparer | tester \"<ligne>\" | basculer | relais | retour | fermer" ;;
+*) die "usage : sudo bash $0 preparer | tester \"<ligne>\" | basculer | retour | fermer" ;;
 esac

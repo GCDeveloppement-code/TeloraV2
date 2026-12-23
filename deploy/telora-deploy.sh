@@ -29,6 +29,8 @@ G() { git -c safe.directory="$APP" "$@"; }
 # Ports de Telora sur l'hôte, réglables dans .env (4100 et 4101 par défaut, comme le compose).
 port_env() { local v; v=$(sed -n "s/^$1=//p" .env | tail -1); [[ "$v" =~ ^[0-9]{2,5}$ ]] && echo "$v" || echo "$2"; }
 FRONT=$(port_env TELORA_FRONT_PORT 4100); BACK=$(port_env TELORA_BACK_PORT 4101)
+# Nom public de Telora : celui d'APP_ORIGIN.
+SITE=$(sed -n 's#^APP_ORIGIN=https://\([a-z0-9.-]*\).*#\1#p' .env | tail -1); SITE=${SITE:-telora.quentindurant.com}
 
 # Secret partagé entre le nginx de l'hôte et le backend (route interne prov-hit).
 grep -q '^PROV_HIT_SECRET=.' .env || { printf '\nPROV_HIT_SECRET=%s\n' "$(openssl rand -hex 24)" >> .env; say "PROV_HIT_SECRET créé dans .env"; }
@@ -47,7 +49,7 @@ sync_nginx() {
   for f in telora-proxy.conf; do cp -a "$D/$f" "$tmp/$f.bak" 2>/dev/null || true; install -m 644 "$APP/deploy/$f" "$D/$f"; done
   local sa=$D/sites-available sn=$D/sites-enabled
   local done_dst="" new_links=""
-  for f in nginx-telora.conf:telora.quentindurant.com nginx-prov.conf:prov.appgcd.fr; do
+  for f in nginx-telora.conf:$SITE nginx-prov.conf:prov.appgcd.fr; do
     local src=${f%%:*} name=${f##*:} dst
     # Fichier déjà en place pour ce nom (installé à la main sous un autre nom ?) : on le réutilise,
     # sinon deux blocs server auraient le même server_name.
@@ -55,8 +57,8 @@ sync_nginx() {
     cp -a "$sa/$dst" "$tmp/$dst.bak" 2>/dev/null || true
     [ -e "$sn/$dst" ] || new_links="$new_links $dst"
     install -m 644 "$APP/deploy/$src" "$sa/$dst"
-    # Les confs du dépôt portent les ports par défaut : on met ceux de ce serveur.
-    sed -i "s/127\.0\.0\.1:4100\b/127.0.0.1:$FRONT/; s/127\.0\.0\.1:4101\b/127.0.0.1:$BACK/" "$sa/$dst"
+    # Les confs du dépôt portent le nom et les ports par défaut : on met ceux de ce serveur.
+    sed -i "s/127\.0\.0\.1:4100\b/127.0.0.1:$FRONT/; s/127\.0\.0\.1:4101\b/127.0.0.1:$BACK/; s/telora\.quentindurant\.com/$SITE/g" "$sa/$dst"
     ln -sf "$sa/$dst" "$sn/$dst"; done_dst="$done_dst $dst"
   done
   if nginx -t >> "$LOG" 2>&1 && ! nginx -t 2>&1 | grep -q 'conflicting server name'; then systemctl reload nginx >> "$LOG" 2>&1 || nginx -s reload >> "$LOG" 2>&1; say "nginx : configuration du dépôt appliquée"; return 0; fi
