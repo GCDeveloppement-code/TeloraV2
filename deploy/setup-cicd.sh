@@ -39,9 +39,11 @@ printf 'restrict,command="sudo -n /usr/local/sbin/telora-deploy" %s\n' "$(cat "$
 chown "$U:$U" "$H/.ssh/authorized_keys" && chmod 600 "$H/.ssh/authorized_keys"
 
 # 5. Si SSH limite les comptes autorisés, il faut y ajouter telora-deploy (on ne touche pas à sshd ici).
-if sshd -T 2>/dev/null | grep -qiE '^allowusers|^allowgroups'; then
+if grep -qiE '^allowusers|^allowgroups' <<<"$(sshd -T 2>/dev/null)"; then
   echo; echo "ATTENTION : sshd_config limite les comptes (AllowUsers ou AllowGroups)."
-  echo "Ajoute $U dans /etc/ssh/sshd_config, puis : systemctl reload ssh"
+  G=$(sshd -T 2>/dev/null | awk 'tolower($1)=="allowgroups" && !v {print $2; v=1}')
+  if [ -n "$G" ]; then echo "Autorise le compte : usermod -aG $G $U"
+  else echo "Ajoute $U dans /etc/ssh/sshd_config, puis : systemctl reload ssh"; fi
 fi
 
 KNOWN=$(for f in /etc/ssh/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_ecdsa_key.pub; do [ -f "$f" ] && printf '[%s]:%s %s\n' "$HOST" "$PORT" "$(cut -d' ' -f1,2 "$f")"; done)

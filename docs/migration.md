@@ -25,10 +25,18 @@ suite de ce document reste la référence pour comprendre ou reprendre une étap
 
 - **Ports** : 4100 et 4101 sont à Synapse prod sur ce serveur. Telora y prend 4200 et 4201
   (`TELORA_FRONT_PORT`, `TELORA_BACK_PORT` dans `.env`).
+- **Apache, pas nginx** : c'est l'Apache de Synapse qui tient 80 et 443. Telora y ajoute deux
+  sites (`deploy/apache-telora.conf`, `deploy/apache-prov.conf`), rechargés sans redémarrage.
+  `telora-deploy` choisit Apache quand il est actif, nginx sinon. Différence avec nginx : le
+  débit de `/api/auth/` et du provisioning n'est plus limité par le serveur web ; restent les
+  limites de Telora et le fail2ban de Wazo.
+- **Pare-feu fermé par défaut** : `deploy/wazo-nat.sh` ouvre les ports de Wazo, et le DHCP et
+  le DNS du conteneur. Rien d'autre ne change dans les règles existantes.
+- **SSH** : réservé au groupe `ssh-users`, `telora-deploy` doit y être.
 - **Jamais deux Wazo allumés** : ils s'enregistreraient tous les deux chez l'opérateur et
   les appels entrants partiraient vers l'un ou l'autre.
 - **Adresse** : Telora passe de `telora.quentindurant.com` à `telora.appgcd.fr` (`APP_ORIGIN`
-  dans `.env` ; `telora-deploy` met ce nom dans nginx). `prov.appgcd.fr` ne change pas de nom.
+  dans `.env` ; `telora-deploy` met ce nom dans Apache). `prov.appgcd.fr` ne change pas de nom.
 - **Postes** : aucun poste n'est branché sur Telora au 23/12/2026, rien à prévoir. Sinon : un
   poste en service reste enregistré à l'ancienne adresse, le nouveau Wazo ne peut pas le
   prévenir. Il faut le redémarrer une fois le DNS changé.
@@ -75,7 +83,7 @@ Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
 
 ## Sur le nouveau serveur, dans l'ordre
 
-1. Paquets : docker (compose), incus, nginx, certbot, nftables, python3.
+1. Paquets : docker (compose), incus, nginx (ou Apache), certbot, nftables, python3.
 2. Wazo : `incus import wazo.tar.gz && incus start wazo`. Garder l'adresse
    10.77.0.10 sur `incusbr0` (sinon : `WAZO_IP` pour les scripts, `WAZO_URL` dans
    `.env`).
@@ -88,6 +96,7 @@ Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
    `telora-proxy.conf` ne se copient plus à la main : `telora-deploy` les installe,
    fait `nginx -t` puis recharge nginx (anciennes confs rétablies si le test échoue).
    Il crée aussi `PROV_HIT_SECRET` dans `.env` et `/etc/nginx/telora-prov-hit.conf` :
+   (sous Apache : `/usr/local/sbin/telora-prov-hit`)
    c'est ce qui permet de voir qu'un poste a rechargé sa configuration (état « Rechargé »).
    Lancer `telora-deploy develop` une fois après l'étape 4.
 6. `sudo bash deploy/wazo-nat.sh --install` (ensuite, les déploiements s'en chargent).

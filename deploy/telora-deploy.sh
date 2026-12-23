@@ -68,8 +68,31 @@ sync_nginx() {
   [ -f "$tmp/hit.bak" ] && cp -a "$tmp/hit.bak" "$D/telora-prov-hit.conf"
   return 1
 }
-nginx_step() {
-  sync_nginx || say "ATTENTION : nginx non mis à jour (nginx -t refusé, anciennes confs rétablies) : voir $LOG"
+# Même chose quand c'est Apache qui tient 80 et 443 (serveur partagé avec Synapse) : seuls
+# les deux sites de Telora sont écrits, et retirés ou rétablis si configtest échoue.
+sync_apache() {
+  local sa=/etc/apache2/sites-available sn=/etc/apache2/sites-enabled tmp f dst; tmp=$(mktemp -d) || return 1
+  install -m 755 "$APP/deploy/telora-prov-hit.py" /usr/local/sbin/telora-prov-hit
+  for f in apache-telora.conf:telora.conf apache-prov.conf:telora-prov.conf; do
+    dst=${f##*:}
+    cp -a "$sa/$dst" "$tmp/$dst" 2>/dev/null || true
+    [ ! -e "$sn/$dst" ] || touch "$tmp/$dst.actif"
+    sed "s/127\.0\.0\.1:4100\b/127.0.0.1:$FRONT/; s/127\.0\.0\.1:4101\b/127.0.0.1:$BACK/; s/telora\.quentindurant\.com/$SITE/g" "$APP/deploy/${f%%:*}" > "$sa/$dst"
+    chmod 644 "$sa/$dst"; ln -sf "../sites-available/$dst" "$sn/$dst"
+  done
+  if apache2ctl configtest >> "$LOG" 2>&1 && systemctl reload apache2 >> "$LOG" 2>&1; then sleep 2; say "Apache : configuration du dépôt appliquée"; return 0; fi
+  for dst in telora.conf telora-prov.conf; do
+    if [ -f "$tmp/$dst" ]; then cp -a "$tmp/$dst" "$sa/$dst"; else rm -f "$sa/$dst"; fi
+    [ -e "$tmp/$dst.actif" ] || rm -f "$sn/$dst"
+  done
+  return 1
+}
+web_step() {
+  if [ "$(systemctl is-active apache2 2>/dev/null)" = active ]; then
+    sync_apache || say "ATTENTION : Apache non mis à jour (configtest refusé, anciennes confs rétablies) : voir $LOG"
+  else
+    sync_nginx || say "ATTENTION : nginx non mis à jour (nginx -t refusé, anciennes confs rétablies) : voir $LOG"
+  fi
 }
 
 PREV=$(G rev-parse HEAD)
@@ -94,7 +117,7 @@ if healthy; then
   # Réglages de l'hôte suivis par le dépôt : rien à recopier à la main, ni ici ni
   # sur un serveur neuf. Un échec ne casse pas le déploiement mais se voit au journal.
   bash "$APP/deploy/wazo-nat.sh" --install >> "$LOG" 2>&1 || say "ATTENTION : pare-feu du Wazo non appliqué (deploy/wazo-nat.sh)"
-  nginx_step
+  web_step
   install -m 755 "$APP/deploy/telora-deploy.sh" /usr/local/sbin/telora-deploy || say "ATTENTION : telora-deploy non mis à jour"
   docker image prune -f > /dev/null 2>&1 || true
   exit 0

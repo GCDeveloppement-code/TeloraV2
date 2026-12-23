@@ -49,12 +49,21 @@ if [ -n "$WAN" ] && iptables -S DOCKER-USER >/dev/null 2>&1; then
   regle -i "$WAN" -o "$BRIDGE" -m conntrack --ctstate DNAT,ESTABLISHED,RELATED -j ACCEPT
 fi
 
+# Si l'hôte refuse par défaut ce qui entre, le conteneur doit quand même obtenir son
+# adresse et résoudre les noms (DHCP et DNS d'incus sur le pont).
+if iptables -S INPUT 2>/dev/null | grep -x -- '-P INPUT DROP' >/dev/null; then
+  for r in "udp 67" "udp 53" "tcp 53"; do
+    set -- "${1:-}" $r
+    iptables -C INPUT -i "$BRIDGE" -p "$2" --dport "$3" -j ACCEPT 2>/dev/null || iptables -I INPUT -i "$BRIDGE" -p "$2" --dport "$3" -j ACCEPT
+  done
+fi
+
 if [ "${1:-}" = --install ]; then
   [ "$(readlink -f "$0")" = /usr/local/sbin/wazo-nat ] || install -m 755 "$0" /usr/local/sbin/wazo-nat
   cat > /etc/systemd/system/wazo-nat.service <<'U'
 [Unit]
 Description=Ports du Wazo ouverts sur l'hôte (table ip wazonat, deploy/wazo-nat.sh)
-After=network-pre.target docker.service incus.service hostfw.service
+After=network-pre.target netfilter-persistent.service nftables.service docker.service incus.service hostfw.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes

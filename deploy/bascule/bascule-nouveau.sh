@@ -9,7 +9,7 @@
 #    sudo bash bascule-nouveau.sh retour             RETOUR ARRIÈRE : arrête tout ici, DNS vers l'ancien
 #    sudo bash bascule-nouveau.sh fermer             LE LENDEMAIN : clé et fichiers retirés, TTL à 1 h
 #
-#  Synapse n'est jamais arrêté ni modifié. nginx est rechargé (pas redémarré).
+#  Synapse n'est jamais arrêté ni modifié. Apache est rechargé (pas redémarré).
 # =============================================================================
 set -euo pipefail
 trap 'echo "ERREUR inattendue (ligne $LINENO) : $BASH_COMMAND" >&2' ERR
@@ -87,7 +87,7 @@ verifier(){
   x=$(awk '/^MemAvailable/{print int($2/1024)}' /proc/meminfo)
   [ "$x" -ge 6000 ] && ok "mémoire disponible : $x Mo" || { [ "$x" -ge 4500 ] && note "mémoire disponible : $x Mo, juste (Wazo et Telora en utilisent 4000, Wazo peut monter à 7000)" || ko "mémoire disponible : $x Mo, il en faut 4500 au moins"; }
   for p in /var/lib /; do x=$(df -BG --output=avail "$p" | tail -1 | tr -dc 0-9); [ "$x" -ge 25 ] && ok "$p : $x Go libres" || ko "$p : $x Go libres, il en faut 25"; done
-  for x in jq rsync curl python3 git iptables nft docker nginx certbot sha256sum; do command -v "$x" >/dev/null || ko "commande absente : $x"; done
+  for x in jq rsync curl python3 git iptables nft docker apache2ctl sha256sum; do command -v "$x" >/dev/null || ko "commande absente : $x"; done
   docker compose version >/dev/null 2>&1 || ko "docker compose (v2) absent"
 
   if [ ! -f "$MARQUE" ]; then
@@ -100,11 +100,15 @@ verifier(){
   [ -z "$l" ] && ok "ports de Wazo libres (5060, 8667, 9498, 10000 à 20000)" || { ko "des programmes écoutent sur les ports de Wazo :"; echo "$l" | sed 's/^/           /'; }
 
   x=$(ss -Htlnp '( sport = :80 or sport = :443 )')
-  if [ "$(systemctl is-active nginx 2>/dev/null)" = active ] && grep -q '"nginx"' <<<"$x" && ! grep -qv '"nginx"' <<<"$x"; then
-    x=$(nginx -v 2>&1 | sed 's/.*nginx\/\([0-9.]*\).*/\1/')
-    [ "$(printf '1.25.1\n%s\n' "$x" | sort -V | head -1)" = 1.25.1 ] && ok "80 et 443 servis par le nginx du serveur ($x)" || ko "nginx $x trop ancien pour les confs de Telora (1.25.1 au moins)"
-    if x=$(nginx -t 2>&1); then grep -q 'conflicting server name' <<<"$x" && ko "nginx signale déjà des noms de site en double (nginx -t)" || ok "configuration nginx actuelle valide"; else ko "« nginx -t » échoue déjà"; fi
-  else ko "80 et 443 ne sont pas servis par le nginx du serveur :"; echo "$x" | sed 's/^/           /'; fi
+  if [ "$(systemctl is-active apache2 2>/dev/null)" = active ] && grep -q '"apache2"' <<<"$x" && ! grep -qv '"apache2"' <<<"$x"; then
+    ok "80 et 443 servis par l'Apache du serveur"
+    apache2ctl configtest >/dev/null 2>&1 && ok "configuration Apache actuelle valide" || ko "« apache2ctl configtest » échoue déjà"
+    x=$(apache2ctl -M 2>/dev/null)
+    for p in alias authz_core headers proxy proxy_http ssl; do grep -q " ${p}_module" <<<"$x" || ko "module Apache absent : sudo a2enmod $p"; done
+    x=$(apache2ctl -S 2>/dev/null | grep -E "$TELORA|prov\.appgcd\.fr" || true)
+    [ -z "$x" ] || [ -f "$MARQUE" ] || ko "Apache a déjà un site à ce nom : $x"
+  else ko "80 et 443 ne sont pas servis par l'Apache du serveur :"; echo "$x" | sed 's/^/           /'; fi
+  command -v certbot >/dev/null && ok "certbot" || note "certbot absent : « preparer » l'installe, pour les deux certificats de Telora"
 
   x=$(ip -4 route show table all | grep -E '(^| )10\.77\.0\.' | grep -v "dev $PONT" || true)
   [ -z "$x" ] && ok "réseau 10.77.0.0/24 libre" || ko "réseau 10.77.0.0/24 déjà utilisé : $x"
@@ -133,15 +137,18 @@ verifier(){
 }
 
 certificat(){   # certificat de la nouvelle adresse, qui pointe déjà ici
-  local v c=/etc/nginx/sites-available/telora-certificat l=/etc/nginx/sites-enabled/telora-certificat r=0
+  local v c=/etc/apache2/sites-available/telora-certificat.conf l=/etc/apache2/sites-enabled/telora-certificat.conf r=0
+  # Apache relit les certificats renouvelés.
+  install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
+  printf '#!/bin/sh\nsystemctl reload apache2\n' > /etc/letsencrypt/renewal-hooks/deploy/telora-apache; chmod 755 /etc/letsencrypt/renewal-hooks/deploy/telora-apache
   [ ! -r "/etc/letsencrypt/live/$TELORA/fullchain.pem" ] || { ok "certificat de $TELORA présent"; return 0; }
   v=$(dns_public "$TELORA"); [ "$v" = "$IP_NOUVEAU" ] || die "$TELORA répond « ${v:-rien} », $IP_NOUVEAU attendu."
   install -d -m 755 /var/www/html
   # Site provisoire, le temps que Let's Encrypt vérifie le nom ; retiré dans tous les cas.
-  printf 'server {\n    listen 80;\n    server_name %s;\n    location /.well-known/acme-challenge/ { root /var/www/html; }\n    location / { return 404; }\n}\n' "$TELORA" > "$c"
+  printf '<VirtualHost *:80>\n    ServerName %s\n    DocumentRoot /var/www/html\n    <Directory /var/www/html>\n        Require all denied\n    </Directory>\n    <Directory /var/www/html/.well-known/acme-challenge>\n        Require all granted\n    </Directory>\n</VirtualHost>\n' "$TELORA" > "$c"
   ln -sf "$c" "$l"
-  if nginx -t 2>/dev/null; then systemctl reload nginx; certbot certonly --webroot -w /var/www/html -d "$TELORA" || r=1; else r=1; fi
-  rm -f "$l" "$c"; nginx -t 2>/dev/null && systemctl reload nginx
+  if apache2ctl configtest 2>/dev/null; then systemctl reload apache2; sleep 2; certbot certonly --webroot -w /var/www/html -d "$TELORA" || r=1; else r=1; fi
+  rm -f "$l" "$c"; ! apache2ctl configtest 2>/dev/null || systemctl reload apache2
   [ "$r" = 0 ] || die "certificat de $TELORA refusé (voir ci-dessus). Synapse n'est pas touché."
   ok "certificat de $TELORA obtenu"
 }
@@ -156,14 +163,14 @@ vider_essai(){   # retire la copie d'un essai précédent (refusé plus haut si 
 }
 
 case "$MODE" in
-verifier) verifier; [ "$KO" = 0 ] ;;
+verifier) verifier; exit $((KO > 0)) ;;
 
 preparer)
   CLE="${2:-}"
   case "$CLE" in *$'\n'*) die "la clé tient sur une seule ligne." ;; ssh-ed25519\ *\ bascule-telora@ancien-serveur) ;; *) die "passe la clé affichée par « bascule-ancien.sh preparer », entre guillemets." ;; esac
   ssh-keygen -l -f /dev/stdin <<<"$CLE" >/dev/null 2>&1 || die "clé invalide."
   verifier; [ "$KO" = 0 ] || die "corrige d'abord les points bloquants. Rien n'a été modifié."
-  oui "Installer incus si besoin et préparer le transfert ?" || die "annulé, rien n'a été modifié."
+  oui "Installer incus et certbot si besoin, et préparer le transfert ?" || die "annulé, rien n'a été modifié."
 
   etape "1. Incus (conteneur de Wazo)"
   command -v incus >/dev/null || apt-get install -y incus
@@ -183,6 +190,7 @@ preparer)
   ok "clé acceptée"
 
   etape "3. Certificat de $TELORA"
+  command -v certbot >/dev/null || apt-get install -y certbot
   certificat
 
   etape "4. TTL DNS à 5 minutes"
@@ -276,6 +284,7 @@ dns)
  Suite :
   1. ouvrir https://$TELORA et se connecter
   2. ici :  sudo bash $APP/deploy/setup-cicd.sh $IP_NOUVEAU $PORT_SSH
+            sudo usermod -aG ssh-users telora-deploy
             puis, dans GitHub, environnement « demo » : remplacer les 4 secrets
             et créer la variable TELORA_URL = https://$TELORA
   3. ici :  sudo python3 $APP/deploy/verifier-serveur.py $IP_NOUVEAU
@@ -305,7 +314,11 @@ fermer)
   sed -i '/bascule-telora@ancien-serveur$/d' /home/sauvegarde/.ssh/authorized_keys
   rm -rf "$DEPOT"
   dns_tous - 3600
-  for n in $NOMS "$TELORA"; do certbot renew --cert-name "$n" --dry-run >/dev/null 2>&1 && ok "renouvellement du certificat de $n" || note "le renouvellement de $n échoue : certbot renew --cert-name $n --dry-run"; done
+  for n in $NOMS "$TELORA"; do
+    # Un certificat venu de l'ancien serveur peut encore compter sur nginx : il passe au dossier d'Apache (essai compris).
+    sed -i '/^installer = nginx/d' "/etc/letsencrypt/renewal/$n.conf" || true
+    certbot reconfigure --cert-name "$n" --webroot -w /var/www/html --non-interactive >/dev/null 2>&1 && ok "renouvellement du certificat de $n" || note "le renouvellement de $n échoue : certbot reconfigure --cert-name $n --webroot -w /var/www/html"
+  done
   ;;
 
 *) die "usage : sudo bash $0 verifier | preparer \"<clé>\" | basculer | dns | retour | fermer" ;;
