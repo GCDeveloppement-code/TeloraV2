@@ -54,3 +54,11 @@
 
 .app .adwk{display:grid;gap:8px;margin-top:10px;justify-items:start}
 .app .adbody .tnv-b .rk-tb{display:block}.app .adbody .lpan:empty,.app .adbody .lpanin:empty{display:none}
+
+/* Mise à jour Wazo */
+.app .adupb{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.app .adupb .ade{flex-basis:auto}
+.app .adrel>summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:48px;cursor:pointer;list-style:none}.app .adrel>summary::-webkit-details-marker{display:none}
+.app .adrel>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);margin:0 4px}.app .adrel[open]>summary::before{transform:rotate(45deg)}
+.app .adrel>summary h3{font-size:16px;font-weight:650;margin:0}.app .adrel>summary small{color:var(--mute)}
+.app .adup{padding:6px 0 10px}.app .adup h4{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:650;margin:6px 0}.app .adup.w h4{color:var(--warn)}
+.app .adup ul{margin:0;padding-left:20px;display:grid;gap:7px;font-size:14px;line-height:1.5;list-style:disc}.app .adup li{overflow-wrap:anywhere}.app .adup li b{font-weight:600;margin-right:8px}
