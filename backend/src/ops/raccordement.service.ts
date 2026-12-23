@@ -79,7 +79,7 @@ export class RaccordementService {
       if (!ep) return { ...base, model: m.trunks?.[t.id]?.model ?? 'generic', register: false, host: '', number: '', callerId: m.trunks?.[t.id]?.cid ?? '', codecs: [] };
       const { hasPassword, ...params } = readParams(ep, t, m.trunks?.[t.id]);
       const { opts, foreign } = readOpts(ep, params);
-      return { ...base, model: params.model, register: params.register, host: params.host, number: params.number, callerId: params.callerId, codecs: params.codecs,
+      return { ...base, name: String(ep.name ?? ''), model: params.model, register: params.register, host: params.host, number: params.number, callerId: params.callerId, codecs: params.codecs,
         params, hasPassword, opts, foreign: Object.fromEntries(SECS.map((k) => [k, rows(foreign[k])])),
         templates: (ep.templates ?? []).map((g: any) => String(g.uuid)), transport: params.transport };
     }));
