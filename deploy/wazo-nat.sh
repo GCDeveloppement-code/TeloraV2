@@ -30,12 +30,24 @@ table ip wazonat {
 	chain prerouting {
 		type nat hook prerouting priority dstnat; policy accept;
 		iifname "$BRIDGE" return
+		# Seulement ce qui vise ce serveur : le trafic des autres conteneurs n'est pas détourné.
+		fib daddr type != local return
 		${SRC}tcp dport { 8667, 9498 } dnat to $WAZO
 		${SRC}udp dport { 5060, 10000-20000 } dnat to $WAZO
 	}
 }
 EOF
 [ "$FILTRE" = 1 ] && echo "Pare-feu du Wazo : seulement $BUREAUX" || echo "Pare-feu du Wazo : ouvert à toutes les IP (fail2ban dans le conteneur)"
+
+# Docker bloque par défaut ce qui traverse l'hôte : on laisse passer Wazo vers internet
+# et les ports redirigés ci-dessus vers Wazo. Rien d'autre : les conteneurs voisins
+# (Synapse sur le serveur partagé) ne sont pas joignables depuis Wazo par cette règle.
+WAN=$(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
+if [ -n "$WAN" ] && iptables -S DOCKER-USER >/dev/null 2>&1; then
+  regle() { iptables -C DOCKER-USER "$@" 2>/dev/null || iptables -I DOCKER-USER "$@"; }
+  regle -i "$BRIDGE" -o "$WAN" -j ACCEPT
+  regle -i "$WAN" -o "$BRIDGE" -m conntrack --ctstate DNAT,ESTABLISHED,RELATED -j ACCEPT
+fi
 
 if [ "${1:-}" = --install ]; then
   [ "$(readlink -f "$0")" = /usr/local/sbin/wazo-nat ] || install -m 755 "$0" /usr/local/sbin/wazo-nat

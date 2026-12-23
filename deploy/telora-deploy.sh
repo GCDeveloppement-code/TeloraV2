@@ -26,6 +26,10 @@ G() { git -c safe.directory="$APP" "$@"; }
 [ -z "$(G status --porcelain --untracked-files=no)" ] || die "le code du serveur a été modifié à la main (git status) : rien n'est fait"
 [ -f .env ] || die ".env absent : lancer d'abord deploy/install.sh"
 
+# Ports de Telora sur l'hôte, réglables dans .env (4100 et 4101 par défaut, comme le compose).
+port_env() { local v; v=$(sed -n "s/^$1=//p" .env | tail -1); [[ "$v" =~ ^[0-9]{2,5}$ ]] && echo "$v" || echo "$2"; }
+FRONT=$(port_env TELORA_FRONT_PORT 4100); BACK=$(port_env TELORA_BACK_PORT 4101)
+
 # Secret partagé entre le nginx de l'hôte et le backend (route interne prov-hit).
 grep -q '^PROV_HIT_SECRET=.' .env || { printf '\nPROV_HIT_SECRET=%s\n' "$(openssl rand -hex 24)" >> .env; say "PROV_HIT_SECRET créé dans .env"; }
 
@@ -50,7 +54,10 @@ sync_nginx() {
     dst=$(grep -lE "server_name[^;]*\b${name//./\\.}\b" "$sa"/* 2>/dev/null | head -1); dst=${dst##*/}; [ -n "$dst" ] || dst=$name
     cp -a "$sa/$dst" "$tmp/$dst.bak" 2>/dev/null || true
     [ -e "$sn/$dst" ] || new_links="$new_links $dst"
-    install -m 644 "$APP/deploy/$src" "$sa/$dst"; ln -sf "$sa/$dst" "$sn/$dst"; done_dst="$done_dst $dst"
+    install -m 644 "$APP/deploy/$src" "$sa/$dst"
+    # Les confs du dépôt portent les ports par défaut : on met ceux de ce serveur.
+    sed -i "s/127\.0\.0\.1:4100\b/127.0.0.1:$FRONT/; s/127\.0\.0\.1:4101\b/127.0.0.1:$BACK/" "$sa/$dst"
+    ln -sf "$sa/$dst" "$sn/$dst"; done_dst="$done_dst $dst"
   done
   if nginx -t >> "$LOG" 2>&1 && ! nginx -t 2>&1 | grep -q 'conflicting server name'; then systemctl reload nginx >> "$LOG" 2>&1 || nginx -s reload >> "$LOG" 2>&1; say "nginx : configuration du dépôt appliquée"; return 0; fi
   for f in telora-proxy.conf; do [ -f "$tmp/$f.bak" ] && cp -a "$tmp/$f.bak" "$D/$f"; done
@@ -70,7 +77,7 @@ NEXT=$(G rev-parse --verify --quiet "refs/remotes/origin/$REF^{commit}") || die 
 
 healthy() {
   for _ in $(seq 1 40); do
-    if curl -fsS -o /dev/null http://127.0.0.1:4101/api/health && curl -fsS -o /dev/null http://127.0.0.1:4100/login; then return 0; fi
+    if curl -fsS -o /dev/null http://127.0.0.1:$BACK/api/health && curl -fsS -o /dev/null http://127.0.0.1:$FRONT/login; then return 0; fi
     sleep 4
   done
   return 1

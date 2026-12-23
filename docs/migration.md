@@ -6,6 +6,35 @@ le dépôt tout seul ne demande rien. Le reste se fait dans l'ordre ci-dessous, 
 finie tant qu'il n'affiche pas « Tout est en place » et que les appels (entrant,
 sortant) et un poste ne sont pas testés.
 
+## Avec les scripts (57.129.161.129, serveur partagé avec Synapse)
+
+`deploy/bascule/` fait tout ce qui suit, sur le modèle de la bascule de Synapse. La
+suite de ce document reste la référence pour comprendre ou reprendre une étape à la main.
+
+| Quand | Ancien (debian) | Nouveau (marco) |
+| --- | --- | --- |
+| Avant | | `bascule-nouveau.sh verifier` (ne change rien) |
+| Avant | `bascule-ancien.sh preparer` | |
+| Avant | | `bascule-nouveau.sh preparer "<clé>"` |
+| Avant | `bascule-ancien.sh tester "<ligne>"` | |
+| Jour J | `bascule-ancien.sh basculer` (coupe Telora et les appels) | |
+| Jour J | | `bascule-nouveau.sh basculer` |
+| Jour J | `bascule-ancien.sh relais` | |
+| Jour J, 5 min après | | `bascule-nouveau.sh postes` |
+| Jour J | | `setup-cicd.sh`, secrets GitHub, `verifier-serveur.py` |
+| Problème | 2. `bascule-ancien.sh retour` | 1. `bascule-nouveau.sh retour` |
+| Lendemain | `bascule-ancien.sh fermer` | `bascule-nouveau.sh fermer` |
+
+- **Ports** : 4100 et 4101 sont à Synapse prod sur ce serveur. Telora y prend 4200 et 4201
+  (`TELORA_FRONT_PORT`, `TELORA_BACK_PORT` dans `.env`).
+- **Jamais deux Wazo allumés** : ils s'enregistreraient tous les deux chez l'opérateur et
+  les appels entrants partiraient vers l'un ou l'autre.
+- **Relais** : un poste en service garde l'ancienne adresse et reste enregistré là-bas ; le
+  nouveau Wazo ne peut donc pas le prévenir. Le relais fait passer les postes des bureaux par
+  l'ancien serveur, le temps qu'ils soient resynchronisés. Un poste installé ailleurs :
+  `RELAIS_SOURCES="ip1 ip2" bascule-ancien.sh relais`, ou le redémarrer.
+- Même version de Wazo des deux côtés : une mise à jour se fait à part, jamais le même jour.
+
 ## Ce qui suit le dépôt tout seul
 
 | Élément | Comment |
@@ -29,8 +58,8 @@ Ces valeurs contiennent l'adresse publique. Elles ne changent pas toutes seules.
 | GitHub, environnement `demo` | `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY` | plus de déploiement |
 
 Les postes en service gardent l'ancienne adresse jusqu'à ce qu'ils retéléchargent
-leur configuration : après avoir changé le registrar, resynchroniser tous les postes
-(Telora, onglet Postes, ou `confd devices/{id}/synchronize`).
+leur configuration. Il faut donc le relais ci-dessus, puis resynchroniser tous les postes
+(`deploy/wazo-adresse.py --resync`), ou les redémarrer.
 
 Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
 
@@ -67,7 +96,8 @@ Rien à changer chez UNYC : le trunk s'enregistre, l'opérateur suit l'adresse.
 7. Dans le conteneur : `incus file push -r deploy wazo/root/` puis
    `incus exec wazo -- bash /root/deploy/wazo-provisioning.sh` (avec `--strict` si
    l'ancien serveur exigeait déjà la clé).
-8. Les quatre réglages Wazo du tableau ci-dessus : nouvelle adresse publique.
+8. Les quatre réglages Wazo du tableau ci-dessus :
+   `sudo python3 deploy/wazo-adresse.py <ancienne> <nouvelle>`.
 9. DNS : les deux enregistrements A vers la nouvelle adresse.
 10. CI : `sudo bash deploy/setup-cicd.sh <adresse> <port ssh>`, puis remplacer les 4
     secrets de l'environnement `demo` dans GitHub.
