@@ -5,6 +5,7 @@
 import {
   BookUser, Clock, ExternalLink, Grid3x3, ListOrdered, Megaphone, PhoneIncoming, PhoneOff, Settings2, User, Users, Voicemail,
 } from '@/components/icons';
+import { moment, walk } from '@/lib/appel';
 import type { Drag, Fam, Ic, Path, SNode, SOut } from './types';
 
 export type Dest = { t: string; id?: string; num?: string; label?: string } | null;
@@ -81,7 +82,7 @@ export function buildPlan(g: any, sx: any) {
       }
       case 'user': {
         if (!x) return void nodes.push({ ...base, title: 'Utilisateur retiré', type: 'Utilisateur', sum: '', outs: [] });
-        const fw = (SV.uo[d.id!] || {}).fwd || null; const pv = g.byId('vm', `vu${d.id}`);
+        const fw = (SV.uo[d.id!] || {}).fwd || null; const pv = SV.vm.find((v: any) => v.kind === 'perso' && v.owners[0] === d.id);
         nodes.push({ ...base, who: x.who, title: x.who, type: `Utilisateur · ${x.ext}`, sum: `Poste ${x.ext}${x.model ? ` · ${x.model}` : ''}`,
           outs: [out('fwd', 'Pas de réponse en 20 s', fw || (pv ? { t: 'vm', id: pv.id } : null), false, !fw && !!pv)], chg: chg(k) });
         break;
@@ -142,41 +143,18 @@ export function accepts(g: any, node: string, d: Drag | Dest) {
 export const allowOf = (g: any, node: string) => g.ALLOW[ctxOf(node)] as string[];
 
 // ===== Simulation d'un appel =====
-export type Scenario = { num: string; day: number; time: string; answer: boolean; keys: string };
+// Le calcul est celui du diagnostic (lib/appel.ts) : ici, seulement les blocs et
+// les liens à allumer, et la même situation dans la version publiée.
+export type Scenario = { num: string; date: string; time: string; answer: boolean; keys: string };
 export type Step = { node: string; l: string; end?: boolean; bad?: boolean };
-export function simulate(g: any, nodes: SNode[], sc: Scenario): { steps: Step[]; path: NonNullable<Path> } {
-  const by = new Map(nodes.map((n) => [n.id, n]));
-  const steps: Step[] = []; const path = { nodes: new Set<string>(), edges: new Set<string>(), order: [] as string[] };
-  const keys = sc.keys.replace(/[^0-9*#]/g, '').split(''); let ki = 0;
-  const [hh, mm] = (sc.time || '10:00').split(':').map(Number); const hour = (hh || 0) + (mm || 0) / 60;
-  const h = g.HPLAN; const ferie = sc.day === 7;
-  let cur = `n:${sc.num}`; const pass = new Map<string, number>();
-  const go = (o: string) => { const n = by.get(cur); const to = n?.outs.find((x) => x.k === o)?.to ?? null; if (to) { const e = `${cur}::${o}`; path.edges.add(e); path.order.push(e); } return to; };
-  for (let i = 0; i < 40 && cur; i++) {
-    const n = by.get(cur); if (!n) break;
-    path.nodes.add(cur);
-    const c = (pass.get(cur) ?? 0) + 1; pass.set(cur, c);
-    if (c > 2) { steps.push({ node: cur, l: 'L’appel tourne en boucle : il faut une issue', end: true, bad: true }); break; }
-    const t = cur === 'plan' ? 'plan' : cur.slice(0, cur.indexOf(':'));
-    let next: string | null = null;
-    if (t === 'n') { steps.push({ node: cur, l: `Appel sur le ${n.title}` }); next = go('d'); if (!next) { steps.push({ node: cur, l: 'Le numéro ne mène nulle part', end: true, bad: true }); break; } }
-    else if (t === 'plan') {
-      const open = ferie ? (h.hol.length ? false : h.days[0].some((b: number[]) => hour >= b[0] && hour < b[1])) : g.isOpenAt(h, sc.day, hour, '--');
-      steps.push({ node: cur, l: `Horaires « ${n.title} » : ${open ? 'ouvert' : 'fermé'}${ferie ? ' (jour férié)' : ''}` });
-      next = go(open ? 'open' : 'closed');
-    } else if (t === 'grp' || t === 'files' || t === 'user') {
-      const who = n.title;
-      if (sc.answer) { steps.push({ node: cur, l: `${t === 'grp' ? 'Le groupe' : t === 'files' ? 'La file' : ''} ${who} décroche`.trim(), end: true }); break; }
-      steps.push({ node: cur, l: t === 'files' ? `File ${who} : personne ne prend l’appel` : t === 'grp' ? `Groupe ${who} : personne ne répond` : `${who} ne répond pas` });
-      next = go(t === 'user' ? 'fwd' : 'over');
-    } else if (t === 'svi') {
-      const k = keys[ki++];
-      const o = !k ? 'timeout' : n.outs.some((x) => x.k === `k:${k}`) ? `k:${k}` : 'invalid';
-      steps.push({ node: cur, l: `SVI ${n.title} : ${!k ? 'rien n’est tapé' : o === 'invalid' ? `touche ${k} invalide` : `touche ${k}`}` });
-      next = go(o);
-    } else { steps.push({ node: cur, l: t === 'vm' ? `Message dans « ${n.title} »` : t === 'snd' ? `Annonce « ${n.title} », puis fin` : t === 'ext' ? `Transfert vers le ${n.title}` : t === 'hang' ? 'L’appel se termine' : n.title, end: true }); break; }
-    if (!next) { steps.push({ node: cur, l: 'Aucune suite : l’appel se termine', end: true, bad: true }); break; }
-    cur = next;
-  }
-  return { steps, path };
+export type Sim = { steps: Step[]; path: NonNullable<Path>; before: string[] | null; after: string[] };
+export function simulate(g: any, sc: Scenario): Sim {
+  const at = moment(sc.date, sc.time), start = `n:${sc.num}`, o = { keys: sc.keys, answer: sc.answer };
+  const w = walk(g.SV, start, at, { ...o, pub: g.PUB });
+  const was = g.PUB.nums.some((n: any) => n.id === sc.num) ? walk(g.PUB, start, at, o) : null;
+  return {
+    steps: w.steps.map((s) => ({ node: s.node, l: s.l, end: s.end, bad: s.dead || s.loop })),
+    path: { nodes: new Set(w.nodes), edges: new Set(w.edges), order: w.edges },
+    before: was && was.sig !== w.sig ? was.short : null, after: w.short,
+  };
 }

@@ -29,6 +29,7 @@ import { InspectorView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
 import { PlanEditor } from '@/components/schema/PlanEditor';
 import { Postes, type Poste } from '@/components/ops/Postes';
+import { Diag, type DiagEnv } from '@/components/ops/Diag';
 import { Lines } from '@/components/ops/Lines';
 import { EngineLP, HorLP, LP_TABS, NumsLP, type LpTab } from '@/components/lp/EngineLP';
 import { LHead, LP, LRow, LSec } from '@/components/lp/ListPanel';
@@ -263,6 +264,18 @@ function ClientView({ id }: { id: string }) {
   // Fiche unique d'une personne : ce qu'elle est dans Wazo (ext null : pas encore publiée) et les écrans voisins.
   const uKey = SX?.ed.on && SX.ed.isUser ? String(s.ed.id) : '';
   const uPub = uKey ? cfg?.published.users.find((u: any) => u.key === uKey) : null;
+  // « Pourquoi ça ne sonne pas ? » : la version publiée, et le raccourci vers l'écran qui débloque.
+  const dgEnv: DiagEnv | null = cfg && {
+    id, cfg: cfg.published, closure: cfg.closure, can: (t) => t === 'pres' || entries.some((g) => g[3].some((x) => x[0] === t)),
+    go: (f) => {
+      if (f.tab === 'pres') { const u = SX?.L.users.find((x: any) => String(x.ext) === f.id); go('users'); setState({ utab: 'renvois' }); u?.open(); return; }
+      if (f.tab === 'postes') { const p = postes?.find((x) => x.ext === f.id); go('postes'); if (p) setSel(p); return; }
+      if (f.tab === 'nums') return setState({ tab: 'nums', utab: null, borne: null, ne: f.id ?? '', dpt: '', ed: null, psel: null });
+      if (['grp', 'files', 'svi'].includes(f.tab)) return setState({ tab: f.tab, ed: { t: f.tab, id: f.id, dpf: '', del: 0 }, psel: null, dpt: '' });
+      go(f.tab);
+    },
+  };
+  const diagOf = (ext: string) => (dgEnv?.cfg.users.some((u) => u.ext === ext) ? <Diag key={ext} env={dgEnv} ext={ext} /> : null);
   // Suite « si pas de réponse » du brouillon, montrée dans l'écran Présence et renvois.
   const fallback = (ext: string) => {
     const u = SX?.L.users.find((x: any) => String(x.ext) === ext);
@@ -270,8 +283,9 @@ function ClientView({ id }: { id: string }) {
   };
   const V = {
     sx: SX, s, set: setState, say, simulate: () => setState((st: any) => ({ sim: (st.sim || 0) + 1 })), draft: uKey ? null : <Mode k="d" />,
-    person: uKey ? ({ id, isGc, key: uKey, ext: uPub ? String(uPub.ext ?? '') : null, postes, say, onDone: () => { loadPostes(); loadLogs(); }, fallback, go,
+    person: uKey ? ({ id, isGc, key: uKey, ext: uPub ? String(uPub.ext ?? '') : null, postes, say, onDone: () => { loadPostes(); loadLogs(); }, fallback, go, diag: diagOf,
       onBorne: (borne) => { setSel(null); setState({ tab: 'postes', ed: null, borne }); } } satisfies PersonCtx) : null,
+    diag: dgEnv ? (x: { num: string }) => (dgEnv.cfg.nums.some((n) => n.id === x.num) ? <Diag key={x.num} env={dgEnv} num={x.num} /> : null) : null,
   };
   const palItems: CmdItem[] = [
     ...menu.flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
@@ -384,7 +398,7 @@ function ClientView({ id }: { id: string }) {
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && prep != null && me.kind === 'GC' && postes.length === 0 && <div className="lp"><div className="lpan">{prepPanel(postes)}</div></div>}
               {postes && postes.length > 0 && <Postes id={id} postes={postes} sel={sel} onSel={setSel} isGc={isGc} say={say} borne={s.borne} onDone={() => { loadPostes(); loadLogs(); }}
-                prep={prep != null && isGc ? prepPanel(postes) : null} onKey={(uuid, pos) => setState({ tab: 'keys', keyFocus: { uuid, pos } })} />}
+                prep={prep != null && isGc ? prepPanel(postes) : null} diag={diagOf} onKey={(uuid, pos) => setState({ tab: 'keys', keyFocus: { uuid, pos } })} />}
             </>)}
 
             {SX && LP_TABS.includes(tab) && tab !== 'snd' && <EngineLP V={V} tab={tab as LpTab} />}

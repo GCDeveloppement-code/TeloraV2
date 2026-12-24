@@ -35,7 +35,7 @@
 .sb.on{border-color:var(--tc);box-shadow:0 0 0 4px color-mix(in srgb,var(--tc) 22%,transparent),var(--sh2)}
 .sb.chg{border-style:dashed}
 .sb.dim{opacity:.32}
-.sb.path{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 26%,transparent),0 0 26px -6px var(--acc)}
+.sb.path{display:block;font-size:inherit;color:inherit;margin:0;border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 26%,transparent),0 0 26px -6px var(--acc)}
 .sb.flash{animation:sbflash .9s cubic-bezier(.2,.8,.2,1)}
 @keyframes sbflash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--tc) 60%,transparent)}35%{transform:scale(1.035);box-shadow:0 0 0 10px color-mix(in srgb,var(--tc) 18%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 .sb.hot{border-color:var(--tc);box-shadow:0 0 0 5px color-mix(in srgb,var(--tc) 28%,transparent)}

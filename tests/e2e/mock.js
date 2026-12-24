@@ -103,7 +103,7 @@ let published = {
        { id: 'v7', name: 'Messagerie Accueil', kind: 'grp', ext: '8600', owners: ['u1', 'u2'], mail: true, email: 'accueil@arcades.fr', greet: '' },
        { id: 'v8', name: 'Messagerie générale', kind: 'grp', ext: '8000', owners: ['u1'], mail: true, email: 'contact@arcades.fr', greet: '' }],
   snd: [{ id: 'm:moh1', name: 'Classique doux', kind: 'moh', dur: '1 fichier' }, { id: 's:telora/bienvenue', name: 'bienvenue', kind: 'ann', dur: '' }, { id: 's:telora/fermeture', name: 'fermeture', kind: 'ann', dur: '' }],
-  nums: [{ id: 'n1', num: '02 41 87 30 12', type: 'Principal', d: { t: 'plan' } }, { id: 'n2', num: '02 41 87 30 13', type: 'Ligne directe', d: { t: 'user', id: 'u2' } }, { id: 'n3', num: '02 41 87 30 21', type: 'Ligne directe', d: { t: 'svi', id: 'i1' } }],
+  nums: [{ id: 'n1', num: '02 41 87 30 12', type: 'Principal', d: { t: 'plan' }, sch: { hor: 'h1', closed: { t: 'vm', id: 'v8' } } }, { id: 'n2', num: '02 41 87 30 13', type: 'Ligne directe', d: { t: 'user', id: 'u2' } }, { id: 'n3', num: '02 41 87 30 21', type: 'Ligne directe', d: { t: 'svi', id: 'i1' } }],
   plan: { open: { t: 'grp', id: 'g1' }, closed: { t: 'vm', id: 'v8' }, hor: 'h1' },
   hor: [{ id: 'h1', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? [[9, 12.5], [14, 17.5]] : [])), hol: ['01/01', '01/05', '08/05', '14/07', '15/08', '01/11', '11/11', '25/12'], exc: [{ id: 'x02/01', d: '02/01', l: 'Inventaire', mode: 'closed' }],
     wz: [{ k: 'c:aout', open: false, l: '10 au 20 août', from: '00:00', to: '23:59', wd: [1, 2, 3, 4, 5, 6, 7], md: Array.from({ length: 11 }, (_, i) => i + 10), m: [8] },
@@ -133,6 +133,11 @@ function raccRoute(req, res, m, b) {
   if (a === 'trunks') return wrap(res, M === 'POST' ? racc.createTrunk(ME, 'x', b, ip) : M === 'PUT' ? racc.updateTrunk(ME, 'x', Number(x), b, ip) : racc.deleteTrunk(ME, 'x', Number(x), ip));
   return wrap(res, y ? racc.reorder(ME, 'x', Number(x), b.trunkIds, ip) : M === 'POST' ? racc.saveOutcall(ME, 'x', null, b, ip) : M === 'PUT' ? racc.saveOutcall(ME, 'x', Number(x), b, ip) : racc.deleteOutcall(ME, 'x', Number(x), ip));
 }
+// « Pourquoi ça ne sonne pas ? » : le vrai DiagService. Le poste 105 est un softphone enregistré ; TRUNK=down coupe l'opérateur.
+const { DiagService } = require(path.join(B, 'dist/ops/diag.service.js'));
+const dwz = { get: async (p, t) => (p === '/confd/1.1/trunks' ? { items: [{ id: 1, endpoint_sip: { uuid: 'ept', label: 'Opérateur Voix' } }] } : p.startsWith('/calld/1.0/trunks') ? { items: [{ id: 1, registered: process.env.TRUNK !== 'down' }] }
+  : p.startsWith('/confd/1.1/endpoints/sip/') ? { registration_section_options: [['server_uri', 'sip:op.example'], ['client_uri', 'sip:x@op.example']] } : p.endsWith('/fallbacks') ? null : fw.get(p, t)), endpointStates: async () => new Map([['sip0', 'Not in use'], ['sip4', 'Not in use']]) };
+const diag = new DiagService(dwz, { get: async () => ({ id: 'c1', wazoTenantUuid: FW.T, meta: {} }), postes: async () => FW.postes() }, { board: (...a) => fws.board(...a) });
 const fws = new ForwardsService({ client: { update: async ({ data }) => { cmeta = data.meta; } } }, fw, { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) },
   { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta }), postes: async () => FW.postes() });
 // Présence et renvois : le vrai ForwardsService sur le même faux Wazo.
@@ -172,6 +177,7 @@ async function opsRoute(req, res, u, b) {
   const q = new URL('http://x' + u); const parts = q.pathname.split('/').slice(4); const m = req.method; const ip = '127.0.0.1';
   try {
     let r;
+    if (parts[0] === 'diag') return send(res, 200, await diag.live(ME, 'x'));
     if (parts[0] === 'pres' && parts.length > 1 && parts[2] !== 'dnd') { r = await presRoute(m, parts, b, ip); return r ? send(res, 200, r) : send(res, 404, { message: 'route ops inconnue' }); }
     if (m === 'GET' && parts.length === 1) r = parts[0] === 'keys' && q.searchParams.get('user') ? await ops.keysFor(ME, 'x', q.searchParams.get('user')) : await ops.read(ME, 'x', parts[0]);
     else if (m === 'POST' && parts[0] === 'prov') r = await ops.assign(ME, 'x', b.deviceId, b.lineId, ip);
