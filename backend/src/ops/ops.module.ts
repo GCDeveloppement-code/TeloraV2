@@ -16,6 +16,8 @@ import { LineSipController } from './line-sip.controller';
 import { LineSipService } from './line-sip.service';
 import { DiagController } from './diag.controller';
 import { DiagService } from './diag.service';
+import { CallTestController } from './call-test.controller';
+import { CallTestService } from './call-test.service';
 
-@Module({ imports: [ClientsModule, DevicesModule, PhonebookModule], controllers: [OpsController, FunckeysController, RaccordementController, ForwardsController, FeaturesController, LineSipController, DiagController], providers: [OpsService, FunckeysService, RaccordementService, ForwardsService, FeaturesService, LineSipService, DiagService], exports: [OpsService, ForwardsService, FunckeysService] })
+@Module({ imports: [ClientsModule, DevicesModule, PhonebookModule], controllers: [OpsController, FunckeysController, RaccordementController, ForwardsController, FeaturesController, LineSipController, DiagController, CallTestController], providers: [OpsService, FunckeysService, RaccordementService, ForwardsService, FeaturesService, LineSipService, DiagService, CallTestService], exports: [OpsService, ForwardsService, FunckeysService] })
 export class OpsModule {}

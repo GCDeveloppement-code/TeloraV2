@@ -7,9 +7,10 @@ import { AlertTriangle, CheckCircle2, CircleHelp, Loader2, PhoneOff, RefreshCw }
 import { Help } from '@/components/Help';
 import { branches, dateL, hourL, keysL, nowParis, numbersOf, toLive, verdict, walk, type Config, type Fix, type LiveRaw, type Step, type Verdict } from '@/lib/appel';
 import { useApi } from '@/lib/cache';
+import { RouteTest } from './CallTest';
 
 export interface DiagEnv { id: string; cfg: Config; closure: any; go: (f: Fix) => void; can: (tab: string) => boolean }
-type Props = { env: DiagEnv; num?: string; ext?: string };
+type Props = { env: DiagEnv; num?: string; ext?: string; extra?: ReactNode };
 
 export function Diag(p: Props) {
   const [on, setOn] = useState(false), id = useId();
@@ -17,6 +18,7 @@ export function Diag(p: Props) {
     <div className="dg">
       <div className="dg-top">
         <button type="button" className="btn dg-go" aria-expanded={on} aria-controls={id} onClick={() => setOn(!on)}><CircleHelp size={16} />Pourquoi ça ne sonne pas ?</button>
+        {p.extra}{p.num && <RouteTest env={p.env} num={p.num} />}
       </div>
       <div id={id}>{on && <Result {...p} />}</div>
     </div>
