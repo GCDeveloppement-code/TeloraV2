@@ -4,12 +4,14 @@ import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '../config/config.service';
 import { ForwardsService } from '../ops/forwards.service';
 import { OpsService } from '../ops/ops.service';
-import { WazoService } from '../wazo/wazo.service';
+import { byNumber, byPerson, filterCalls, heat, impersonal, lineOf, series, summary, tidyNum, toCallBack, toCsv, type Call, type Line, type LogQuery, type Period } from './metrics';
 import { dayKey, openState, today } from './open-state';
+import { PortalCallsService, TooMany } from './portal-calls.service';
 import { portalUser, type Perm, type PortalCtx } from './portal.types';
 
 const DAY = 86400_000;
-const MAX_DAYS = 60, MAX_PLANNED = 20, MISSED_DAYS = 7, MISSED_MAX = 50;
+const MAX_DAYS = 60, MAX_PLANNED = 20, MISSED_MAX = 100, LOG_PAGE = 50;
+const PERIOD: Record<Period, string> = { today: 'aujourd’hui', yesterday: 'hier', '7d': '7 jours', '30d': '30 jours', '13w': '13 semaines' };
 // Le client ne renvoie que vers la France ou un numéro interne : l'étranger passe par GC (fraude).
 const FRENCH = /^(?:0|\+33|0033)[1-9]\d{8}$/, INTERNAL = /^\d{2,6}$/;
 const BUSY = 'Cette action n’est pas possible pour le moment. Actualisez la page.';
@@ -26,7 +28,7 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
   private log = new Logger('Espace client');
   private timer: NodeJS.Timeout | null = null;
   private busy = new Set<string>();
-  constructor(private prisma: PrismaService, private audit: AuditService, private cfg: ConfigService, private fwd: ForwardsService, private ops: OpsService, private wazo: WazoService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private cfg: ConfigService, private fwd: ForwardsService, private ops: OpsService, private cdr: PortalCallsService) {}
 
   onModuleInit() { this.timer = setInterval(() => this.startPlanned().catch((e) => this.log.warn(`Fermetures prévues : ${e.message}`)), 60_000); }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
@@ -35,6 +37,7 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
   private async safe<T>(p: PortalCtx, run: () => Promise<T>): Promise<T> {
     try { return await run(); } catch (e) {
       if (e instanceof Told || e instanceof ForbiddenException) throw e;
+      if (e instanceof TooMany) throw no('Il y a trop d’appels sur cette période. Choisissez-en une plus courte.');
       this.log.warn(`${p.client.id} : ${(e as Error).message}`);
       if (e instanceof NotFoundException) throw new NotFoundException('Cet élément n’existe plus. Actualisez la page.');
       if (e instanceof ConflictException || e instanceof BadRequestException) throw new ConflictException(BUSY);
@@ -176,13 +179,63 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
     return this.safe(p, async () => { await this.cfg.vmDelete(p.user, p.client.id, vm, (await this.mine(p, vm, msg)).folder, msg, p.ip); return this.messages(p); });
   }
 
-  // ---------- appels manqués ----------
+  // ---------- appels ----------
+  // Numéros et salariés du client, sans ce qui désigne une personne si GC ne l'a pas ouvert.
+  private book(p: PortalCtx) {
+    return this.cdr.once(`${p.client.id}|config`, async () => {
+      const c = (await this.cfg.get(p.user, p.client.id)).published;
+      return { lines: (c.nums ?? []).map((n): Line => ({ num: n.num, type: n.type, direct: n.d?.t === 'user' })), users: (c.users ?? []).map((u) => ({ key: u.key, who: u.who, ext: u.ext })), files: new Map((c.files ?? []).map((f) => [f.id, f.name])) };
+    });
+  }
+  private async read(p: PortalCtx, period: Period) {
+    const [{ range, calls }, book] = await Promise.all([this.cdr.current(p.client, period), this.book(p)]);
+    return { range, book, ...(p.perms.people ? { calls, lines: book.lines } : impersonal(calls, book.lines)) };
+  }
+
+  stats(p: PortalCtx, period: Period) {
+    this.need(p, 'stats');
+    return this.safe(p, async () => {
+      const { range, book, calls, lines } = await this.read(p, period);
+      const [before, queues] = await Promise.all([this.cdr.previous(p.client, period, range), book.files.size ? this.cdr.queues(p.client, period, range).catch((e) => { this.log.warn(`${p.client.id}, files : ${e.message}`); return null; }) : []]);
+      return { versus: range.versus, now: summary(calls), before: before && summary(before), series: series(calls, range), heat: range.days > 1 ? heat(calls) : null, numbers: byNumber(calls, lines),
+        // Files : null quand Wazo ne répond pas, liste vide quand le client n'en a pas.
+        queues: queues && queues.filter((q) => book.files.has(`q${q.id}`)).map((q) => ({ ...q, name: book.files.get(`q${q.id}`)! })).sort((a, b) => b.received - a.received),
+        people: p.perms.people ? byPerson(calls, book.users) : null };
+    });
+  }
+  live(p: PortalCtx) {
+    this.need(p, 'stats');
+    return this.safe(p, async () => {
+      const r: any = await this.ops.read(p.user, p.client.id, 'live');
+      if (r.err) throw new Error(r.err);
+      const l = (r.calls as { dir: string; ringing: boolean }[]).filter((c) => c.dir === 'Entrant' || c.dir === 'Sortant');
+      return { total: l.length, ringing: l.filter((c) => c.ringing).length };
+    });
+  }
+
+  calls(p: PortalCtx, period: Period, f: LogQuery, page: number) {
+    this.need(p, 'log');
+    return this.safe(p, async () => {
+      const { calls, lines } = await this.read(p, period), l = filterCalls(calls, f), line = lineOf(lines);
+      const row = (c: Call) => ({ id: c.id, at: c.at, out: c.out, kind: c.kind, num: c.num && tidyNum(c.num), name: c.name, line: line(c.did), wait: c.wait, talk: c.kind === 'ok' ? c.talk : null, who: c.who });
+      return { total: l.length, pages: Math.ceil(l.length / LOG_PAGE), rows: l.slice(page * LOG_PAGE, (page + 1) * LOG_PAGE).map(row) };
+    });
+  }
+  exportCalls(p: PortalCtx, period: Period, f: LogQuery) {
+    this.need(p, 'log');
+    return this.safe(p, async () => {
+      const { calls, lines } = await this.read(p, period), l = filterCalls(calls, f);
+      await this.audit.log({ actorId: p.user.id, actorName: p.user.name, action: 'Journal d’appels exporté', target: `${l.length} appel${l.length > 1 ? 's' : ''}, ${PERIOD[period]}`, clientId: p.client.id, ip: p.ip });
+      return toCsv(l, p.perms.people, lines);
+    });
+  }
+
+  // Appels manqués ou tombés sur la messagerie ces 7 derniers jours, sans réponse depuis.
   missed(p: PortalCtx) {
     this.need(p, 'miss');
     return this.safe(p, async () => {
-      const from = new Date(Date.now() - MISSED_DAYS * DAY).toISOString();
-      const r = await this.wazo.get<any>(`/call-logd/1.0/cdr?recurse=false&order=start&direction=desc&call_direction=inbound&limit=1000&from=${encodeURIComponent(from)}`, p.client.wazoTenantUuid);
-      return { calls: ((r?.items ?? []) as any[]).filter((c) => c.call_direction === 'inbound' && !c.answered).slice(0, MISSED_MAX).map((c) => ({ id: c.id, from: c.source_extension || 'Numéro masqué', name: c.source_name && c.source_name !== c.source_extension ? c.source_name : '', to: c.destination_name || '', at: c.start })) };
+      const { calls, lines } = await this.read(p, '7d'), l = toCallBack(calls), line = lineOf(lines);
+      return { total: l.length, calls: l.slice(0, MISSED_MAX).map(({ did, ...c }) => ({ ...c, line: line(did) })) };
     });
   }
 }

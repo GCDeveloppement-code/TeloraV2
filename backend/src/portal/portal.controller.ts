@@ -1,11 +1,12 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDefined, IsIn, IsOptional, IsString, Length, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { IsBoolean, IsDefined, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import type { Request, Response } from 'express';
 import { CurrentUser, PreMfa, Public } from '../auth/decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { HOUR, num } from '../settings/store';
+import { PERIODS, type Kind, type Period } from './metrics';
 import { Portal, PortalGuard } from './portal.guard';
 import { PortalAccessService } from './portal-access.service';
 import { PortalService } from './portal.service';
@@ -21,7 +22,14 @@ class ClosureDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Indiquez une date' }) to: string;
 }
 class ForwardDto { @IsIn(['ok', 'fwd', 'dnd']) mode: 'ok' | 'fwd' | 'dnd'; @IsOptional() @IsString() @MaxLength(30) number?: string; }
-class PermsDto { @IsBoolean() open: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; }
+class PermsDto { @IsBoolean() stats: boolean; @IsBoolean() log: boolean; @IsBoolean() people: boolean; @IsBoolean() open: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; }
+class PeriodDto { @IsIn(PERIODS) period: Period; }
+class LogDto extends PeriodDto {
+  @IsOptional() @IsIn(['in', 'out']) dir?: 'in' | 'out';
+  @IsOptional() @IsIn(['ok', 'vm', 'no']) kind?: Kind;
+  @IsOptional() @IsString() @MaxLength(60) q?: string;
+}
+class LogPageDto extends LogDto { @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000) page?: number; }
 class AccessDto {
   @IsOptional() @IsBoolean() enabled?: boolean;
   @IsOptional() @IsDefined() @ValidateNested() @Type(() => PermsDto) perms?: PermsDto;
@@ -85,6 +93,15 @@ export class PortalController {
     return this.portal.deleteMessage(p, vm, msg);
   }
   @Get('missed') @Header('Cache-Control', 'no-store') missed(@Portal() p: PortalCtx) { return this.portal.missed(p); }
+  @Throttle({ default: { limit: 40, ttl: 60_000 } }) @Get('stats') @Header('Cache-Control', 'no-store') stats(@Portal() p: PortalCtx, @Query() q: PeriodDto) { return this.portal.stats(p, q.period); }
+  @Get('live') @Header('Cache-Control', 'no-store') live(@Portal() p: PortalCtx) { return this.portal.live(p); }
+  @Throttle({ default: { limit: 90, ttl: 60_000 } }) @Get('log') @Header('Cache-Control', 'no-store') logPage(@Portal() p: PortalCtx, @Query() q: LogPageDto) { return this.portal.calls(p, q.period, q, q.page ?? 0); }
+  @Throttle({ default: { limit: 6, ttl: 60_000 } }) @Get('log/export')
+  async logExport(@Portal() p: PortalCtx, @Query() q: LogDto, @Res() res: Response) {
+    const csv = await this.portal.exportCalls(p, q.period, q);
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="appels.csv"' });
+    res.send(csv);
+  }
 }
 
 // Gestion de l'accès, onglet Info de la fiche client. Équipes GC seulement (vérifié dans le service).

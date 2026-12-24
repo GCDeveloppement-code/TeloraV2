@@ -1,6 +1,6 @@
 'use client';
 // Espace du client final : son lien (jeton après le #, jamais envoyé au serveur web ni gardé
-// dans les journaux), son mot de passe et son code, puis le strict minimum de sa téléphonie.
+// dans les journaux), son mot de passe et son code, puis son tableau de bord.
 import { useCallback, useEffect, useState } from 'react';
 import { AppRoot } from '@/components/AppRoot';
 import { useDisplay } from '@/components/DisplayProvider';
@@ -8,7 +8,8 @@ import { Loader2 } from '@/components/icons';
 import { api } from '@/lib/api';
 import { DISPLAY_COOKIE } from '@/lib/display';
 import { Entry, type Partner } from '@/components/portal/Entry';
-import { PortalHome, type HomeData } from '@/components/portal/PortalHome';
+import { Cockpit } from '@/components/portal/Cockpit';
+import type { HomeData } from '@/components/portal/parts';
 import { Shell } from '@/components/portal/Shell';
 import '@/components/portal/portal.css';
 
@@ -40,9 +41,9 @@ function Espace() {
   }, []);
   useEffect(() => { open(); window.addEventListener('hashchange', open); return () => window.removeEventListener('hashchange', open); }, [open]);
 
-  if (home) return <PortalHome first={home} onOut={open} />;
+  if (home) return <Cockpit first={home} onOut={open} />;
   if (check) return <Entry partner={check.partner} first={check.first} token={token} onIn={open} />;
-  return <Shell><section className="esp-in">{bad ? <><h1>Votre téléphonie</h1><p role="alert">{bad}</p></> : <p className="esp-load"><span className="spin"><Loader2 size={18} /></span>Ouverture…</p>}</section></Shell>;
+  return <Shell><section className="ovp esp-in">{bad ? <><h1>Votre téléphonie</h1><p role="alert">{bad}</p></> : <p className="esp-load"><span className="spin"><Loader2 size={18} /></span>Ouverture…</p>}</section></Shell>;
 }
 
 export default function Page() { return <AppRoot extra="esp-app"><Espace /></AppRoot>; }
