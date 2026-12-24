@@ -12,7 +12,7 @@ import { BASE_CODECS, CODECS, HOST_RE, MODELS, type ModelDef } from '../ops/trun
 import { DEF, type NumKey } from './store';
 import { type Room, WEBHOOK_RE } from '../alerts/discord';
 
-export type SecKey = 'clients' | 'modeles' | 'appels' | 'operateurs' | 'postes' | 'alertes' | 'securite' | 'liaisons';
+export type SecKey = 'clients' | 'modeles' | 'appels' | 'operateurs' | 'postes' | 'alertes' | 'securite' | 'liaisons' | 'charge';
 export type SettingT = 'int' | 'bool' | 'text' | 'choice' | 'list' | 'secret' | 'json';
 export interface SettingDef {
   k: string; sec: SecKey; l: string; t: SettingT; unit?: string; min?: number; max?: number; o?: [string, string][]; q?: string; ph?: string;
@@ -118,6 +118,9 @@ export const SETTINGS: SettingDef[] = [
   { k: 'alerts.on', sec: 'alertes', l: 'Alertes actives au départ', t: 'list', o: ALERT_KEYS, def: DEFAULT_ALERTS, check: listOf('Alertes', ALERT_KEYS.map(([k]) => k), 0), q: 'Pour les clients qui n’ont pas choisi leurs alertes.' },
   int('alerts.nightStart', 'alertes', 'Début de la nuit', 0, 23, HOUR), int('alerts.nightEnd', 'alertes', 'Fin de la nuit', 0, 23, HOUR),
   int('alerts.longMinutes', 'alertes', 'Appel long à partir de', 5, 600, 'min'),
+  int('load.limit', 'charge', 'Limite à ne pas dépasser', 50, 95, '%', 'Pour le processeur, la mémoire, le disque et le reste. Au-delà, Telora prévient, et la place restante est calculée jusque-là.'),
+  int('load.callsPer100', 'charge', 'Appels en même temps', 1, 100, 'pour 100 postes', 'Au moment le plus chargé de la journée.'),
+  int('load.linkMbps', 'charge', 'Débit du serveur', 0, 100000, 'Mbit/s', 'Celui de l’offre de l’hébergeur. 0 : non renseigné, le réseau n’est alors compté que si le serveur connaît son débit.'),
   int('auth.sessionHours', 'securite', 'Durée d’une connexion', 1, 24, HOUR, 'Ensuite, il faut se reconnecter. S’applique à la prochaine connexion.'),
   int('auth.idleMinutes', 'securite', 'Déconnexion sans activité', 10, 720, 'min'),
   int('auth.maxFails', 'securite', 'Essais avant blocage', 3, 10, 'essais'), int('auth.lockMinutes', 'securite', 'Durée du blocage', 5, 1440, 'min'),
@@ -132,6 +135,6 @@ export const SETTINGS: SettingDef[] = [
   { k: 'rps.keyId', sec: 'liaisons', l: 'Identifiant de clé', t: 'secret', code: true, env: envText('RPS_AccessKey_ID'), def: '', check: (v) => str('Identifiant de clé', v, 200) },
   { k: 'rps.keySecret', sec: 'liaisons', l: 'Secret', t: 'secret', code: true, env: envText('RPS_AccessKey_Secret'), def: '', check: (v) => str('Secret', v, 400) },
   room('security', 'Salon sécurité', 'Comptes bloqués, force brute, comptes créés ou désactivés, liaisons modifiées.'),
-  room('infra', 'Salon infra', 'Wazo ou base qui ne répond plus, disque presque plein, puis retour à la normale.'),
+  room('infra', 'Salon infra', 'Wazo ou base qui ne répond plus, disque presque plein, charge trop haute, puis retour à la normale.'),
 ];
 export const settingOf = (k: string) => SETTINGS.find((s) => s.k === k);

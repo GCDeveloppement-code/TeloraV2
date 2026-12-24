@@ -72,12 +72,17 @@ const majTour = () => {
   fs.writeFileSync(path.join(MAJ, 'etat', 'etat.json'), JSON.stringify({ ...majE, vu: now }));
 };
 majTour(); setInterval(majTour, 2000);
+// Charge du serveur : le vrai LoadService sur 60 jours d'historique inventé.
+const { LoadService } = require(path.join(B, 'dist/load/load.service.js'));
+const FL = require(path.join(B, 'test/fake-load.js')); const HL = FL.hostDir(); const setLoad = () => HL.set(FL.host()); setLoad(); setInterval(setLoad, 30000);
+const load = new LoadService(FL.loadDb(FL.history(60)), FL.loadWazo()); const loadReady = load.tick();
 function adminRoute(req, res, [, a, x], b) {
   const put = req.method === 'PUT', ip = '127.0.0.1';
   if (a === 'settings') return wrap(res, put ? admin.save(ME, b.values, b.seen ?? {}, b.code, ip) : admin.read(ME));
   if (a === 'synapse-key') return wrap(res, admin.newSynapseKey(ME, b.code, ip));
   if (a === 'test') return wrap(res, admin.test(ME, b.what));
   if (a === 'state') return wrap(res, admin.state(ME));
+  if (a === 'load') { const q = new URL(req.url, 'http://x').searchParams; return wrap(res, loadReady.then(() => (x === 'curve' ? load.curve(ME, q.get('k'), q.get('r')) : load.view(ME)))); }
   if (a === 'update') return wrap(res, req.method === 'POST' ? wupd.checkNow(ME) : wupd.view(ME));
   if (a === 'upgrade') return wrap(res, req.method === 'POST' ? wupg.plan(ME, b, ip) : req.method === 'DELETE' ? wupg.cancel(ME, ip) : wupg.view(ME));
   if (a === 'codes') return wrap(res, put ? wadmin.setCode(ME, x, b, ip) : wadmin.codes(ME));
@@ -323,7 +328,7 @@ http.createServer((req, res) => {
     if (u === '/auth/invitation/check') return wrap(res, authS.checkInvitation(b.token));
     if (u === '/auth/invitation/accept') return wrap(res, authS.acceptInvitation(b.token, b.password, '127.0.0.1', '').then((r) => ({ next: r.next })));
     if (u === '/auth/totp/setup') return send(res, 200, { qr: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', secret: 'JBSWY3DPEHPK3PXP' });
-    let ad; if ((ad = u.match(/^\/admin\/(settings|synapse-key|test|state|update|upgrade|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
+    let ad; if ((ad = u.split('?')[0].match(/^\/admin\/(settings|synapse-key|test|state|load|update|upgrade|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
     if (u.startsWith('/audit/all')) { const q = new URL('http://x' + u).searchParams, w = (q.get('q') ?? '').toLowerCase(); return send(res, 200, { rows: audit.filter((a) => (!w || `${a.actorName} ${a.action} ${a.target}`.toLowerCase().includes(w)) && (!q.get('failed') || !a.ok)), more: false }); }
     if (u.startsWith('/audit')) return send(res, 200, audit);
     if (u === `/clients/${client.id}`) return send(res, 200, client);
