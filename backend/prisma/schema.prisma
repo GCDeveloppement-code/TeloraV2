@@ -97,6 +97,26 @@ model Client {
   sitePlans       SitePlan[]
   access          ClientAccess?
   plannedClosures PlannedClosure[]
+  synapse         SynapseLink?
+}
+
+// Liaison avec Synapse d'un client : ce que Synapse connaît de lui, pour savoir
+// de quel côté un réglage a changé (src/sync/vue.ts).
+model SynapseLink {
+  clientId  String   @id
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  sites     Json     // derniers plans d'appels reçus
+  fiche     Json     // dernière fiche client reçue
+  syn       Json     // réglages connus de Synapse
+  pub       Json     // réglages en service la dernière fois qu'on a comparé
+  wait      Json?    // brouillon publié, pas encore comparé à ce que Wazo a gardé
+  ids       Json     // identifiant provisoire vers identifiant Wazo
+  keys      Json     // touches écrites sur chaque téléphone
+  todo      Json?    // téléphones et touches à finir après la publication
+  manual    Json     // réglages que Synapse ne sait pas représenter
+  partial   Boolean  @default(false) // publication arrêtée en route
+  sentAt    DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // Brouillon de configuration d'un client : rien n'est envoyé à Wazo tant

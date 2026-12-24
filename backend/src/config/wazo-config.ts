@@ -110,6 +110,9 @@ export function fromDest(d: Dest | null | undefined, ctx: Ctx, ids: Map<string, 
   return { type: 'none' };
 }
 
+// Client sans aucun horaire : ceux de bureau, réglés dans Admin.
+export const defaultHor = (): Hor => ({ id: 'new-h-bureaux', name: 'Bureaux', days: weekOf(), hol: fixedHolidays(), exc: [] });
+
 // ---------- lecture ----------
 export async function readConfig(w: WazoService, client: { wazoTenantUuid: string; wazoContext: string; mainNumber: string | null; meta: any }, postes: { ext: string; model: string; st: string }[], closure: ClosureNow | null = null): Promise<{ cfg: Config; ctx: Ctx }> {
   const tenant = client.wazoTenantUuid;
@@ -201,7 +204,7 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
     const followsPlan = i === main || (!!planHor && i.schedules?.[0]?.id && `h${i.schedules[0].id}` === planHor && JSON.stringify(i.destination) === JSON.stringify(main?.destination));
     return { id: `n${i.id}`, num: fmtNum(i.extensions?.[0]?.exten ?? ''), type: i === main ? 'Principal' : i.description || 'Ligne directe', d: followsPlan ? { t: 'plan' } : toDest(i.destination, ctx), sch: schOf(i) }; });
   if (!hor.length) {
-    hor.push({ id: 'new-h-bureaux', name: 'Bureaux', days: weekOf(), hol: fixedHolidays(), exc: [] });
+    hor.push(defaultHor());
     plan.hor = 'new-h-bureaux';
   }
   if (!plan.hor) plan.hor = hor[0].id;
@@ -394,7 +397,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
         const un = (await items(w, '/confd/1.1/devices/unallocated', t).catch(() => [])).find(isMac);
         if (un) { await w.put(`/confd/1.1/devices/unallocated/${encodeURIComponent(un.id)}`, undefined, t); dev = un; }
       }
-      if (!dev) dev = await w.post<any>('/confd/1.1/devices', { mac: dv.mac, description: (dv.model || who).slice(0, 80) }, t);
+      if (!dev) dev = await w.post<any>('/confd/1.1/devices', { mac: dv.mac, ...(dv.sn ? { sn: dv.sn } : {}), description: (dv.model || who).slice(0, 80) }, t);
       await applySlot(w, t, { ...line, id: lineId }, dev.id, await planSlot(w, t, dev, lineId)); } });
     delete newMeta.devices![k];
   }
@@ -446,7 +449,8 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
 // Remplace les identifiants provisoires du brouillon par ceux de Wazo.
 export function remapIds<T>(data: T, ids: Map<string, string>): T {
   let s = JSON.stringify(data);
-  for (const [a, b] of ids) s = s.split(`"${a}"`).join(`"${b}"`);
+  // « id:jj/mm » : libellé d'une fermeture exceptionnelle (meta.exc).
+  for (const [a, b] of ids) s = s.split(`"${a}"`).join(`"${b}"`).split(`"${a}:`).join(`"${b}:`);
   return JSON.parse(s) as T;
 }
 export { hhmm };

@@ -16,6 +16,8 @@ async function bootstrap() {
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cookieParser());
+  // Plans d'appels envoyés par Synapse : jusqu'à 50 sites. Avant la limite générale, qui ne relit pas un corps déjà lu.
+  app.useBodyParser('json', { limit: '10mb', type: (r) => !!r.url?.startsWith('/api/sync/') });
   app.useBodyParser('json', { limit: '512kb' });
   // Sons et musiques d'attente : fichier brut, 10 Mo au plus.
   app.useBodyParser('raw', { type: 'application/octet-stream', limit: '10mb' });
