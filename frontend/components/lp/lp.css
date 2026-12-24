@@ -113,6 +113,7 @@
 .app.app .lnums .nrow.on{border:0;background:none;padding:0}
 .app.app .lhor{padding:12px 20px 20px;min-width:0;overflow-x:auto}
 .app.app .lhor .hset{display:none}
+.app.app .lph .st{white-space:normal;min-width:0}
 .app.app .lpan .diffs{display:flex;flex-direction:column;gap:6px}
 .app.app .lpan .df{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
 /* Titre toujours lisible : l'état passe dessous quand la place manque (texte agrandi, petit écran). */

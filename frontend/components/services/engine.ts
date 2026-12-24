@@ -323,12 +323,17 @@ export function buildServices(env: any, s: any, setState: any): any {
     const HD=s.hd||null,HS=s.hsel||null;
     const putH=(fn,fk)=>{put(D=>{const h=D.hor.find(x=>x.id===HSEL.id);if(h)fn(h,D);});if(fk)mark(fk);};
     const hourAt=e=>{const r=e.currentTarget.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*24;return Math.max(0,Math.min(24,Math.round(x*4)/4));};
+    // Écriture courte des heures et des dates : « 9h », « 12h30 », « 24 déc. »
+    const hs=t=>{const p=t.split(':');return +p[0]+'h'+(p[1]==='00'?'':p[1]);};
+    const MOL=['janv.','févr.','mars','avril','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+    const dL=d=>(+d.slice(0,2)===1?'1er':+d.slice(0,2))+' '+(MOL[+d.slice(3)-1]||'');
+    const wzL=p=>(p.open?'Ouvert':'Fermé')+(p.from==='00:00'&&p.to==='23:59'?' toute la journée':p.to==='23:59'?' dès '+hs(p.from):' de '+hs(p.from)+' à '+hs(p.to))+(p.d?' · '+dl(p.d):'');
     const wkH=HSEL.days.map((bs0,i)=>{let bs=bs0.map(b=>b.slice());let dragI=-1;
       if(HD&&HD.day===i){if(HD.idx>=0&&bs[HD.idx]){bs[HD.idx]=[HD.s,HD.e];dragI=HD.idx;}else if(HD.mode==='new'&&HD.moved){bs.push([HD.s,HD.e]);dragI=bs.length-1;}}
       return {d:DAYS[i],ab:DAB[i],i:i,today:i===dI,cls:(i===dI?'today ':'')+(bs0.length?'':'closed ')+(fr('hb:'+HSEL.id+':'+i)),closed:!bs0.length&&!(HD&&HD.day===i),open:!!bs0.length,
         sw:{cls:bs0.length?'on':'',a:bs0.length?'true':'false',t:()=>putH(h=>{h.days[i]=h.days[i].length?[]:(h.days.find(x=>x.length)||[[9,12.5],[14,17.5]]).map(b=>b.slice());},'hb:'+HSEL.id+':'+i)},
         add:()=>{putH(h=>{const l=h.days[i][h.days[i].length-1];const st=l?Math.min(23,l[1]+1):9;h.days[i]=norm2(h.days[i].concat([[st,Math.min(24,st+3)]]));},'hb:'+HSEL.id+':'+i);setState({hsel:{day:i,idx:HSEL.days[i].length}});},
-        bands:bs.map((b,j)=>({i:j,l:Math.round(b[0]/24*1000)/10,w:Math.round((b[1]-b[0])/24*1000)/10,txt:tH(b[0])+' à '+tH(b[1]),aria:DAYS[i]+', de '+fh(b[0])+' à '+fh(b[1]),
+        bands:bs.map((b,j)=>({i:j,l:Math.round(b[0]/24*1000)/10,w:Math.round((b[1]-b[0])/24*1000)/10,from:hs(tH(b[0])),to:hs(tH(b[1])),aria:DAYS[i]+', de '+fh(b[0])+' à '+fh(b[1]),
           cls:(j===dragI?'drag ':'')+(HS&&HS.day===i&&HS.idx===j?'sel':''),pick:()=>setState({hsel:{day:i,idx:j}})})),
         down:e=>{if(e.button!==undefined&&e.button!==0)return;const el=e.target.closest?e.target.closest('[data-m]'):null;const mode=el?el.getAttribute('data-m'):'new';const idx=el?parseInt(el.getAttribute('data-b'),10):-1;const h=hourAt(e);
           try{e.currentTarget.setPointerCapture(e.pointerId);}catch(x){}const b=idx>=0?bs0[idx]:null;e.preventDefault();
@@ -354,15 +359,15 @@ export function buildServices(env: any, s: any, setState: any): any {
       addSet:()=>{const id='new-h-'+Math.random().toString(36).slice(2,8);put(D=>{const c=J(HSEL);delete c.wz;delete c.wzx;c.id=id;c.name='Horaires '+(D.hor.length+1);D.hor.push(c);});setState({hid2:id,hsel:null});env.say('Nouveau jeu d’horaires créé à partir de « '+HSEL.name+' »');},
       canDel:SV.hor.length>1&&HSEL.id!==SV.plan.hor,delSet:()=>{put(D=>{D.hor=D.hor.filter(h=>h.id!==HSEL.id);});setState({hid2:SV.plan.hor,hsel:null});},
       week:wkH,band:bandEd,chg:CHG['hor:'+HSEL.id]?'chg':'',sum:sumTxt(HSEL),planSum:sumTxt(HPLAN),planName:HPLAN.name,nowL:nowL,open:OPEN,dayPct:Math.round(hNow/24*1000)/10,
-      hol:HSEL.hol.map(d=>({d:d,fr:fr('hd:'+d),rm:()=>putH(h=>{h.hol=h.hol.filter(x=>x!==d);})})),nHol:HSEL.hol.length,
+      hol:HSEL.hol.map(d=>({d:d,l:dL(d),fr:fr('hd:'+d),rm:()=>putH(h=>{h.hol=h.hol.filter(x=>x!==d);})})),nHol:HSEL.hol.length,
       holIn:s.holIn||'',setHolIn:e=>setState({holIn:e.target.value}),
       addHol:()=>{const v=s.holIn||'';const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);if(!m){env.say('Choisis une date');return;}const d=m[3]+'/'+m[2];putH(h=>{if(h.hol.indexOf(d)<0){h.hol.push(d);h.hol.sort((a,b)=>a.slice(3).localeCompare(b.slice(3))||a.localeCompare(b));}},'hd:'+d);setState({holIn:''});},
       addFr:()=>{putH(h=>{FERIES.forEach(d=>{if(h.hol.indexOf(d)<0)h.hol.push(d);});h.hol.sort((a,b)=>a.slice(3).localeCompare(b.slice(3))||a.localeCompare(b));});env.say('Jours fériés français ajoutés');},
-      exc:HSEL.exc.map(x=>({d:x.d,l:x.l,modeL:x.mode==='am'?'Ouvert le matin seulement, 9 h à 12 h':'Fermé toute la journée',am:x.mode==='am',fr:fr('ex:'+x.id),rm:()=>putH(h=>{h.exc=h.exc.filter(y=>y.id!==x.id);})})),
-      wz:(HSEL.wz||[]).map(p=>({k:p.k,l:p.l,s:(p.open?'Ouvert':'Fermé')+(p.from==='00:00'&&p.to==='23:59'?' toute la journée':' de '+p.from+' à '+p.to)+(p.d?' · '+dl(p.d):''),
+      exc:HSEL.exc.map(x=>({d:dL(x.d),l:x.l,modeL:x.mode==='am'?'Ouvert de 9h à 12h':'Fermé toute la journée',am:x.mode==='am',fr:fr('ex:'+x.id),rm:()=>putH(h=>{h.exc=h.exc.filter(y=>y.id!==x.id);})})),
+      wz:(HSEL.wz||[]).map(p=>({k:p.k,l:p.l,s:wzL(p),
         rm:()=>putH(h=>{h.wz=(h.wz||[]).filter(x=>x.k!==p.k);h.wzx=(h.wzx||[]).concat([p.k]);})})),
       noExc:!HSEL.exc.length&&!(HSEL.wz||[]).length,exD:s.exD||'',exL:s.exL||'',exM:s.exM||'closed',setExD:e=>setState({exD:e.target.value}),setExL:e=>setState({exL:e.target.value}),
-      exModes:[['closed','Fermé toute la journée'],['am','Matin seulement']].map(o=>({l:o[1],cls:(s.exM||'closed')===o[0]?'on':'',cur:(s.exM||'closed')===o[0]?'true':'false',pick:()=>setState({exM:o[0]})})),
+      exModes:[['closed','Fermé'],['am','Ouvert le matin']].map(o=>({l:o[1],cls:(s.exM||'closed')===o[0]?'on':'',cur:(s.exM||'closed')===o[0]?'true':'false',pick:()=>setState({exM:o[0]})})),
       addExc:()=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s.exD||'');if(!m){env.say('Choisis la date de la fermeture');return;}const id='x'+(Date.now()%1000000).toString(36);
         putH(h=>{h.exc.push({id:id,d:m[3]+'/'+m[2],l:(s.exL||'').trim()||'Fermeture exceptionnelle',mode:s.exM||'closed'});},'ex:'+id);setState({exD:'',exL:''});}};
     /* fermeture immédiate : s'applique tout de suite, hors brouillon */
