@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockOf, branches, entryOf, impacts, moment, nextOpen, nowParis, numbersOf, openingAt, verdict, walk, type Config, type Live, type LiveUser } from '../lib/appel.ts';
+import { blockOf, branches, entryOf, impacts, moment, nextOpen, nowParis, numbersOf, openingAt, routeAsk, verdict, walk, type Config, type Live, type LiveUser } from '../lib/appel.ts';
 
 // Client fictif : 24 décembre 2026 est un jeudi.
 const week = [0, 1, 2, 3, 4].map(() => [[9, 12.5], [14, 17.5]]);
@@ -110,6 +110,13 @@ test('numéros d’une personne : ce qui se passe maintenant', () => {
 test('avant / après : rien si rien ne change pour l’appelant', () => {
   const P = cfg(), D = structuredClone(P); assert.deepEqual(impacts(P, D, '2026-12-14'), []);
   D.grp[0].name = 'Standard'; D.uo.c = { who: 'Dr Camus', fwd: null }; assert.deepEqual(impacts(P, D, '2026-12-14'), []);
+});
+test('essai réel : la question dit qui sonne, ce qui sort et la messagerie', () => {
+  const C = cfg(); C.nums[1].d = { t: 'svi', id: 'i1' };
+  const q = routeAsk(C, 'n2', TUE, live({ b: { dnd: true } }));
+  assert.match(q, /vraiment sonner : Accueil, Dr Camus\./); assert.match(q, /« Cabinet »/); assert.doesNotMatch(q, /Dr Bois/);
+  C.nums[1].d = { t: 'ext', num: '0612345678' };
+  assert.equal(routeAsk(C, 'n2', TUE, live()), 'Aucun téléphone ne devrait sonner en ce moment. L’appel peut aussi partir vers 0612345678, et être facturé.');
 });
 test('avant / après : ouverture du samedi matin', () => {
   const P = cfg(), D = structuredClone(P); D.hor[0].days[5] = [[9, 12]];

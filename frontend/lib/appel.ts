@@ -289,6 +289,18 @@ export function verdict(C: Config, w: Walk): Verdict {
   const end = w.steps[w.steps.length - 1];
   return { s: 'bad', l: why ? `Ça ne sonne pas. ${why.l}` : `Ça ne sonne pas. ${end?.l ?? ''}` };
 }
+// Ce qu'un vrai appel lancé maintenant va toucher : question posée avant l'essai de route.
+export function routeAsk(C: Config, id: string, a: Moment, live: Live | null): string {
+  const all = branches(C, `n:${id}`, a, { live }), steps = all.flatMap((b) => b.w.steps);
+  const rings = [...new Set(all.flatMap((b) => b.w.rings))].map((k) => userOf(C, k)?.who ?? '').filter(Boolean);
+  const out = [...new Set(steps.filter((s) => s.node.startsWith('ext:') && s.node.length > 4).map((s) => s.node.slice(4)))];
+  const vms = [...new Set(steps.filter((s) => s.node.startsWith('vm:')).map((s) => item(C, 'vm', s.node.slice(3))?.name ?? '').filter(Boolean))];
+  return [
+    rings.length ? `${rings.length > 1 ? 'Ces téléphones peuvent' : 'Ce téléphone peut'} vraiment sonner : ${rings.slice(0, 8).join(', ')}${rings.length > 8 ? ` et ${rings.length - 8} de plus` : ''}.` : 'Aucun téléphone ne devrait sonner en ce moment.',
+    out.length ? `L’appel peut aussi partir vers ${out.join(', ')}, et être facturé.` : '',
+    vms.length ? `Un message vide peut rester dans « ${vms.join(' », « ')} » : arrête l’appel avant.` : '',
+  ].filter(Boolean).join(' ');
+}
 // Numéros qui peuvent mener à une personne, avec ce qui se passe maintenant.
 export interface Via { id: string; num: string; s: 'ok' | 'warn' | 'bad'; l: string }
 export function numbersOf(C: Config, k: string, a: Moment, live: Live | null): Via[] {

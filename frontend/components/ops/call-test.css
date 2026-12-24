@@ -1,0 +1,16 @@
+/* Essais réels : faire sonner un poste, tester une route d'appel */
+.app .ct{flex-basis:100%;min-width:0;display:flex;flex-direction:column;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.app .ct-l{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.4;color:var(--ink)}
+.app .ct-l>:first-child{flex:none;margin-top:2px}
+.app .ct-l>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.app .ct-l b{font-weight:600}.app .ct-l small{display:block;font-size:12.5px;color:var(--mute)}
+.app .ct-l.ok>:first-child{color:var(--ok)}.app .ct-l.warn>:first-child{color:var(--warn)}
+.app .ct-l.run>:first-child{color:var(--acc);animation:ct-ring 1.1s ease-in-out infinite}
+.app .ct-t{flex:none;color:var(--mute);font-size:12.5px;line-height:20px}
+.app .ct-e{margin:0}
+.app .ct-stop{color:var(--bad)}
+.app .ct-kh{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);margin-bottom:8px}.app .ct-kh b{color:var(--ink);letter-spacing:.12em}
+.app .ct-k [role=group]{display:grid;grid-template-columns:repeat(3,64px);gap:6px}
+.app .ct-k .btn{justify-content:center;font-size:16px}
+@keyframes ct-ring{0%,60%,100%{transform:rotate(0)}10%,30%,50%{transform:rotate(-12deg)}20%,40%{transform:rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){.app .ct-l.run>:first-child{animation:none}}

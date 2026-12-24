@@ -241,7 +241,7 @@ function SidePanel({ g, sx, nodes, sel, set, onClose, onLead }: { g: any; sx: an
 }
 
 // ===== Simulation =====
-function SimPanel({ g, sc, setSc, sim, onStep }: { g: any; sc: Scenario; setSc: (s: Scenario) => void; sim: Sim; onStep: (n: string) => void }) {
+function SimPanel({ g, sc, setSc, sim, onStep, real }: { real?: React.ReactNode; g: any; sc: Scenario; setSc: (s: Scenario) => void; sim: Sim; onStep: (n: string) => void }) {
   const viaSvi = [...sim.path.nodes].some((n) => n.startsWith('svi:'));
   const last = sim.steps[sim.steps.length - 1];
   const today = nowParis().date, at = moment(sc.date, sc.time);
@@ -262,6 +262,7 @@ function SimPanel({ g, sc, setSc, sim, onStep }: { g: any; sc: Scenario; setSc: 
           <label className="fl"><span>Heure</span><input className="in mono" type="time" value={sc.time} onChange={(e) => { if (e.target.value) setSc({ ...sc, time: e.target.value }); }} /></label>
           <div className="fl"><span>Quand ça sonne</span><span className="seg">{[[false, 'Personne ne décroche'], [true, 'Quelqu’un décroche']].map(([v, l]) => (
             <button key={String(v)} className={sc.answer === v ? 'on' : ''} aria-pressed={sc.answer === v} onClick={() => setSc({ ...sc, answer: v as boolean })}>{l as string}</button>))}</span></div>
+          {real && <div className="dg-top">{real}</div>}
           {viaSvi && <label className="fl"><span>Touches tapées dans le SVI</span><input className="in mono" value={sc.keys} onChange={(e) => setSc({ ...sc, keys: e.target.value })} placeholder="1" inputMode="numeric" /></label>}
         </section>
         {sim.before && <section className="eds sx-ba"><h3 aria-level={2}><RefreshCw size={15} />Avec ce brouillon</h3><Chain before={sim.before} after={sim.after} /></section>}

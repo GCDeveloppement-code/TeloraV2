@@ -26,7 +26,7 @@ export const pmode = (t: PTab): ModeK => PTABS.find((x) => x[0] === t)![3];
 
 // Ce que la page donne à la fiche : la personne telle qu'elle est dans Wazo, et les écrans voisins.
 export interface PersonCtx {
-  diag?: (ext: string) => React.ReactNode;
+  diag?: (ext: string, extra?: React.ReactNode) => React.ReactNode;
   id: string; isGc: boolean; key: string; ext: string | null; postes: Poste[] | null; say: (t: string) => void; onDone: () => void;
   fallback: (ext: string) => { l: string; go: () => void } | null; onBorne: (deviceId: string) => void; go: (tab: string) => void;
 }
