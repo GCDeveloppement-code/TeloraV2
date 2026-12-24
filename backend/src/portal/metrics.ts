@@ -30,8 +30,8 @@ const iso = (w: number) => new Date(w).toISOString().slice(0, 10);
 // jours de la semaine pour un jour seul, 7 jours et 13 semaines.
 export function rangeOf(p: Period, now = Date.now()): Range {
   const w = toWall(now), d0 = Math.floor(w / DAY) * DAY;
-  const [first, last, back, days, versus] = p === 'today' ? [d0, w, 7, 1, 'le même jour, une semaine avant'] : p === 'yesterday' ? [d0 - DAY, d0, 7, 1, 'le même jour, une semaine avant']
-    : p === '7d' ? [d0 - 6 * DAY, w, 7, 7, 'les 7 jours précédents'] : p === '30d' ? [d0 - 29 * DAY, w, 30, 30, 'les 30 jours précédents'] : [d0 - 90 * DAY, w, 91, 91, 'les 13 semaines précédentes'];
+  const [first, last, back, days, versus] = p === 'today' ? [d0, w, 7, 1, 'au même moment, une semaine avant'] : p === 'yesterday' ? [d0 - DAY, d0, 7, 1, 'au même moment, une semaine avant']
+    : p === '7d' ? [d0 - 6 * DAY, w, 7, 7, 'aux 7 jours précédents'] : p === '30d' ? [d0 - 29 * DAY, w, 30, 30, 'aux 30 jours précédents'] : [d0 - 90 * DAY, w, 91, 91, 'aux 13 semaines précédentes'];
   const at = (x: number) => (x === w ? now : fromWall(x));
   return { from: at(first), to: at(last), prevFrom: fromWall(first - back * DAY), prevTo: fromWall(last - back * DAY), days, versus };
 }
