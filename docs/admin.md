@@ -12,6 +12,7 @@ Réglages communs à tous les clients, réservés aux équipes GC (`/admin`, lie
 | Codes de service | codes étoile de Wazo | **tous les clients**, tout de suite |
 | Serveur téléphonique | sections générales d'Asterisk (transferts, RTP, messagerie, files, conférences, SIP) | **tous les clients**, tout de suite |
 | Mise à jour Wazo | version installée, dernière publiée, ce que change chaque version, bouton « Mettre à jour » | à l'heure choisie, avec un code de double authentification |
+| Charge du serveur | place restante, « et si on ajoute », mesures et courbes ([charge-serveur.md](charge-serveur.md)) | limite et appels prévus : tout de suite |
 | Alertes, Sécurité | seuils d'alerte, durée de connexion, blocage, liens d'accès | tout de suite |
 | Liaisons | Synapse, RPS Yealink, salons Discord ([alertes-discord.md](alertes-discord.md)) | tout de suite, avec un code de double authentification |
 | État, Journal | lecture seule | |

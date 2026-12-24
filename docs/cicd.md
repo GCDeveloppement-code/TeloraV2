@@ -39,7 +39,7 @@ passe et sa clé ne peut lancer qu'une commande : `/usr/local/sbin/telora-deploy
 4. attend que `/api/health` et la page de connexion répondent (2 min 40 au plus) ;
 5. sinon revient à la version précédente et échoue (la CI passe au rouge) ;
 6. une fois en ligne, réapplique le pare-feu du Wazo (`deploy/wazo-nat.sh`), le service de mise à
-   jour de Wazo (`deploy/telora-maj-wazo.py`) et se recopie lui-même depuis le dépôt : une
+   jour de Wazo (`deploy/telora-maj-wazo.py`), le relevé de charge (`deploy/telora-charge.py`) et se recopie lui-même depuis le dépôt : une
    modification de ces fichiers arrive
    sur le serveur sans rien recopier à la main.
 

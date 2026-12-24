@@ -314,3 +314,11 @@ model PlannedClosure {
   @@index([clientId])
   @@index([startedAt, fromDay])
 }
+
+// Charge du serveur (page Admin) : une ligne par tranche de 10 minutes,
+// puis par heure au bout de 8 jours, gardée 100 jours.
+// data : { mesure: [somme, nombre, maximum] }, voir src/load/load.rules.ts.
+model LoadPoint {
+  at   DateTime @id
+  data Json
+}

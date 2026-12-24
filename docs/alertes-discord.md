@@ -7,7 +7,7 @@ Un webhook Discord par salon, comme pour Synapse. Une adresse de webhook permet 
 | --- | --- | --- |
 | telora-ci-cd | déploiement réussi, en échec, ou bloqué par la CI | GitHub, secret du dépôt `DISCORD_WEBHOOK_URL` |
 | telora-securite | compte bloqué, trop d'essais de connexion depuis une IP, compte créé, réactivé, désactivé ou lien d'accès refait, liaison modifiée, clé Synapse refusée | Admin, Liaisons, « Salon sécurité » |
-| telora-infra | Wazo ou la base ne répond plus depuis 3 contrôles (un par minute), disque sous 15 % libre, puis retour à la normale | Admin, Liaisons, « Salon infra » |
+| telora-infra | Wazo ou la base ne répond plus depuis 3 contrôles (un par minute), disque sous 15 % libre, mesure de charge au-dessus de son seuil ([charge-serveur.md](charge-serveur.md)), puis retour à la normale | Admin, Liaisons, « Salon infra » |
 
 Les deux adresses d'Admin sont chiffrées en base avec `TELORA_SECRET_KEY` et suivent donc la sauvegarde
 de la base lors d'un changement de serveur. « Tester » envoie un message dans chaque salon renseigné.

@@ -19,12 +19,13 @@ import { PortalModule } from './portal/portal.module';
 import { HealthController } from './health/health.controller';
 import { AlertsModule } from './alerts/alerts.module';
 import { ParcModule } from './parc/parc.module';
+import { LoadModule } from './load/load.module';
 import { AlertThrottlerGuard } from './auth/alert-throttler.guard';
 import { SessionGuard } from './auth/session.guard';
 import { OriginMiddleware } from './common/origin.middleware';
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), PrismaModule, AuditModule, AuthModule, SettingsModule, WazoModule, ClientsModule, ConfigModule, OpsModule, AccountsModule, PhonebookModule, DevicesModule, SyncModule, RpsModule, LocauxModule, AlertsModule, ParcModule, PortalModule],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), PrismaModule, AuditModule, AuthModule, SettingsModule, WazoModule, ClientsModule, ConfigModule, OpsModule, AccountsModule, PhonebookModule, DevicesModule, SyncModule, RpsModule, LocauxModule, AlertsModule, ParcModule, PortalModule, LoadModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: AlertThrottlerGuard },

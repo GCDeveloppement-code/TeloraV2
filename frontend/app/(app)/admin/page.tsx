@@ -12,6 +12,7 @@ import { useMe } from '@/components/Shell';
 import { ADMIN_ITEMS, adminCmd, AdminSide, type AdminSec } from '@/components/admin/AdminSide';
 import { numErr, same, type Setting, SettingRow } from '@/components/admin/fields';
 import { type Code, Codes, type Draft, Journal, Links, Numbering, Operators, PhoneDefaults, type PhoneCat, ServerSettings, type SrvDraft, type SrvSec, StateView, Wait, WeekHours } from '@/components/admin/sections';
+import { LoadView } from '@/components/admin/Load';
 import { Templates } from '@/components/admin/Templates';
 import { WazoUpdate } from '@/components/admin/WazoUpdate';
 
@@ -85,6 +86,7 @@ function Admin() {
     : sec === 'serveur' ? (srv.data ? <ServerSettings secs={srv.data.sections} draft={sd} set={putSrv} at={at} onAt={setAt} hit={hit} /> : srv.error ? <p className="err">{srv.error}</p> : <Wait />)
     : !set.data ? (set.error ? <p className="err">{set.error}</p> : <Wait />)
     : sec === 'liaisons' ? <Links items={items.filter((s) => s.sec === 'liaisons')} draft={draft} set={put} hit={hit} reload={set.reload} say={say} />
+    : sec === 'charge' ? <LoadView><div className="adb ad2">{plain()}</div></LoadView>
     : sec === 'clients' ? <div className="adb"><Numbering {...p('clients.numbering')} labels={set.data.numLabels} />{plain(['clients.numbering'])}</div>
     : sec === 'modeles' ? <Templates {...p('clients.templates')} groupStrats={by('calls.groupStrat')?.o ?? []} queueStrats={by('calls.queueStrat')?.o ?? []} />
     : sec === 'operateurs' ? <><Operators {...p('operators.models')} builtin={set.data.builtin} usage={set.data.usage} /><div className="adb ad2">{plain(['operators.models'])}</div></>
