@@ -121,5 +121,7 @@ html:has(.ied .edf,.fkact,.pz-if){scroll-padding-bottom:84px}
 @media (min-width:1181px) and (max-width:1699px){
   .app.app .fkw.open{grid-template-columns:minmax(0,1fr) 340px;gap:16px}
   .app.app .fkw.open .fam-sides .fkbody:not(.one,.touch){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .app.app .fkw.open .fk{gap:6px;padding:0 6px;grid-template-columns:14px 8px 24px minmax(0,1fr)}
+  .app.app .fkw.open .fkg{display:none}
   .app.app .fkw.open .fam-sides .fkscreen{order:2;grid-column:1/-1;min-height:150px}
 }

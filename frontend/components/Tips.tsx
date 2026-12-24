@@ -6,7 +6,8 @@ import { createPortal } from 'react-dom';
 import { zoomOf } from '@/lib/display';
 import { placeTip, themeOf, type Pos } from './Help';
 
-const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
+const norm = (s: string) => s.replace(/ à |[–-]/g, ' ').replace(/\s+/g, '');
+const same = (a: string, b: string) => norm(a) === norm(b);
 const cut = (e: Element) => [e, ...e.querySelectorAll('*')].some((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0);
 
 export function Tips() {
@@ -15,7 +16,7 @@ export function Tips() {
   const tip = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    let el: HTMLElement | null = null, text = '', wait: ReturnType<typeof setTimeout> | undefined;
+    let el: HTMLElement | null = null, text = '', click = '', wait: ReturnType<typeof setTimeout> | undefined;
     // Le « title » est retiré le temps du survol, sinon les deux bulles se montrent.
     const off = () => {
       clearTimeout(wait);
@@ -31,8 +32,10 @@ export function Tips() {
       if (!n || !n.title || n instanceof HTMLIFrameElement) return;
       el = n; text = n.title;
       // Rien sur ce qui se glisse (la bulle cacherait la cible) ni sur un texte déjà lisible en entier.
-      const show = !n.draggable && !same(n.textContent ?? '', text) || cut(n);
+      const show = !n.draggable && !same(n.innerText ?? n.textContent ?? '', text) || cut(n);
       n.removeAttribute('title');
+      // Après un clic, ce qui s'ouvre sous une souris immobile n'appelle pas de bulle.
+      if (`${e.clientX},${e.clientY}` === click) return;
       if (show) wait = setTimeout(() => { if (el?.isConnected) setT({ el, text }); }, 200);
     };
     const gone = () => { if (el && !el.isConnected) off(); };
@@ -42,7 +45,8 @@ export function Tips() {
     const hide = () => { clearTimeout(wait); setT(null); };
     document.addEventListener('pointerover', over);
     document.documentElement.addEventListener('pointerleave', off);
-    document.addEventListener('pointerdown', hide);
+    const down = (e: PointerEvent) => { click = `${e.clientX},${e.clientY}`; hide(); };
+    document.addEventListener('pointerdown', down);
     document.addEventListener('dragstart', hide);
     document.addEventListener('keydown', key);
     window.addEventListener('scroll', hide, true);
@@ -50,7 +54,7 @@ export function Tips() {
       off(); mo.disconnect();
       document.removeEventListener('pointerover', over);
       document.documentElement.removeEventListener('pointerleave', off);
-      document.removeEventListener('pointerdown', hide);
+      document.removeEventListener('pointerdown', down);
       document.removeEventListener('dragstart', hide);
       document.removeEventListener('keydown', key);
       window.removeEventListener('scroll', hide, true);
