@@ -5,6 +5,7 @@ import { Pop } from '@/components/Pop';
 // Un clic ouvre l'inspecteur à droite : Ne pas déranger et les trois renvois,
 // chacun avec sa destination (collègue, groupe, messagerie ou numéro vérifié).
 import './presence.css';
+import { Help } from '@/components/Help';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -38,11 +39,6 @@ const COLS: { k: Col; l: string; drop: string; tc: string; I: typeof Ban }[] = [
 const colL = (k: Col) => COLS.find((c) => c.k === k)!.l;
 
 function Av({ who }: { who: string }) { return <span className={`av ${hueOf(who)}`}>{iniOf(who)}</span>; }
-// Explication seulement à la demande : petite icône « ? » avec infobulle.
-function Help({ label, lines }: { label: string; lines: string[] }) {
-  const id = useId();
-  return <span className="pz-help"><button type="button" aria-label={label} aria-describedby={id}>?</button><span role="tooltip" id={id}>{lines.map((l, i) => <span key={i}>{l}</span>)}</span></span>;
-}
 function selOf(f: Fw): Sel | null {
   const d = f.dest; if (!d) return null;
   if (d.type === 'user' && d.uuid) return { type: 'user', user: d.uuid, label: d.label };

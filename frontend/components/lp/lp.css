@@ -24,7 +24,7 @@
 .app.app .lstk .av:first-child{margin-left:0}
 .app.app .lrow:hover .lstk .av{transform:translateX(calc(var(--i) * 3px))}
 .app.app .lnone{padding:14px;margin:0}
-.app.app .lpan{flex:1;min-width:0;border:1px solid var(--line);border-radius:18px;background:var(--sf);overflow:hidden}
+.app.app .lpan{flex:1;min-width:0;border:1px solid var(--line);border-radius:18px;background:var(--sf);overflow:hidden;overflow:clip}
 .app.app .lpanin{animation:lpin .45s cubic-bezier(.2,.8,.2,1) both}
 @keyframes lpin{from{opacity:0;transform:translateX(16px);filter:blur(3px)}}
 .app.app .lph{display:flex;align-items:center;gap:14px;padding:18px 24px 16px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 10%,transparent),transparent 55%)}
@@ -107,6 +107,7 @@
 .app.app .lp.narrow .llist{width:250px}
 .app.app .kpan{padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;min-width:0;overflow-x:auto}
 .app.app .kpan>.flow{margin:0}
+@media (min-width:1181px){.app.app .kpan{overflow:visible}}
 /* numéros et horaires : la vue du moteur posée dans le panneau */
 .app.app .lnums{padding:12px 20px 20px}
 .app.app .lnums>.tbx,.app.app .lnums .pa,.app.app .lnums .nrow:not(.on){display:none}

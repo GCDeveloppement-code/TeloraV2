@@ -7,9 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LP, LRow } from '@/components/lp/ListPanel';
 import type { LucideIcon } from '@/components/icons';
 import {
-  ArrowRightLeft, BellOff, Car, Check, ChevronLeft, ChevronRight, CircleDot, CircleHelp, Filter, GripVertical, Hash, Headset, ListOrdered, Loader2, Lock, Megaphone,
+  ArrowRightLeft, BellOff, Car, Check, ChevronLeft, ChevronRight, CircleDot, Filter, GripVertical, Hash, Headset, ListOrdered, Loader2, Lock, Megaphone,
   PhoneCall, PhoneForwarded, Plus, RefreshCw, Save, Settings2, Sparkles, SquareParking, Trash2, UserPlus, UserRound, Users, Video, Voicemail, Wrench, X,
 } from '@/components/icons';
+import { Help } from '@/components/Help';
 import { api } from '@/lib/api';
 import { hueOf, iniOf } from '@/components/services/engine';
 import './keys.css';
@@ -111,11 +112,6 @@ function missing(f: Form, r: Refs | null): string | null {
   return null;
 }
 
-// Aide à la demande : jamais affichée en permanence, seulement au survol, au focus ou au clic.
-function Tip({ t }: { t: string }) {
-  return <span className="fktip" tabIndex={0} role="button" aria-label={t} onClick={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.toggle('on'); }}
-    onBlur={(e) => e.currentTarget.classList.remove('on')}><CircleHelp size={13} /><span role="tooltip">{t}</span></span>;
-}
 function Av({ who }: { who: string }) { return <span className={`av ${hueOf(who)}`}>{iniOf(who)}</span>; }
 function Seg({ v, set, opts, label }: { v: string; set: (s: string) => void; opts: [string, string][]; label: string }) {
   return <div className="seg" role="radiogroup" aria-label={label}>{opts.map(([k, l]) => <button type="button" key={k} role="radio" aria-checked={v === k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{l}</button>)}</div>;
@@ -142,6 +138,7 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
   const [hov, setHov] = useState<number | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
   const [del, setDel] = useState(false);
+  const [types, setTypes] = useState(false); // tous les types, à la place du type choisi
   const base = `/clients/${id}/funckeys`;
 
   const load = useCallback((quiet = false) => {
@@ -167,7 +164,7 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
   }
   function open(pos: number) {
     const k = byPos.get(pos) ?? null;
-    setF(formOf(k, pos)); setDel(false); setChg(false);
+    setF(formOf(k, pos)); setTypes(false); setDel(false); setChg(false);
   }
   function upd(p: Partial<Form>) { setF((x) => (x ? { ...x, ...p } : x)); setChg(true); }
   function choose(kind: string) {
@@ -255,7 +252,7 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
         <b>{sel.ext} · {sel.who}</b>
         <small>{ph?.name ?? sel.model} · {d.keys.length} touche{d.keys.length > 1 ? 's' : ''} programmée{d.keys.length > 1 ? 's' : ''}</small></span>
         <button className="btn sm2" disabled={!!busy} onClick={() => run('blf', 'Touches de supervision mises à jour', () => api(`${base}/${sel.uuid}/blf`, { method: 'POST', body: {} }))}>{busy === 'blf' ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}Ajouter les collègues</button>
-        <Tip t="Une touche de supervision par collègue sur les touches libres. Jamais de touche vers le poste lui-même." />
+        <Help size={13} text="Une touche de supervision par collègue sur les touches libres. Jamais de touche vers le poste lui-même." />
       </span>
     </div>
 
@@ -281,7 +278,7 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
         </div>
         </div>
         <p className="fklg"><span><i className="led ok" />Collègue joignable</span><span><i className="led off" />Hors ligne</span><span><i className="led fail" />À vérifier</span><span><i className="led lit" />Supervision</span><span><Lock size={12} />Modèle partagé</span>
-          <Tip t="Clique une touche pour la programmer, glisse-la pour la déplacer. Sur le vrai téléphone, le voyant suit les appels en direct." /></p>
+          <Help size={13} text="Clique une touche pour la programmer, glisse-la pour la déplacer. Sur le vrai téléphone, le voyant suit les appels en direct." /></p>
       </div>
 
       {f && (<aside className="fkinsp" key={f.pos}>
@@ -290,16 +287,17 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
           <div><b>{cur ? 'Modifier la touche' : 'Programmer la touche'}</b><small className={`edst ${chg ? 'chg' : ''}`}><i />{chg ? 'Modifications non enregistrées' : cur ? 'Enregistrée dans Wazo' : 'Touche libre'}</small></div>
           <button type="button" className="ico" onClick={() => setF(null)} aria-label="Fermer"><X size={16} /></button>
         </div>
-        {ro && <p className="hint warn"><Lock size={13} />Modèle partagé<Tip t="Cette touche vient du modèle de touches partagé : l’enregistrer ici la remplace pour ce poste seulement." /></p>}
+        {ro && <p className="hint warn"><Lock size={13} />Modèle partagé<Help size={13} text="Cette touche vient du modèle de touches partagé : l’enregistrer ici la remplace pour ce poste seulement." /></p>}
         {cur?.self && <p className="hint err">Vers le poste lui-même</p>}
 
-        <h4 aria-level={3} className="fkh4">Type</h4>
-        {CATS.map((c) => { const ks = visible.filter((k) => k.cat === c); return ks.length ? (
-          <div key={c} className="fkcat"><span className="bl">{c}</span><div className="fktiles">{ks.map((k) => { const I = k.icon; return (
-            <button type="button" key={k.k} className={`fktile ${f.kind === k.k ? 'on' : ''}`} onClick={() => choose(k.k)} aria-pressed={f.kind === k.k} title={k.d}>
-              <I size={16} /><span>{k.l}</span></button>); })}</div></div>) : null; })}
+        {f.kind && !types ? (() => { const k = KIND[f.kind]; const I = k?.icon ?? CircleDot; return (
+          <div className="fkty"><I size={17} /><b>{k?.l ?? f.kind}</b><button type="button" className="btn sm2" onClick={() => setTypes(true)}>Changer de type</button></div>); })()
+          : CATS.map((c) => { const ks = visible.filter((k) => k.cat === c); return ks.length ? (
+            <div key={c} className="fkcat"><span className="bl">{c}</span><div className="fktiles">{ks.map((k) => { const I = k.icon; return (
+              <button type="button" key={k.k} className={`fktile ${f.kind === k.k ? 'on' : ''}`} onClick={() => { if (k.k !== f.kind) choose(k.k); setTypes(false); }} aria-pressed={f.kind === k.k} title={k.d}>
+                <I size={16} /><span>{k.l}</span></button>); })}</div></div>) : null; })}
 
-        {f.kind && (<div className="fkopts" key={f.kind}>
+        {f.kind && !types && (<div className="fkopts" key={f.kind}>
           {f.kind === 'user' && <Pick list={(refs?.users ?? []).filter((u) => u.id !== refs?.me)} v={f.target} set={(t) => upd({ target: t })} label="Collègue" empty="Aucun collègue" />}
           {f.kind === 'custom' && <label className="fl"><span>Numéro à composer</span><input className="in mono" inputMode="tel" value={f.exten} onChange={(e) => upd({ exten: e.target.value })} placeholder="06 12 34 56 78" maxLength={30} autoFocus /></label>}
           {(f.kind === 'group' || f.kind === 'groupmember') && <Pick list={refs?.groups ?? []} v={f.target} set={(t) => upd({ target: t })} label="Groupe" empty="Aucun groupe" />}
@@ -309,7 +307,7 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
           {f.kind === 'paging' && <Pick list={refs?.pagings ?? []} v={f.target} set={(t) => upd({ target: t })} label="Interphone" empty="Aucun interphone" />}
           {f.kind === 'agent' && <><Pick list={refs?.agents ?? []} v={f.target} set={(t) => upd({ target: t })} label="Agent" empty="Aucun agent" /><Seg v={f.action} set={(a) => upd({ action: a })} opts={AGENT} label="Action de l’agent" /></>}
           {f.kind === 'forward' && <><Seg v={f.action} set={(a) => upd({ action: a })} opts={FWD} label="Type de renvoi" />
-            <label className="fl"><span>Vers le numéro <em className="opt">facultatif</em> <Tip t="Sans numéro, le renvoi reprend celui déjà réglé pour la personne." /></span><input className="in mono" inputMode="tel" value={f.exten} onChange={(e) => upd({ exten: e.target.value })} placeholder="06 12 34 56 78" maxLength={30} /></label></>}
+            <label className="fl"><span>Vers le numéro <em className="opt">facultatif</em> <Help size={13} text="Sans numéro, le renvoi reprend celui déjà réglé pour la personne." /></span><input className="in mono" inputMode="tel" value={f.exten} onChange={(e) => upd({ exten: e.target.value })} placeholder="06 12 34 56 78" maxLength={30} /></label></>}
           {f.kind === 'transfer' && <Seg v={f.action} set={(a) => upd({ action: a })} opts={XFER} label="Type de transfert" />}
           {f.kind === 'service' && <label className="fl"><span>Service</span><select className="in" value={f.action} onChange={(e) => upd({ action: e.target.value, blf: SVC_BLF.has(e.target.value) && f.blf })}><option value="">Choisir</option>{SERVICES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
           {(f.kind === 'parking' || f.kind === 'park_position') && <Pick list={refs?.parkings ?? []} v={f.target} set={(t) => upd({ target: t, position: '' })} label="Parking" empty="Aucun parking" fmt={(o) => `${o.name}${o.num ? ` · ${o.num}` : ''}${o.start != null ? ` (places ${o.start} à ${o.end})` : ''}`} />}
@@ -322,10 +320,10 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
             <input className="in" value={f.label} onChange={(e) => upd({ label: e.target.value })} placeholder={suggest(f, refs) || 'Libellé'} maxLength={d.labelMax} /></label>
           {blfOk(f.kind, f.action) ? (
             <div className="fkswr"><button type="button" className={`fksw ${f.blf ? 'on' : ''}`} aria-pressed={f.blf} onClick={() => upd({ blf: !f.blf })}>
-              <span className="sw3"><i /></span><b>Supervision</b></button><Tip t={f.kind === 'user' ? 'Le voyant de la touche suit le collègue : libre, sonne, en ligne.' : 'Le voyant de la touche s’allume quand la fonction est active.'} /></div>
+              <span className="sw3"><i /></span><b>Supervision</b></button><Help size={13} text={f.kind === 'user' ? 'Le voyant de la touche suit le collègue : libre, sonne, en ligne.' : 'Le voyant de la touche s’allume quand la fonction est active.'} /></div>
           ) : null}
 
-          {cur?.native && <span className="chip fknat">Touche native du poste<Tip t="Le poste gère cette fonction lui-même, sans code de fonction composé en coulisse." /></span>}
+          {cur?.native && <span className="chip fknat">Touche native du poste<Help size={13} text="Le poste gère cette fonction lui-même, sans code de fonction composé en coulisse." /></span>}
         </div>)}
 
         {miss && f.kind && (/Numéro|Libellé/.test(miss) && (f.exten || f.label)) && <p className="fkd warn">{miss}</p>}
@@ -342,7 +340,7 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
   return (<>
     <Bar onReload={() => load(true)}>
       {sent && sent.etat !== 'sans-objet' && <span className={`fksync ${sent.etat}`} role="status"><i />{sent.etat === 'envoye' ? 'Envoyé au poste, rechargement demandé' : sent.etat === 'inchange' ? 'Poste déjà à jour' : 'Poste non mis à jour'}
-        {sent.detail && <Tip t={sent.detail} />}</span>}
+        {sent.detail && <Help size={13} text={sent.detail} />}</span>}
     </Bar>
     {only ? panel : <LP narrow panelKey={sel.uuid} list={desks.map((c, i) => <LRow key={c.uuid} i={i} on={c.uuid === sel.uuid} onClick={() => setUser(c.uuid)} who={c.who} title={c.who} mono={c.ext} />)} panel={panel} />}
   </>);

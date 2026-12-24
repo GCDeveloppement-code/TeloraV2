@@ -2,6 +2,7 @@
 // Choix d'une destination (modèle PK du moteur) : type, puis élément, ou
 // numéro externe à saisir. Même gabarit que dans les fiches des services.
 import { Check, Plus } from '@/components/icons';
+import { GrpOrFile } from '@/components/Help';
 import { ICON } from './plan';
 
 const TL: [string, string][] = [['grp', 'Groupe'], ['files', 'File'], ['svi', 'SVI'], ['user', 'Utilisateur'], ['vm', 'Boîte vocale'], ['snd', 'Annonce'], ['dir', 'Annuaire'], ['plan', 'Plan d’appel'], ['ext', 'Numéro externe'], ['hang', 'Raccrocher']];
@@ -9,7 +10,7 @@ const TL: [string, string][] = [['grp', 'Groupe'], ['files', 'File'], ['svi', 'S
 export function DestPicker({ dp }: { dp: any }) {
   return (
     <div className="dpk sx-dpk" role="group" aria-label="Choisir une destination">
-      <div className="dph"><span className="pk">Destination</span><b>{dp.title}</b><small>Actuellement : {dp.cur}</small></div>
+      <div className="dph"><span className="pk">Destination</span><b>{dp.title}</b><small>Actuellement : {dp.cur}{(dp.av.grp && dp.av.files) && <GrpOrFile t={dp.tc.files === 'on' ? 'files' : 'grp'} />}</small></div>
       <div className="dpt">{TL.filter(([t]) => dp.av[t]).map(([t, l]) => { const I = ICON[t]; return <button key={t} type="button" className={dp.tc[t]} aria-pressed={dp.tc[t] === 'on'} onClick={dp.tp[t]}><I size={14} />{l}</button>; })}</div>
       <div className="dpl stg">
         {dp.items.map((o: any, i: number) => (

@@ -250,8 +250,8 @@ export function OpsTab({ tab, id, isGc, say, onPoste, keyFocus }: { keyFocus?: {
             <LHead big={<span className="lic big"><FileText size={21} /></span>} kind="Numéro de fax" title={<span className="mono">{f.num}</span>}
               state={f.id && <button className="btn sm2" onClick={() => { setFxDel(null); setFx({ id: String(f.id), num: f.num, email: f.to }); }} aria-label={`Modifier le fax ${f.num}`}><Pencil size={14} />Modifier</button>} />
             <div className="lbody">
-              <LSec wide label="Parcours d’un fax"><Steps steps={[{ t: '0 s', l: f.num, s: 'reçoit le fax' }, { t: '', l: 'Fax vers PDF', s: 'converti' }, { t: '', l: f.to, s: 'reçoit le PDF', end: true }]} /></LSec>
-              {fx && fx.id === String(f.id) && <LSec wide>{fxForm}</LSec>}
+              {fx && fx.id === String(f.id) ? <LSec wide>{fxForm}</LSec>
+                : <LSec wide label="Parcours d’un fax"><Steps steps={[{ t: '0 s', l: f.num, s: 'reçoit le fax' }, { t: '', l: 'Fax vers PDF', s: 'converti' }, { t: '', l: f.to, s: 'reçoit le PDF', end: true }]} /></LSec>}
             </div></>) })}
       </>);
     }

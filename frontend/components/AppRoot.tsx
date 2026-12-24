@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { Moon, Sun } from '@/components/icons';
 import { displayCls } from '@/lib/display';
 import { AskHost } from './Ask';
+import { Tips } from './Tips';
 import { useDisplay } from './DisplayProvider';
 
 interface Theme { night: boolean; setSec: (s: string) => void }
@@ -52,6 +53,7 @@ export function AppRoot({ children, extra = '' }: { children: React.ReactNode; e
         <a className="skip" href="#contenu">Aller au contenu</a>
         {children}
         <AskHost />
+        <Tips />
       </div>
     </Ctx.Provider>
   );

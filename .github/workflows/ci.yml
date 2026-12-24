@@ -102,6 +102,8 @@ jobs:
         run: python tests/e2e/test_ui.py e2e-captures
       - name: Sons (envoi, conversion, écoute)
         run: python tests/e2e/test_sons.py e2e-captures
+      - name: Usage (panneaux à l'écran, bulles d'aide)
+        run: python tests/e2e/test_pratique.py e2e-captures
       - if: failure()
         run: tail -n 50 next.log mock.log
       - if: always()
