@@ -44,8 +44,14 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
   const box = useRef<HTMLDivElement>(null);
   const [h, setH] = useState(620);
   useLayoutEffect(() => {
-    const f = () => { const z = zoomOf(box.current), top = (box.current?.getBoundingClientRect().top ?? 0) + window.scrollY; setH(Math.max(460, (window.innerHeight - top) / z - 20)); };
-    f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
+    const el = box.current; if (!el) return;
+    // Ce qui suit le schéma dans la page (marges, barre de publication) est compté : une seule barre de défilement, celle de la page.
+    const f = () => { const r = el.getBoundingClientRect(), z = zoomOf(el), sx = el.parentElement; let pad = sx ? (sx.getBoundingClientRect().bottom - r.bottom) / z : 0; for (let e = sx; e; e = e.parentElement) pad += parseFloat(getComputedStyle(e).paddingBottom) || 0; setH(Math.max(460, (window.innerHeight - r.top - window.scrollY) / z - pad - 2)); };
+    f(); window.addEventListener('resize', f);
+    // Un bandeau qui apparaît au-dessus décale le schéma : on remesure.
+    const ro = new ResizeObserver(f); for (let p = el.previousElementSibling; p; p = p.previousElementSibling) ro.observe(p);
+    const up = el.closest('.sh')?.querySelector('.chd'); if (up) ro.observe(up);
+    return () => { ro.disconnect(); window.removeEventListener('resize', f); };
   }, [view]);
 
   const ping = useCallback((id: string | null) => { if (!id) return; setFlash(id); setTimeout(() => setFlash((x) => (x === id ? null : x)), 950); }, []);

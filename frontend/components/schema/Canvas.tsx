@@ -68,9 +68,9 @@ export function Canvas(P: CanvasProps) {
       const b = getNodesBounds(ns); const W = el.clientWidth; const H = el.clientHeight; const pad = 28;
       const z = Math.min(1, (W - pad * 2) / b.width, (H - pad * 2) / b.height);
       const dur = first.current ? 0 : 420;
-      // Lisible avant tout : sous 72 %, on garde 72 % et on cale le début du schéma à gauche.
-      if (z >= 0.72) rf.fitView({ padding: 0.12, maxZoom: 1, duration: dur });
-      else { const zz = 0.72; rf.setViewport({ x: pad - b.x * zz, y: Math.max(pad, (H - b.height * zz) / 2) - b.y * zz, zoom: zz }, { duration: dur }); }
+      // Lisible avant tout : sous 90 %, on garde 90 % et on cale le début du schéma à gauche.
+      if (z >= 0.9) rf.fitView({ padding: 0.12, maxZoom: 1, duration: dur });
+      else { const zz = 0.9; rf.setViewport({ x: pad + 36 - b.x * zz, y: Math.max(pad, (H - b.height * zz) / 2) - b.y * zz, zoom: zz }, { duration: dur }); }
     }, 40);
     first.current = false;
     return () => clearTimeout(t);
@@ -80,7 +80,12 @@ export function Canvas(P: CanvasProps) {
   useEffect(() => {
     if (!P.path || !lay) return;
     const ids = [...P.path.nodes].map((id) => ({ id }));
-    const t = setTimeout(() => rf.fitView({ nodes: ids, padding: 0.18, maxZoom: 1, minZoom: 0.45, duration: 500 }), 80);
+    const t = setTimeout(() => {
+      // Le volet de simulation recouvre la droite du schéma : le trajet se cale dans la place restante.
+      const c = document.querySelector(`[data-sx="${P.store}"]`)?.getBoundingClientRect(), v = document.querySelector<HTMLElement>('.sx-side .edp')?.offsetWidth;
+      const left = innerWidth - (v ?? 0), hid = c && v && left > c.left + 300 ? Math.max(0, c.right - left) : 0;
+      rf.fitView({ nodes: ids, padding: { x: '40px', y: '40px', right: `${Math.round(hid + 40)}px` }, maxZoom: 1, minZoom: 0.45, duration: 500 });
+    }, 80);
     return () => clearTimeout(t);
   }, [P.path, lay, rf]);
   const onDropOn = useCallback((id: string, out: string | null, d: Drag) => P.onDrop?.(id, out, d), [P]);
@@ -137,7 +142,7 @@ export function Canvas(P: CanvasProps) {
       onDrop={(e) => { const raw = e.dataTransfer.getData(DND); if (!raw || P.ro) return; e.preventDefault(); P.onDrop?.(null, null, JSON.parse(raw) as Drag); }}
       isValidConnection={(c) => c.source !== c.target}
       nodesConnectable={!P.ro} edgesFocusable={!P.ro} deleteKeyCode={P.ro ? null : ['Delete', 'Backspace']}
-      snapToGrid snapGrid={[8, 8]} minZoom={0.2} maxZoom={1.6} fitView fitViewOptions={{ padding: 0.14, maxZoom: 1 }}
+      snapToGrid snapGrid={[8, 8]} minZoom={0.2} maxZoom={1.6}
       colorMode={P.night ? 'dark' : 'light'} proOptions={{ hideAttribution: true }} panOnScroll={false} zoomOnDoubleClick={false}
     >
       <Background variant={BackgroundVariant.Dots} gap={16} size={1} />

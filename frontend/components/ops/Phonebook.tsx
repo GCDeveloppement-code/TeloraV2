@@ -100,7 +100,7 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
       </aside>
 
       <section className="abm">
-        {!book ? <p className="mute">Crée un annuaire pour y ajouter des contacts.</p> : (<>
+        {!book ? <p className="mute abm0">Crée un annuaire pour y ajouter des contacts.</p> : (<>
           <div className="abh">
             <div><h3>{book.name}</h3>{book.description && <p className="mute">{book.description}</p>}</div>
             <span className="abha">

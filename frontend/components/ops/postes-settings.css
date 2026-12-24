@@ -27,7 +27,7 @@
 
 /* Fenêtre de réglages : centrée, en-tête, contenu défilant, pied fixe. */
 .pst-ov{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,12,18,.55);animation:pstfade .2s ease both}
-.pst-dlg{display:flex;flex-direction:column;width:min(720px,100%);max-height:min(88vh,860px);background:var(--sf);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.45);overflow:hidden;animation:pstup .28s cubic-bezier(.2,.8,.2,1) both}
+.pst-dlg{display:flex;flex-direction:column;width:min(960px,100%);max-height:min(88vh,860px);background:var(--sf);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.45);overflow:hidden;animation:pstup .28s cubic-bezier(.2,.8,.2,1) both}
 .pst-dh{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);flex:none}
 .pst-dt{flex:1;min-width:0}
 .pst-dt h2{margin:0;font-size:16px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

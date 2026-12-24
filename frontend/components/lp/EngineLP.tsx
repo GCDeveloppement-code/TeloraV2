@@ -49,7 +49,7 @@ function stepsFor(tab: LpTab, r: any, ed: any): Step[] {
   if (tab === 'users') {
     if (r.hasFwd) return [{ t: '0 s', l: 'Renvoi immédiat', s: '' }, { t: '0 s', l: r.fwd, s: 'sonne', end: true }];
     const d = (ed?.dests || []) as any[];
-    return [{ t: '0 s', l: `Poste ${r.ext}`, s: r.model ? `(${r.model}) sonne` : 'sonne' }, ...d.map((x, i) => ({ t: x.l, l: x.dl, s: '', end: i === d.length - 1 }))];
+    return [{ t: '0 s', l: `Poste ${r.ext}`, s: r.model ? `(${r.model}) sonne` : 'sonne' }, ...d.map((x, i) => { const w = /^(Si pas de réponse) en (.+)$/.exec(x.l); return { t: w ? w[2] : x.l, l: x.dl, s: w ? 'si pas de réponse' : '', end: i === d.length - 1 }; })];
   }
   return [];
 }
@@ -116,7 +116,7 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
               <button key={idOf(r)} role="option" aria-selected={on} className={`lrow ${on ? 'on' : ''} ${r.chg ? 'mod' : ''} ${r.fr || ''}`} style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }} onClick={r.open}>
                 {v.ini ? <span className={`av ${v.hue}`}>{v.ini}</span> : <span className="lic"><Icon size={17} /></span>}
                 <span className="ltx"><b>{v.title}</b><small>{v.sub}</small></span>
-                {v.avs && v.avs.length > 0 && <span className="lstk">{v.avs.slice(0, 4).map((m: any, j: number) => <span key={j} className={`av ${m.hue}`} style={{ ['--i' as any]: j }} title={m.who}>{m.ini}</span>)}</span>}
+                {v.avs && v.avs.length > 0 && <span className="lstk">{v.avs.slice(0, 3).map((m: any, j: number) => <span key={j} className={`av ${m.hue}`} style={{ ['--i' as any]: j }} title={m.who}>{m.ini}</span>)}</span>}
                 <span className="num lmono">{v.mono}</span>
                 {v.dot && <span className={`dot ${v.dot}`} />}
                 <span className="lmk" />

@@ -1,6 +1,6 @@
 // Géométrie fixe des blocs : le rangement automatique place les sorties au pixel
 // près (même principe que les schémas d'appel de Synapse).
-export const BLOC = { w: 248, head: 50, sum: 36, pad: 6, row: 28 };
+export const BLOC = { w: 248, head: 50, sum: 40, pad: 6, row: 28 };
 
 export const hBloc = (n: number) => BLOC.head + BLOC.sum + (n ? BLOC.pad * 2 + n * BLOC.row : BLOC.pad);
 export const yOut = (i: number) => BLOC.head + BLOC.sum + BLOC.pad + i * BLOC.row + BLOC.row / 2;
