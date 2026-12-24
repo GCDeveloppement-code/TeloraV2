@@ -196,6 +196,12 @@ function locauxRoute(req, res, m, b, raw) {
   if (a === 'batiments') return wrap(res, locaux.buildings(ME, 'x', b));
   return wrap(res, M === 'DELETE' ? locaux.remove(ME, 'x', a, ip) : locaux.save(ME, 'x', a, b, ip));
 }
+// Modèles d'installation : le vrai service. Un client créé à l'écran a sa propre configuration, vide au départ.
+const { TemplatesService } = require(path.join(B, 'dist/config/templates.service.js'));
+const own = {};
+const mine = (id) => (FD.clients.some((c) => c.id === id) ? (own[id] ??= { draft: null, published: { grp: [], files: [], svi: [], vm: [], snd: published.snd, nums: [], plan: { open: null, closed: null, hor: 'new-h-bureaux' }, hor: [{ id: 'new-h-bureaux', name: 'Bureaux', days: [[], [], [], [], [], [], []], hol: [], exc: [] }], users: [], uo: {}, xu: [], hid: [] } }) : null);
+const tpls = new TemplatesService({ get: async (_u, id) => ({ ...(mine(id) ?? { published, draft }), defaults: callDefaults(null) }), saveDraft: async (_u, id, d) => { const m = mine(id); if (m) m.draft = d; else draft = d; } },
+  { get: async (_u, id) => ({ meta: null, ...(FD.clients.find((c) => c.id === id) ?? client) }) }, admin, fullAudit);
 const client = { id: '11111111-1111-4111-8111-111111111111', name: 'Cabinet médical des Arcades', city: 'Angers', mainNumber: '02 41 87 30 12', partner: { id: 'p1', name: 'VIP Telecom', color: '#3563C9' }, internalNote: null };
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 http.createServer((req, res) => {
@@ -271,10 +277,15 @@ http.createServer((req, res) => {
     if (u.startsWith('/audit')) return send(res, 200, audit);
     if (u === `/clients/${client.id}`) return send(res, 200, client);
     if (u.endsWith('/postes')) return send(res, 200, [...U.map((x, i) => ({ lineId: i + 1, deviceId: i ? 'd'.repeat(31) + (i % 4) : 'a'.repeat(32), fam: 'fixe', userUuid: `0000000${i + 1}-aaaa-4aaa-8aaa-00000000000${i + 1}`, ext: x.ext, who: x.who, model: x.model, mac: '80:5E:C0:00:00:0' + i, ip: '10.0.0.' + i, st: 'ok', detail: 'Enregistré' })), ...DECT]);
+    if (u === '/templates') return wrap(res, (async () => tpls.list(ME))());
+    let tm; if ((tm = u.match(/^\/clients\/([\w-]+)\/template(\/save)?$/))) return wrap(res, tm[2] ? tpls.save(ME, tm[1], b, '127.0.0.1') : tpls.apply(ME, tm[1], b, '127.0.0.1'));
+    const om = u.match(/^\/clients\/([\w-]+)\/(config|draft)$/), o = om && mine(om[1]);
+    if (o && om[2] === 'config') return send(res, 200, { ...o, draftBy: o.draft ? 'Quentin' : null, draftAt: null, versions: [], closure: null, defaults: callDefaults(null) });
+    if (o) { o.draft = req.method === 'PUT' ? b.data : null; return send(res, 200, { ok: true }); }
     if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, draftNotes: draft ? draftNotes : [], versions: versions.map(({ snapshot, before, ...v }) => ({ ...v, interrupted: false, undo: true })), closure, defaults: callDefaults(null) });
     if (u.endsWith('/draft') && req.method === 'PUT') { draft = b.data; return send(res, 200, { ok: true }); }
     if (u.endsWith('/draft') && req.method === 'DELETE') { draft = null; return send(res, 200, { ok: true }); }
-    if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify(draft); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); const before = published; published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published, before }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }
+    if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify({ ...draft, tpl: undefined }); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); const before = published; published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published, before }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }
     if (u.endsWith('/closure') && req.method === 'POST') { closure = { at: new Date().toISOString(), untilLabel: 'jusqu’à 14 h', sound: b.sound, actorName: 'Quentin' }; return send(res, 200, { ok: true }); }
     if (u.endsWith('/closure') && req.method === 'DELETE') { closure = null; return send(res, 200, { ok: true }); }
     if (u.includes('/restore')) { const v = versions.find((x) => u.includes(x.id)), back = restoreDraft(b.undo ? v.before : v.snapshot, published); draft = back.draft; draftNotes = back.notes; return send(res, 200, { ok: true, nothing: false, notes: draftNotes }); }

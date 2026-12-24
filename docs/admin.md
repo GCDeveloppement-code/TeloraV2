@@ -5,6 +5,7 @@ Réglages communs à tous les clients, réservés aux équipes GC (`/admin`, lie
 | Partie | Ce qui s'y règle | S'applique à |
 | --- | --- | --- |
 | Nouveaux clients | plages de numéros internes, appels sortants ouverts | clients créés ensuite |
+| Modèles | modèles d'installation proposés à la création d'un client ([modeles.md](modeles.md)) | prochaine pose, jamais un client déjà réglé |
 | Appels | sonnerie, files, destination sans réponse, horaires types, jours fériés | prochaine création chez un client |
 | Opérateurs | modèles de trunk, codecs | prochains trunks |
 | Postes | serveur de temps, tâche de nuit, délai « Pas rechargé », réglages de départ | tâche et délai : tout de suite ; réglages de départ : clients créés ensuite |
