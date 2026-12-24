@@ -11,7 +11,7 @@ class RestoreDto { @IsOptional() @IsBoolean() undo?: boolean; }
 class CloseDto { @Matches(/^(1h|14|dem|man|m:\d{1,5}|at:\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/) until: string; @IsOptional() @IsString() @MaxLength(200) sound?: string; @IsOptional() @IsObject() dest?: any; }
 
 // Configuration d'un client : lecture (publiée et brouillon), brouillon,
-// publication vers Wazo, versions, fermeture immédiate et sons.
+// publication vers Wazo, versions et fermeture immédiate.
 @Controller('clients/:id')
 export class ConfigController {
   constructor(private cfg: ConfigService) {}
@@ -24,14 +24,6 @@ export class ConfigController {
   @Post('closure') @HttpCode(200) close(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: CloseDto, @Req() r: Request) { return this.cfg.close(u, id, b.until, b.sound ?? null, r.ip ?? '', b.dest ?? null); }
   @Delete('closure') reopen(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() r: Request) { return this.cfg.reopen(u, id, r.ip ?? ''); }
 
-  @Post('sounds') @HttpCode(200)
-  upload(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Query('kind') kind: string, @Query('name') name: string, @Body() body: Buffer, @Req() r: Request) {
-    return this.cfg.upload(u, id, kind === 'moh' ? 'moh' : 'ann', String(name ?? 'son').slice(0, 120), body, r.ip ?? '');
-  }
-  @Delete('sounds/:sid') removeSound(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('sid') sid: string, @Req() r: Request) {
-    if (!/^(m|s):[\w./ -]{1,200}$/.test(sid)) return { ok: false };
-    return this.cfg.removeSound(u, id, sid, r.ip ?? '');
-  }
   // Messages d'une boîte vocale (id Wazo numérique, personnelle ou de groupe).
   @Get('voicemails/:vm/messages') vmMessages(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('vm', ParseIntPipe) vm: number) { return this.cfg.vmMessages(u, id, vm); }
   @Get('voicemails/:vm/messages/:folder/:msg/audio')

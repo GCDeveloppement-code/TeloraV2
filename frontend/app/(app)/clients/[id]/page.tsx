@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, GitFork, Home, Info, Loader2, Lock, Pencil, Phone,
-  RefreshCw, RotateCcw, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
+  RefreshCw, RotateCcw, Shield, SlidersHorizontal, Star, Users, Voicemail,
   Layers, PackagePlus, Save,
 } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
@@ -26,6 +26,7 @@ import { PreparePoste } from '@/components/ops/PostesTools';
 import { InfoClient } from '@/components/ops/InfoClient';
 import { syncIsProblem, syncNeedsWatch } from '@/components/ops/ConfigState';
 import { PhoneSettingsCard } from '@/components/ops/PostesSettings';
+import { SoundUpload } from '@/components/services/SoundUpload';
 import { InspectorView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
 import { PlanEditor } from '@/components/schema/PlanEditor';
@@ -128,7 +129,6 @@ function ClientView({ id }: { id: string }) {
   const [s, setS] = useState<any>(() => ({ tab: 'ov', view: 'sch', draft: peek<CfgResp>(cfgKey)?.draft ?? null }));
   const seeded = useRef(s.draft);
   const setState = useCallback((u: any) => setS((st: any) => { const p = typeof u === 'function' ? u(st) : u; return p ? { ...st, ...p } : st; }), []);
-  const fileRef = useRef<HTMLInputElement>(null);
   // Palette « Aller à » : la liste des clients n'est lue qu'à la première ouverture.
   const [pal, setPal] = useState(false);
   const { data: others } = useApi<{ id: string; name: string; city: string; partner: { name: string } }[]>(pal ? '/clients' : null, { fresh: 60000 });
@@ -212,25 +212,12 @@ function ClientView({ id }: { id: string }) {
       },
       close: (until: string, sound: string, dest?: { t: string; id: string } | null) => api(`/clients/${id}/closure`, { method: 'POST', body: { until, sound: sound || undefined, dest: dest || undefined } }).then(() => { loadCfg(); loadLogs(); say('Fermé : les appels suivent la branche « Fermé »'); }).catch((e) => say(`Échec : ${e.message}`)),
       reopen: () => api(`/clients/${id}/closure`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Rouvert : le plan d’appel suit à nouveau les horaires'); }).catch((e) => say(`Échec : ${e.message}`)),
-      pickSound: (sid: string | null) => setState({ tab: 'snd', up: { kind: 'ann', name: '', replace: sid }, ed: null }),
+      pickSound: (sid: string | null, f?: string) => setState({ tab: 'snd', up: { replace: sid, f: f ?? '' } }),
       removeSound: (sid: string) => api(`/clients/${id}/sounds/${encodeURIComponent(sid)}`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Son supprimé'); }).catch((e) => say(`Échec : ${e.message}`)),
     };
   }, [cfg, c, postes, id, s.draft, loadCfg, loadLogs, say, setState]);
 
   const SX = useMemo(() => (env ? buildServices(env, s, setState) : null), [env, s, setState]);
-
-  async function sendSound() {
-    const f = fileRef.current?.files?.[0];
-    if (!f || !s.up?.name?.trim()) { say('Choisis un fichier et donne-lui un nom'); return; }
-    if (f.size > 10 * 1024 * 1024) { say('Le fichier dépasse 10 Mo'); return; }
-    setState({ upBusy: true });
-    try {
-      const r = await fetch(`/api/clients/${id}/sounds?kind=${s.up.kind}&name=${encodeURIComponent(s.up.name.trim())}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'Envoi refusé');
-      say('Son ajouté'); setState({ up: null }); loadCfg(); loadLogs();
-    } catch (e: any) { say(`Échec : ${e.message}`); }
-    setState({ upBusy: false });
-  }
 
   const reg = postes?.filter((p) => p.st === 'ok').length ?? 0;
   const total = postes?.filter((p) => p.st !== 'none').length ?? 0;
@@ -417,16 +404,11 @@ function ClientView({ id }: { id: string }) {
             </>) : <p className="mute">Aucune boîte vocale sur ce client.</p>)}
 
             {SX && tab === 'snd' && (<>
-              {s.up && (<Sheet title={s.up.replace ? 'Remplacer le fichier' : 'Ajouter un son'} width={480} onClose={() => setState({ up: null })}>
-                <div className="hbe">
-                  <b>{s.up.replace ? 'Remplacer le fichier' : 'Ajouter un son'}</b>
-                  <label className="hti"><span>Nom</span><input className="in" style={{ width: 200 }} value={s.up.name} onChange={(e) => setState({ up: { ...s.up, name: e.target.value } })} placeholder="Fermeture" /></label>
-                  <span className="seg">{[['ann', 'Annonce'], ['moh', 'Musique d’attente']].map(([k, l]) => <button key={k} className={s.up.kind === k ? 'on' : ''} onClick={() => setState({ up: { ...s.up, kind: k } })}>{l}</button>)}</span>
-                  <input ref={fileRef} type="file" accept="audio/wav,audio/x-wav,.wav" aria-label="Fichier WAV" />
-                  <span className="ract"><button className="btn pri" disabled={!!s.upBusy} onClick={sendSound}>{s.upBusy ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={15} /></span> : <Upload size={15} />}Envoyer</button>
-                    <button className="ib" onClick={() => setState({ up: null })} aria-label="Fermer"><X size={14} /></button></span>
-                  <p className="mute" style={{ flexBasis: '100%', margin: 0, fontSize: 12 }}>WAV, 10 Mo au plus.</p>
-                </div></Sheet>)}
+              {s.up && <SoundUpload cid={id} replace={s.up.replace} file={s.up.f} onClose={() => setState({ up: null })} onDone={async (r) => {
+                await loadCfg(true); loadLogs();
+                setState((st: any) => ({ up: null, sndV: (st.sndV || 0) + 1, ed: { t: 'snd', id: r.id, dpf: '', del: 0 } }));
+                say(`${s.up.replace ? 'Son remplacé' : 'Son ajouté'}, converti depuis : ${r.from}`);
+              }} />}
               <EngineLP V={V} tab="snd" />
             </>)}
 

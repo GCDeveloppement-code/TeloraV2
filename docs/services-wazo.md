@@ -30,8 +30,8 @@ Utilisateurs, Numéros, Plan d'appel et Horaires envoient à Wazo (wazo-confd 1.
 | Boîte vocale partagée | `voicemails` ; les personnes qui la consultent sont une donnée Telora |
 | Messagerie personnelle | `POST /users/{uuid}/voicemails` et sa dissociation |
 | Options des messageries | ask_password, email, attach_audio, delete_messages, max_messages, language |
-| Musiques d'attente | `moh` (+ envoi du fichier) |
-| Annonces | `sounds`, catégorie `telora` (+ envoi du fichier) |
+| Musiques d'attente | `moh` (+ fichier, voir « Sons ») |
+| Annonces | `sounds`, catégorie `telora` (+ fichier, voir « Sons ») |
 | Utilisateur : nom, poste, renvoi | `users`, extension de sa ligne, `PUT /users/{uuid}/fallbacks` |
 | Nouvel utilisateur | `POST /users` avec une ligne SIP et son numéro interne |
 | Numéro entrant | `incalls` + extension dans le contexte entrant du tenant |
@@ -204,3 +204,12 @@ favoris). Les postes l'interrogent par wazo-phoned (port 9498).
   raison. Export CSV au même format.
 - Cloisonnement : tout passe par l'en-tête `Wazo-Tenant` du client ; un
   annuaire d'un autre client répond 404.
+
+## Sons
+
+Tout son ou vidéo (MP3, MP4, M4A, WAV, Ogg, FLAC, WMA…) est converti par ffmpeg en WAV 8 kHz, mono,
+16 bits, 10 minutes au plus (`backend/src/config/audio.ts`). Wazo refuse une musique d'attente
+stéréo ou au-delà de 16 kHz, et accepte une annonce au mauvais format, qui reste muette à l'appel.
+Au-dessus de 10 Mo (limite d'Apache), le navigateur extrait d'abord le son lui-même
+(`frontend/lib/shrink-audio.ts`). Un son déjà rangé dans un mauvais format est signalé sur sa fiche,
+avec un bouton « Convertir ». « Remplacer » écrit au même endroit : les liens restent.

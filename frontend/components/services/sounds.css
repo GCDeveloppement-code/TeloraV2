@@ -1,0 +1,8 @@
+/* Envoi d'un son et fichiers d'un son */
+.sup{display:flex;flex-direction:column;gap:16px}.sup>.btn{align-self:flex-end}.sup .hint{margin:0}
+.supz{position:relative;display:grid;justify-items:center;gap:6px;padding:26px 16px;border:1.5px dashed var(--line);border-radius:16px;text-align:center;cursor:pointer;color:var(--mute);transition:border-color .2s,background .2s}
+.supz b{color:var(--ink);font-size:15px;font-weight:600;overflow-wrap:anywhere}.supz small{font-size:13px}
+.supz:hover,.supz.on,.supz:focus-within{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.supz:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.supz input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.sfl .vol{min-width:0}.sfl .vol small{overflow-wrap:anywhere}.sfl .vor{flex-wrap:wrap}.sfl .btn{flex:none;white-space:nowrap}
