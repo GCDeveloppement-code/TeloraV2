@@ -196,9 +196,10 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
   const main = incalls.find((i) => DIGITS(i.extensions?.[0]?.exten ?? '').endsWith(DIGITS(client.mainNumber ?? '').slice(-9))) ?? incalls[0];
   const planHor = main?.schedules?.[0]?.id ? `h${main.schedules[0].id}` : '';
   const plan: Config['plan'] = { open: main ? toDest(main.destination, ctx) : null, closed: planHor ? toDest(ctx.raw.schedules.get(planHor)?.closed_destination, ctx) : null, hor: planHor };
+  const schOf = (i: any): Num['sch'] => { const s = i.schedules?.[0]?.id && ctx.raw.schedules.get(`h${i.schedules[0].id}`); return s && s.enabled !== false ? { hor: `h${s.id}`, closed: toDest(s.closed_destination, ctx) } : null; };
   const nums: Num[] = incalls.map((i) => { ctx.raw.incalls.set(`n${i.id}`, i);
     const followsPlan = i === main || (!!planHor && i.schedules?.[0]?.id && `h${i.schedules[0].id}` === planHor && JSON.stringify(i.destination) === JSON.stringify(main?.destination));
-    return { id: `n${i.id}`, num: fmtNum(i.extensions?.[0]?.exten ?? ''), type: i === main ? 'Principal' : i.description || 'Ligne directe', d: followsPlan ? { t: 'plan' } : toDest(i.destination, ctx) }; });
+    return { id: `n${i.id}`, num: fmtNum(i.extensions?.[0]?.exten ?? ''), type: i === main ? 'Principal' : i.description || 'Ligne directe', d: followsPlan ? { t: 'plan' } : toDest(i.destination, ctx), sch: schOf(i) }; });
   if (!hor.length) {
     hor.push({ id: 'new-h-bureaux', name: 'Bureaux', days: weekOf(), hol: fixedHolidays(), exc: [] });
     plan.hor = 'new-h-bureaux';
@@ -233,6 +234,15 @@ function exceptions(h: Hor, closed: any) {
   return [...h.hol.map((d) => one(d, '00:00')), ...h.exc.map((x) => one(x.d, x.mode === 'am' ? '12:00' : '00:00'))];
 }
 
+// Réglages d'une boîte vocale tels que Wazo les attend, à partir de ceux qu'il a déjà.
+function vmBody(cur: any, v: Vm) {
+  const mail = v.mail && !!v.email;
+  return { ...cur, name: v.name, number: DIGITS(v.ext) || cur.number, email: mail ? v.email : null, attach_audio: mail ? v.attach !== false : cur.attach_audio,
+    delete_messages: mail && v.attach !== false ? !!v.del : false, ask_password: v.ask ?? cur.ask_password ?? true, max_messages: v.maxm === undefined ? cur.max_messages ?? null : v.maxm || null, language: v.lang || cur.language };
+}
+// Une boîte neuve garde les réglages par défaut de Wazo tant que personne n'y a touché.
+const tuned = (v: Vm) => (v.mail && !!v.email) || v.ask !== undefined || v.maxm !== undefined || v.lang !== undefined;
+
 // Construit la liste ordonnée des appels à Wazo pour passer de P (publié) à D (brouillon).
 export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: Meta, closure: ClosureNow | null = null): { steps: Step[]; ids: Map<string, string>; meta: Meta } {
   const t = ctx.tenant, ids = new Map<string, string>(), steps: Step[] = [];
@@ -241,6 +251,13 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
   const newMeta: Meta = JSON.parse(JSON.stringify(meta ?? {}));
   const users = new Map(D.users.map((u) => [u.key, u]));
   const uuid = (k: string) => ids.get(k) ?? k;
+
+  // Numéro d'un groupe ou d'une file supprimés, repris ailleurs dans le brouillon : libéré d'abord.
+  const wanted = new Set([...D.grp, ...D.files].filter((x) => x.ext).map((x) => x.ext));
+  for (const [kind, path, before, after] of [['groupe', 'groups', P.grp, D.grp], ['file', 'queues', P.files, D.files]] as const)
+    for (const x of before as { id: string; name: string; ext: string }[]) if (wanted.has(x.ext) && !byId(after as { id: string }[], x.id)) steps.push({ l: `Numéro ${x.ext} libéré (${kind} ${x.name})`, run: async () => {
+      const cur = await w.get<any>(`/confd/1.1/${path}/${x.id.slice(1)}`, t);
+      for (const e of cur.extensions ?? []) await w.call('DELETE', `/confd/1.1/${path}/${path === 'groups' ? cur.uuid : cur.id}/extensions/${e.id}`, { tenant: t }); } });
 
   // 1. Créations (sans les liens, qui peuvent viser des éléments pas encore créés)
   for (const v of D.vm) if (isTemp(v.id) && v.kind === 'grp') steps.push({ l: `Création de la boîte vocale ${v.name}`, run: async () => {
@@ -265,9 +282,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const o = byId(P.vm, v.id);
     if (o && !same({ ...o, owners: 0, greet: 0 }, { ...v, owners: 0, greet: 0 })) steps.push({ l: `Boîte vocale ${v.name}`, run: async () => {
       const cur = await w.get<any>(`/confd/1.1/voicemails/${v.id.slice(1)}`, t);
-      const mail = v.mail && !!v.email;
-      await w.put(`/confd/1.1/voicemails/${v.id.slice(1)}`, { ...cur, name: v.name, number: DIGITS(v.ext) || cur.number, email: mail ? v.email : null, attach_audio: mail ? v.attach !== false : cur.attach_audio,
-        delete_messages: mail && v.attach !== false ? !!v.del : false, ask_password: v.ask !== false, max_messages: v.maxm || null, language: v.lang || cur.language }, t); } });
+      await w.put(`/confd/1.1/voicemails/${v.id.slice(1)}`, vmBody(cur, v), t); } });
     if (v.kind === 'grp') { newMeta.vmOwners = { ...(newMeta.vmOwners ?? {}), [v.id]: v.owners }; if (v.greet) newMeta.vmGreet = { ...(newMeta.vmGreet ?? {}), [v.id]: v.greet }; }
   }
   // Messagerie personnelle activée ou retirée depuis la fiche utilisateur
@@ -275,8 +290,15 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
   for (const u of [...D.users.map((x) => x.key), ...D.xu.map((x) => x.key)]) {
     if (D.hid.includes(u)) continue;
     const a = persoOf(P, u), b = persoOf(D, u);
-    if (!a && b) steps.push({ l: `Messagerie de ${b.name}`, run: () => w.post(`/confd/1.1/users/${uuid(u)}/voicemails`, { name: b.name, number: DIGITS(b.ext) || DIGITS(users.get(u)?.ext ?? '') || '0', context: ctx.context }, t).catch(async () => {
-      const r = await w.post<any>('/confd/1.1/voicemails', { name: b.name, number: DIGITS(b.ext), context: ctx.context, language: 'fr_FR' }, t); await w.put(`/confd/1.1/users/${uuid(u)}/voicemails/${r.id}`, {}, t); }) });
+    if (!a && b) steps.push({ l: `Messagerie de ${b.name}`, run: async () => {
+      const number = DIGITS(b.ext) || DIGITS(users.get(u)?.ext ?? '') || '0';
+      const r = await w.post<any>(`/confd/1.1/users/${uuid(u)}/voicemails`, { name: b.name, number, context: ctx.context }, t).catch(async () => {
+        const v = await w.post<any>('/confd/1.1/voicemails', { name: b.name, number: DIGITS(b.ext), context: ctx.context, language: 'fr_FR' }, t); await w.put(`/confd/1.1/users/${uuid(u)}/voicemails/${v.id}`, {}, t); return v; });
+      if (!r?.id) return;
+      // La boîte existe : les liens du brouillon la visent, et ses réglages faits avant publication partent aussi.
+      ids.set(b.id, `v${r.id}`);
+      if (tuned(b)) await w.put(`/confd/1.1/voicemails/${r.id}`, vmBody(await w.get<any>(`/confd/1.1/voicemails/${r.id}`, t), b), t);
+    } });
     if (a && !b) steps.push({ l: `Messagerie de ${a.name} retirée`, run: async () => { await w.call('DELETE', `/confd/1.1/users/${uuid(u)}/voicemails`, { tenant: t }); await w.call('DELETE', `/confd/1.1/voicemails/${a.id.slice(1)}`, { tenant: t }).catch(() => null); } });
   }
 
@@ -413,7 +435,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
   for (const q of P.files) if (!byId(D.files, q.id)) steps.push({ l: `File ${q.name} supprimée`, run: () => w.call('DELETE', `/confd/1.1/queues/${q.id.slice(1)}`, { tenant: t }) });
   for (const g of P.grp) if (!byId(D.grp, g.id)) steps.push({ l: `Groupe ${g.name} supprimé`, run: async () => { const cur = await w.get<any>(`/confd/1.1/groups/${g.id.slice(1)}`, t); await w.call('DELETE', `/confd/1.1/groups/${cur.uuid}`, { tenant: t }); } });
   for (const v of P.vm) if (v.kind === 'grp' && !byId(D.vm, v.id)) steps.push({ l: `Boîte vocale ${v.name} supprimée`, run: () => w.call('DELETE', `/confd/1.1/voicemails/${v.id.slice(1)}`, { tenant: t }) });
-  for (const h of P.hor) if (!byId(D.hor, h.id)) steps.push({ l: `Horaires ${h.name} supprimés`, run: () => w.call('DELETE', `/confd/1.1/schedules/${h.id.slice(1)}`, { tenant: t }) });
+  for (const h of P.hor) if (!isTemp(h.id) && !byId(D.hor, h.id)) steps.push({ l: `Horaires ${h.name} supprimés`, run: () => w.call('DELETE', `/confd/1.1/schedules/${h.id.slice(1)}`, { tenant: t }) });
   for (const k of D.hid) if (!P.hid.includes(k) && users.has(k)) steps.push({ l: `Utilisateur ${users.get(k)!.who} retiré`, run: () => w.call('DELETE', `/confd/1.1/users/${k}?recursive=true`, { tenant: t }) });
   // Interception : le groupe « Tous » suit les arrivées et départs d'utilisateurs.
   if (D.xu.length || D.hid.some((k) => !P.hid.includes(k))) steps.push({ l: 'Interception : groupe « Tous » à jour', run: () => syncAllPickup(w, t) });

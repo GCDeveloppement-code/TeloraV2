@@ -12,14 +12,6 @@
 .pz-rt b .mode{margin-left:8px}
 @media (prefers-reduced-motion:reduce){.gh .mode{animation:none}}
 
-/* ===== Fiche utilisateur : renvois Wazo ===== */
-.ufw-l{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
-.ufw-r{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 12px;font-size:13px;border-top:1px solid var(--line)}
-.ufw-r:first-child{border-top:0}
-.ufw-r span{color:var(--mute)}
-.ufw-r b{font-weight:600;color:var(--mute);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ufw-r.on b{color:var(--ok)}
-.ufw-n{display:block;color:var(--warn);font-size:12px;margin:-2px 0 10px}
 .pz-fb{border-top:1px dashed var(--line)}
 
 /* ===== Sécurité : numéros à risque (GC) ===== */

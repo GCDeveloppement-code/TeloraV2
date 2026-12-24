@@ -1,0 +1,47 @@
+/* ===== Fiche unique d'une personne ===== */
+.app.app .pf-bar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.app.app .pf-tabs{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.app.app .pf-tabs::-webkit-scrollbar{display:none}
+.app.app .pf-tabs button{display:inline-flex;align-items:center;gap:6px;flex:none;height:34px;padding:0 9px;border-radius:10px;font-size:13.5px;color:var(--mute);white-space:nowrap;transition:background .2s,color .2s}
+.app.app .pf-tabs button:hover{background:var(--hov);color:var(--ink)}
+.app.app .pf-tabs button.on{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--ink);font-weight:600}
+.app.app .pf-tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.app.app .pf-d{width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.app.app .pf-d.bad{background:var(--bad)}.app.app .pf-d.warn{background:var(--warn)}
+.app.app .pf-body{animation:pfin .3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pfin{from{opacity:0}}
+.app.app .pf-w{padding:18px 24px;margin:0}
+.app.app .pf-al{display:flex;width:auto;margin:16px 24px 0;align-self:stretch}
+.app.app .pf-pick{padding:16px 24px 0}
+.app.app .pf-keys{padding-top:10px}.app.app .pf-keys>.opsbar{padding:0 18px;margin:0}.app.app .pf-keys>.kpan{padding-top:8px}
+.app.app .pf-keys>.empty2,.app.app .pf-keys>.err,.app.app .pf-keys>.loading,.app.app .pf-keys>.hint{margin:0;padding:12px 24px 20px}
+.app.app .pf-body .pz-insp{position:static;max-height:none;border-radius:14px;box-shadow:none;animation:none;padding:0 0 14px;overflow:visible}
+.app.app .pf-l{display:flex;flex-direction:column;gap:8px}
+.app.app .pf-body .pbq{width:100%}.app.app .pf-body .pf-al{width:calc(100% - 48px)}
+.app.app .pf-s{display:block;color:var(--mute);font-size:12.5px}
+.app.app .pf-vm{display:flex;flex-direction:column;gap:16px;padding:18px 24px 22px}
+.app.app .pf-one{border:1px solid var(--line);border-radius:14px;padding:0 16px}.app.app .pf-one .vor{border-top:0}
+.app.app .pf-can{margin:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.app.app .pf-can>div{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:46px;padding:7px 14px;border-top:1px solid var(--line);font-size:13.5px}
+.app.app .pf-can>div:first-child{border-top:0}
+.app.app .pf-can dd{margin:0;text-align:right;font-weight:600;color:var(--ok)}.app.app .pf-can dd.no{color:var(--bad)}.app.app .pf-can dd.pin{color:var(--warn)}
+.app.app .pf-can dd small{display:block;font-weight:400;font-size:12.5px;color:var(--mute)}
+.app.app .pf-r{display:flex;align-items:center;gap:14px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.app.app .pf-r>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;font-size:13.5px}
+.app.app .pf-r b{font-weight:600}.app.app .pf-r small{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}.app.app .pf-r small.t-warn{color:var(--warn)}
+.app.app .pf-r .swo:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:760px){
+  .app.app .pf-bar{padding:8px 14px;flex-wrap:wrap}.app.app .pf-tabs{flex:1 1 100%}
+  .app.app .pf-vm{padding:14px}.app.app .pf-pick{padding:14px 14px 0}.app.app .pf-al{margin:14px 14px 0}.app.app .pf-body .pf-al{width:calc(100% - 28px)}
+}
+@media (prefers-reduced-motion:reduce){.app.app .pf-body{animation:none}}
+.app.app .pf-st{padding:16px 24px 0}
+@media (max-width:760px){.app.app .pf-st{padding:14px 14px 0}}
+.app.app .pf-st .cfst{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* dans la fiche, le téléphone laisse plus de place aux libellés des touches */
+@media (min-width:761px){.app.app .pf-keys .fam-sides .fkbody{grid-template-columns:minmax(0,1fr) minmax(150px,200px) minmax(0,1fr);gap:12px}}
+.app.app .pf-vm .vog{display:block;columns:2 280px;column-gap:14px}.app.app .pf-vm .vos{break-inside:avoid;margin-bottom:14px}
+/* le nom et le numéro sont déjà en tête de la fiche */
+.app.app .pf-keys .flow>.node{border:0;background:none;box-shadow:none;padding:0;width:100%;max-width:none}
+.app.app .pf-keys .flow>.node :is(.ni,.pk,b){display:none}.app.app .pf-keys .flow>.node .nt{flex:1}.app.app .pf-keys .flow>.node .btn{flex:none;white-space:nowrap}
+@media (min-width:761px) and (max-width:1400px){.app.app .pf-tabs button>svg{display:none}}

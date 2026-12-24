@@ -56,6 +56,22 @@ const admin = new AdminService(FADM.fakeAdminDb({ clients: [{ id: 'c1', name: 'C
 const wadmin = new WazoAdminService(WG.wazo, fullAudit, admin);
 // Notes de version : les fichiers de test, jamais le vrai site de Wazo.
 const wupd = new WazoUpdateService(FADM.fakeAdminDb(), WG.wazo); wupd.fetchReleases = () => FADM.fakeReleases();
+// Vue du parc : le vrai ParcService sur un faux parc de quatre clients.
+const { ParcService } = require(path.join(B, 'dist/parc/parc.service.js'));
+const FPC = require(path.join(B, 'test/fake-parc.js')).createParc();
+const parc = new ParcService(FPC.prisma, FPC.wazo, fullAudit);
+// Bouton « Mettre à jour » : un faux hôte prend la demande et avance d'une étape toutes les 2 s.
+const { WazoUpgradeService } = require(path.join(B, 'dist/settings/wazo-upgrade.service.js'));
+const fs = require('node:fs'); const MAJ = process.env.TELORA_MAJ_DIR = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'maj-')); fs.mkdirSync(path.join(MAJ, 'demande')); fs.mkdirSync(path.join(MAJ, 'etat'));
+const wupg = new WazoUpgradeService(FADM.fakeAdminDb(), fullAudit, { confirmCode: async (_u, code) => { if (code !== '123456') throw Object.assign(new Error('Code incorrect'), { getStatus: () => 403 }); } }, wupd);
+let majE = {}; const majStep = ['telechargement', 'sauvegarde', 'installation', 'controle'];
+const majTour = () => {
+  const now = new Date().toISOString(), f = path.join(MAJ, 'demande', 'demande.json');
+  if (majE.phase === 'encours') { const s = majStep[majStep.indexOf(majE.etape) + 1]; majE = s ? { ...majE, etape: s } : { ...majE, phase: 'fini', resultat: 'ok', message: '', fin: now }; }
+  else if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); if (d.quand <= now) { fs.rmSync(f); majE = { id: d.id, vers: d.vers, de: '25.17', debut: now, phase: 'encours', etape: majStep[0] }; } }
+  fs.writeFileSync(path.join(MAJ, 'etat', 'etat.json'), JSON.stringify({ ...majE, vu: now }));
+};
+majTour(); setInterval(majTour, 2000);
 function adminRoute(req, res, [, a, x], b) {
   const put = req.method === 'PUT', ip = '127.0.0.1';
   if (a === 'settings') return wrap(res, put ? admin.save(ME, b.values, b.seen ?? {}, b.code, ip) : admin.read(ME));
@@ -63,6 +79,7 @@ function adminRoute(req, res, [, a, x], b) {
   if (a === 'test') return wrap(res, admin.test(ME, b.what));
   if (a === 'state') return wrap(res, admin.state(ME));
   if (a === 'update') return wrap(res, req.method === 'POST' ? wupd.checkNow(ME) : wupd.view(ME));
+  if (a === 'upgrade') return wrap(res, req.method === 'POST' ? wupg.plan(ME, b, ip) : req.method === 'DELETE' ? wupg.cancel(ME, ip) : wupg.view(ME));
   if (a === 'codes') return wrap(res, put ? wadmin.setCode(ME, x, b, ip) : wadmin.codes(ME));
   return wrap(res, put ? wadmin.setSection(ME, x, b.set, b.del, ip) : wadmin.server(ME));
 }
@@ -86,7 +103,7 @@ let published = {
        { id: 'v7', name: 'Messagerie Accueil', kind: 'grp', ext: '8600', owners: ['u1', 'u2'], mail: true, email: 'accueil@arcades.fr', greet: '' },
        { id: 'v8', name: 'Messagerie générale', kind: 'grp', ext: '8000', owners: ['u1'], mail: true, email: 'contact@arcades.fr', greet: '' }],
   snd: [{ id: 'm:moh1', name: 'Classique doux', kind: 'moh', dur: '1 fichier' }, { id: 's:telora/bienvenue', name: 'bienvenue', kind: 'ann', dur: '' }, { id: 's:telora/fermeture', name: 'fermeture', kind: 'ann', dur: '' }],
-  nums: [{ id: 'n1', num: '02 41 87 30 12', type: 'Principal', d: { t: 'plan' } }, { id: 'n2', num: '02 41 87 30 13', type: 'Ligne directe', d: { t: 'user', id: 'u2' } }, { id: 'n3', num: '02 41 87 30 21', type: 'Ligne directe', d: { t: 'svi', id: 'i1' } }],
+  nums: [{ id: 'n1', num: '02 41 87 30 12', type: 'Principal', d: { t: 'plan' }, sch: { hor: 'h1', closed: { t: 'vm', id: 'v8' } } }, { id: 'n2', num: '02 41 87 30 13', type: 'Ligne directe', d: { t: 'user', id: 'u2' } }, { id: 'n3', num: '02 41 87 30 21', type: 'Ligne directe', d: { t: 'svi', id: 'i1' } }],
   plan: { open: { t: 'grp', id: 'g1' }, closed: { t: 'vm', id: 'v8' }, hor: 'h1' },
   hor: [{ id: 'h1', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? [[9, 12.5], [14, 17.5]] : [])), hol: ['01/01', '01/05', '08/05', '14/07', '15/08', '01/11', '11/11', '25/12'], exc: [{ id: 'x02/01', d: '02/01', l: 'Inventaire', mode: 'closed' }],
     wz: [{ k: 'c:aout', open: false, l: '10 au 20 août', from: '00:00', to: '23:59', wd: [1, 2, 3, 4, 5, 6, 7], md: Array.from({ length: 11 }, (_, i) => i + 10), m: [8] },
@@ -95,7 +112,8 @@ let published = {
   // Numéro présenté, e-mail et mobile : tels que readConfig les lit dans Wazo.
   uo: Object.fromEntries(U.map((x) => [x.key, { cid: 'default', email: x.key === 'u1' ? 'accueil@arcades.fr' : '', mob: '' }])),
 };
-let display = null, draft = null, versions = [], closure = null, audit = [];
+const { restoreDraft } = require(path.join(B, 'dist/config/restore.js'));
+let display = null, draft = null, draftNotes = [], versions = [], closure = null, audit = [];
 const ME = { id: 'u-gc', name: 'Quentin', kind: process.env.KIND || 'GC', partnerId: process.env.KIND === 'PARTNER' ? 'p1' : null };
 const ops = new OpsService({ client: { update: async ({ data }) => { cmeta = data.meta; } } }, fw, { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) },
   { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta, mainNumber: '02 41 87 30 12' }), postes: async () => FW.postes() });
@@ -115,12 +133,19 @@ function raccRoute(req, res, m, b) {
   if (a === 'trunks') return wrap(res, M === 'POST' ? racc.createTrunk(ME, 'x', b, ip) : M === 'PUT' ? racc.updateTrunk(ME, 'x', Number(x), b, ip) : racc.deleteTrunk(ME, 'x', Number(x), ip));
   return wrap(res, y ? racc.reorder(ME, 'x', Number(x), b.trunkIds, ip) : M === 'POST' ? racc.saveOutcall(ME, 'x', null, b, ip) : M === 'PUT' ? racc.saveOutcall(ME, 'x', Number(x), b, ip) : racc.deleteOutcall(ME, 'x', Number(x), ip));
 }
+// « Pourquoi ça ne sonne pas ? » : le vrai DiagService. Le poste 105 est un softphone enregistré ; TRUNK=down coupe l'opérateur.
+const { DiagService } = require(path.join(B, 'dist/ops/diag.service.js'));
+const dwz = { get: async (p, t) => (p === '/confd/1.1/trunks' ? { items: [{ id: 1, endpoint_sip: { uuid: 'ept', label: 'Opérateur Voix' } }] } : p.startsWith('/calld/1.0/trunks') ? { items: [{ id: 1, registered: process.env.TRUNK !== 'down' }] }
+  : p.startsWith('/confd/1.1/endpoints/sip/') ? { registration_section_options: [['server_uri', 'sip:op.example'], ['client_uri', 'sip:x@op.example']] } : p.endsWith('/fallbacks') ? null : fw.get(p, t)), endpointStates: async () => new Map([['sip0', 'Not in use'], ['sip4', 'Not in use']]) };
+const diag = new DiagService(dwz, { get: async () => ({ id: 'c1', wazoTenantUuid: FW.T, meta: {} }), postes: async () => FW.postes() }, { board: (...a) => fws.board(...a) });
 const fws = new ForwardsService({ client: { update: async ({ data }) => { cmeta = data.meta; } } }, fw, { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) },
   { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta }), postes: async () => FW.postes() });
 // Présence et renvois : le vrai ForwardsService sur le même faux Wazo.
 async function presRoute(m, parts, b, ip) {
   if (m === 'GET' && parts[1] === 'board') return fws.board(ME, 'x');
   if (m === 'POST' && parts[2] === 'check') return fws.preview(ME, 'x', parts[1], b.destination);
+  if (m === 'GET' && parts[2] === 'rights') return fws.rights(ME, 'x', parts[1]);
+  if (m === 'PUT' && parts[2] === 'rights') return fws.setRight(ME, 'x', parts[1], Number(parts[3]), b.enabled, ip);
   if (m === 'PUT' && parts[2] === 'state') return fws.setState(ME, 'x', parts[1], b.state, ip);
   if (m === 'PUT' && parts[2] === 'forwards') return parts[3] ? fws.setOne(ME, 'x', parts[1], parts[3], b, ip) : fws.setAll(ME, 'x', parts[1], b, ip);
   return undefined;
@@ -186,6 +211,7 @@ async function opsRoute(req, res, u, b) {
   const q = new URL('http://x' + u); const parts = q.pathname.split('/').slice(4); const m = req.method; const ip = '127.0.0.1';
   try {
     let r;
+    if (parts[0] === 'diag') return send(res, 200, await diag.live(ME, 'x'));
     if (parts[0] === 'pres' && parts.length > 1 && parts[2] !== 'dnd') { r = await presRoute(m, parts, b, ip); return r ? send(res, 200, r) : send(res, 404, { message: 'route ops inconnue' }); }
     if (m === 'GET' && parts.length === 1) r = parts[0] === 'keys' && q.searchParams.get('user') ? await ops.keysFor(ME, 'x', q.searchParams.get('user')) : await ops.read(ME, 'x', parts[0]);
     else if (m === 'POST' && parts[0] === 'prov') r = await ops.assign(ME, 'x', b.deviceId, b.lineId, ip);
@@ -216,6 +242,12 @@ function locauxRoute(req, res, m, b, raw) {
   if (a === 'batiments') return wrap(res, locaux.buildings(ME, 'x', b));
   return wrap(res, M === 'DELETE' ? locaux.remove(ME, 'x', a, ip) : locaux.save(ME, 'x', a, b, ip));
 }
+// Modèles d'installation : le vrai service. Un client créé à l'écran a sa propre configuration, vide au départ.
+const { TemplatesService } = require(path.join(B, 'dist/config/templates.service.js'));
+const own = {};
+const mine = (id) => (FD.clients.some((c) => c.id === id) ? (own[id] ??= { draft: null, published: { grp: [], files: [], svi: [], vm: [], snd: published.snd, nums: [], plan: { open: null, closed: null, hor: 'new-h-bureaux' }, hor: [{ id: 'new-h-bureaux', name: 'Bureaux', days: [[], [], [], [], [], [], []], hol: [], exc: [] }], users: [], uo: {}, xu: [], hid: [] } }) : null);
+const tpls = new TemplatesService({ get: async (_u, id) => ({ ...(mine(id) ?? { published, draft }), defaults: callDefaults(null) }), saveDraft: async (_u, id, d) => { const m = mine(id); if (m) m.draft = d; else draft = d; } },
+  { get: async (_u, id) => ({ meta: null, ...(FD.clients.find((c) => c.id === id) ?? client) }) }, admin, fullAudit);
 const client = { id: '11111111-1111-4111-8111-111111111111', name: 'Cabinet médical des Arcades', city: 'Angers', mainNumber: '02 41 87 30 12', partner: { id: 'p1', name: 'VIP Telecom', color: '#3563C9' }, internalNote: null };
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 http.createServer((req, res) => {
@@ -227,9 +259,12 @@ http.createServer((req, res) => {
     if (u === '/auth/display' && req.method === 'PUT') { display = b; return send(res, 200, b); }
     if (u === '/portal' || u.startsWith('/portal/')) return portalRoute(req, res, u.slice(8), b);
     let po; if ((po = u.match(/^\/clients\/[\w-]+\/portal(?:\/(link|closures)(?:\/([\w-]+))?)?$/))) return portalAdmin(req, res, po, b);
+    if (u === '/parc') return wrap(res, parc.view(ME));
+    if (u === '/parc/actions') return wrap(res, parc.act(ME, b.action, b.ids, '127.0.0.1'));
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;
     if ((rk = u.match(/^\/clients\/[\w-]+\/features\/(choices|fax|pick|conf|park|page|filt|sb|perm)(?:\/([\w-]+))?$/))) return featRoute(req, res, rk, b);
+    if (/^\/clients\/[\w-]+\/voicemails\/\d+\/messages$/.test(u)) return send(res, 200, { messages: [{ id: 'm1', folder: 'new', folderName: 'Nouveaux', from: '06 12 34 56 78', at: new Date().toISOString(), duration: 42 }] });
     if ((rk = u.match(/^\/clients\/[\w-]+\/funckeys(?:\?(.*))?(?:\/([\w-]+)\/(\w+))?$/))) return keysRoute(req, res, rk, b);
     if ((rk = u.match(/^\/clients\/[\w-]+\/raccordement(?:\/(trunks|sorties|autorisations|test|reparer)(?:\/(\w+))?(?:\/(trunks))?)?$/))) return raccRoute(req, res, rk, b);
     let dv;
@@ -288,18 +323,23 @@ http.createServer((req, res) => {
     if (u === '/auth/invitation/check') return wrap(res, authS.checkInvitation(b.token));
     if (u === '/auth/invitation/accept') return wrap(res, authS.acceptInvitation(b.token, b.password, '127.0.0.1', '').then((r) => ({ next: r.next })));
     if (u === '/auth/totp/setup') return send(res, 200, { qr: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', secret: 'JBSWY3DPEHPK3PXP' });
-    let ad; if ((ad = u.match(/^\/admin\/(settings|synapse-key|test|state|update|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
+    let ad; if ((ad = u.match(/^\/admin\/(settings|synapse-key|test|state|update|upgrade|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
     if (u.startsWith('/audit/all')) { const q = new URL('http://x' + u).searchParams, w = (q.get('q') ?? '').toLowerCase(); return send(res, 200, { rows: audit.filter((a) => (!w || `${a.actorName} ${a.action} ${a.target}`.toLowerCase().includes(w)) && (!q.get('failed') || !a.ok)), more: false }); }
     if (u.startsWith('/audit')) return send(res, 200, audit);
     if (u === `/clients/${client.id}`) return send(res, 200, client);
     if (u.endsWith('/postes')) return send(res, 200, [...U.map((x, i) => ({ lineId: i + 1, deviceId: i ? 'd'.repeat(31) + (i % 4) : 'a'.repeat(32), fam: 'fixe', userUuid: `0000000${i + 1}-aaaa-4aaa-8aaa-00000000000${i + 1}`, ext: x.ext, who: x.who, model: x.model, mac: '80:5E:C0:00:00:0' + i, ip: '10.0.0.' + i, st: 'ok', detail: 'Enregistré' })), ...DECT]);
-    if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, versions, closure, defaults: callDefaults(null) });
+    if (u === '/templates') return wrap(res, (async () => tpls.list(ME))());
+    let tm; if ((tm = u.match(/^\/clients\/([\w-]+)\/template(\/save)?$/))) return wrap(res, tm[2] ? tpls.save(ME, tm[1], b, '127.0.0.1') : tpls.apply(ME, tm[1], b, '127.0.0.1'));
+    const om = u.match(/^\/clients\/([\w-]+)\/(config|draft)$/), o = om && mine(om[1]);
+    if (o && om[2] === 'config') return send(res, 200, { ...o, draftBy: o.draft ? 'Quentin' : null, draftAt: null, versions: [], closure: null, defaults: callDefaults(null) });
+    if (o) { o.draft = req.method === 'PUT' ? b.data : null; return send(res, 200, { ok: true }); }
+    if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, draftNotes: draft ? draftNotes : [], versions: versions.map(({ snapshot, before, ...v }) => ({ ...v, interrupted: false, undo: true })), closure, defaults: callDefaults(null) });
     if (u.endsWith('/draft') && req.method === 'PUT') { draft = b.data; return send(res, 200, { ok: true }); }
     if (u.endsWith('/draft') && req.method === 'DELETE') { draft = null; return send(res, 200, { ok: true }); }
-    if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify(draft); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }
+    if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify({ ...draft, tpl: undefined }); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); const before = published; published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published, before }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }
     if (u.endsWith('/closure') && req.method === 'POST') { closure = { at: new Date().toISOString(), untilLabel: 'jusqu’à 14 h', sound: b.sound, actorName: 'Quentin' }; return send(res, 200, { ok: true }); }
     if (u.endsWith('/closure') && req.method === 'DELETE') { closure = null; return send(res, 200, { ok: true }); }
-    if (u.includes('/restore')) { draft = versions.find((v) => u.includes(v.id))?.snapshot ?? null; return send(res, 200, { ok: true }); }
+    if (u.includes('/restore')) { const v = versions.find((x) => u.includes(x.id)), back = restoreDraft(b.undo ? v.before : v.snapshot, published); draft = back.draft; draftNotes = back.notes; return send(res, 200, { ok: true, nothing: false, notes: draftNotes }); }
     send(res, 404, { message: 'introuvable ' + u });
   });
 }).listen(+(process.env.API_PORT || 3001), () => console.log('mock 3001'));

@@ -167,7 +167,7 @@ function SettingsEd({ cat, title, sub, mine, up, fams, brand, busy, close, save 
 }
 
 // Fenêtre centrée : en-tête lisible, contenu qui défile, actions en pied fixe.
-function Dlg({ icon, title, sub, close, foot, children }: { icon: React.ReactNode; title: string; sub?: React.ReactNode; close: () => void; foot: React.ReactNode; children: React.ReactNode }) {
+export function Dlg({ icon, title, sub, close, foot, children }: { icon: React.ReactNode; title: string; sub?: React.ReactNode; close: () => void; foot: React.ReactNode; children: React.ReactNode }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', k); document.body.style.overflow = 'hidden';

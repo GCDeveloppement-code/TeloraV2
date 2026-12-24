@@ -5,7 +5,8 @@
 .chip.pick.ul-o .ul-l b{font-weight:600;font-size:12.5px;color:var(--ink)}
 .chip.pick.ul-o .ul-l small{font-size:10.5px;color:var(--mute);font-weight:400}
 .chip.pick.ul-o svg{flex:none;color:var(--mute);transition:color .2s,transform .3s cubic-bezier(.34,1.56,.64,1)}
-.chip.pick.ul-o.on svg{color:var(--acc);transform:scale(1.15)}
+.app .chip.pick.ul-o.on :is(.ul-l b,.ul-l small){color:inherit}
+.app .chip.pick.ul-o.on svg{color:inherit;transform:scale(1.15)}
 .chip.pick.ul-o:active{transform:scale(.97)}
 .ul-free{margin-top:10px;animation:ulIn .28s cubic-bezier(.2,.8,.2,1)}
 .ul-s .in.bad{border-color:var(--bad,#d64545)}

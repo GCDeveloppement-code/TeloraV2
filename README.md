@@ -58,7 +58,11 @@ Tout est tracé dans l'historique. Liaison avec Synapse : `docs/synapse.md`.
 2. `sudo deploy/install.sh` : `.env`, construction et démarrage.
 3. Premier compte GC : commande `create-admin` ci-dessus.
 
+Postes en panne chez tous les clients, causes et actions groupées : `docs/parc.md`.
+
 Réglages communs à tous les clients : page Admin, `docs/admin.md`.
+
+« Pourquoi ça ne sonne pas ? » et simulation avant de publier : `docs/diagnostic-appels.md`.
 
 Changer de serveur : `docs/migration.md` (ordre des étapes, tout ce qui dépend de
 l'adresse publique). Contrôle d'un serveur : `sudo python3 deploy/verifier-serveur.py`.

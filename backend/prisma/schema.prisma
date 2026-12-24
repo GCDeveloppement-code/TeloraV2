@@ -108,6 +108,8 @@ model ConfigDraft {
   updatedAt   DateTime @updatedAt
   updatedById String?
   updatedBy   String
+  // Retour à une version : ce qui reste à reprendre à la main (liste de textes).
+  notes       Json?
 }
 
 // Chaque publication garde la configuration complète publiée et la liste
@@ -120,6 +122,10 @@ model ConfigVersion {
   actorName  String
   changes    Json
   snapshot   Json
+  // Ce que Wazo contenait juste avant (null : publication antérieure à cette colonne).
+  before     Json?
+  // Publication arrêtée en route : une partie seulement est partie dans Wazo.
+  interrupted Boolean @default(false)
 
   @@index([clientId, at])
 }
@@ -183,6 +189,15 @@ model DeviceSync {
   lastFetchAt DateTime?
 
   @@index([clientId])
+}
+
+// Poste qui ne répond plus (vue du parc) : une ligne par poste, effacée à son retour.
+// exact : false si la panne était déjà là quand Telora a commencé à regarder.
+model PosteDown {
+  deviceId String   @id
+  clientId String
+  since    DateTime @default(now())
+  exact    Boolean  @default(false)
 }
 
 // BETA « Locaux » : plan des bureaux d'un site. Bâtiment repris des données publiques
