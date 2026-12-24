@@ -119,7 +119,7 @@ export function ServerSettings({ secs, draft, set, at, onAt, hit }: { secs: SrvS
             : o.k === 'emailbody' ? <textarea className="in" rows={6} value={v.replace(/\\n/g, '\n')} onChange={(e) => put(o.k, o.v, e.target.value.replace(/\n/g, '\\n'))} aria-label={o.l} />
             : <input className={`in ${o.t === 'dtmf' ? 'num' : ''}`} value={v} placeholder="Valeur d’Asterisk" onChange={(e) => put(o.k, o.v, e.target.value)} aria-label={o.l} />}
         </Row>); })}
-      <h5 className="adh">Autres paramètres</h5>
+      <h5 aria-level={3} className="adh">Autres paramètres</h5>
       {s.extra.filter((e) => d[e.k] !== null).map((e) => e.locked ? <div key={e.k} className="adkv lk" title={`Verrouillé : ${e.locked}`}><code>{e.k}</code><code>{e.v}</code><span className="ico"><Lock size={14} aria-label={`Verrouillé : ${e.locked}`} /></span></div>
         : <div key={e.k} className="adkv"><code>{e.k}</code><input className="in mono" value={val(e.k, e.v)} onChange={(x) => set(s.k, e.k, x.target.value === e.v ? undefined : x.target.value)} aria-label={e.k} /><button className="ico" onClick={() => set(s.k, e.k, null)} aria-label={`Retirer ${e.k}`}><Trash2 size={15} /></button></div>)}
       {s.extra.filter((e) => d[e.k] === null).map((e) => <div key={e.k} className="adkv del"><code>{e.k}</code><code>Retiré à l’enregistrement</code><button className="ico" onClick={() => set(s.k, e.k, undefined)} aria-label={`Garder ${e.k}`}><RotateCcw size={15} /></button></div>)}

@@ -4,6 +4,7 @@
 // Elle se déplie dans la page, sous la barre d'outils (plus de volet latéral).
 // Appliqué tout de suite dans Wazo, tracé dans l'historique.
 import { askLeave } from '@/components/Ask';
+import { useFocusIn } from '@/lib/focus';
 import { useEffect, useRef, useState } from 'react';
 import { Car, Check, Filter, Headphones, Loader2, Megaphone, Music, PhoneCall, Search, Shield, Trash2, Users, Video, X, Zap } from '@/components/icons';
 import { api } from '@/lib/api';
@@ -80,6 +81,7 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
   }, [base, kind, fid]);
   // Amène la fiche dans la vue à son ouverture.
   useEffect(() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [kind, fid]);
+  useFocusIn(box, !!f, false);
   // Des changements commencés : la question est posée avant de fermer.
   const dirty = useRef(false);
   const quit = async () => { if (!dirty.current || await askLeave()) onClose(); };

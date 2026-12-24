@@ -6,12 +6,16 @@ import { useEffect, type RefObject } from 'react';
 const ITEMS = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 const items = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>(ITEMS)].filter((e) => e.tabIndex >= 0 && e.getClientRects().length > 0);
 
+// Le bouton d'origine, ou celui de même nom s'il a été redessiné pendant que la fenêtre était ouverte.
+const nameOf = (e: HTMLElement) => e.getAttribute('aria-label') || e.textContent || '';
+const again = (e: HTMLElement) => (e.isConnected ? e : [...document.querySelectorAll<HTMLElement>(e.tagName)].find((x) => nameOf(x) === nameOf(e) && x.getClientRects().length > 0));
+
 export function useFocusIn(box: RefObject<HTMLElement | null>, on: boolean, trap = true) {
   useEffect(() => {
     const b = box.current;
     if (!on || !b) return;
     // `autoFocus` a déjà pu agir : le bouton d'origine est alors celui noté juste avant.
-    const from = b.contains(document.activeElement) ? lastOutside : (document.activeElement as HTMLElement | null);
+    const from = b.contains(document.activeElement) || document.activeElement === document.body ? lastOutside : (document.activeElement as HTMLElement | null);
     if (!b.contains(document.activeElement)) {
       const l = items(b);
       // Un champ à remplir d'abord ; sinon la fenêtre elle-même, pour que son titre soit lu.
@@ -31,7 +35,7 @@ export function useFocusIn(box: RefObject<HTMLElement | null>, on: boolean, trap
     return () => {
       b.removeEventListener('keydown', key);
       // Seulement si le focus se perdrait : un clic ailleurs garde sa place.
-      requestAnimationFrame(() => { const a = document.activeElement; if ((!a || a === document.body) && from?.isConnected) from.focus({ preventScroll: true }); });
+      requestAnimationFrame(() => { const a = document.activeElement; if ((!a || a === document.body) && from) again(from)?.focus({ preventScroll: true }); });
     };
   }, [box, on, trap]);
 }

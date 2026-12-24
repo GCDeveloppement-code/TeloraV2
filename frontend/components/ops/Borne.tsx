@@ -122,7 +122,7 @@ export function BorneSchema({ id, deviceId, say, onDone, lineSt = {}, sync }: { 
         </section>
 
         <section className="bdx-col wide" aria-label="Comptes et combinés">
-          <header><h4 aria-level={3}>Comptes et combinés</h4><span className="mono mute">{hs.length} / {v.lines}</span></header>
+          <header><h4 aria-level={2}>Comptes et combinés</h4><span className="mono mute">{hs.length} / {v.lines}</span></header>
           {hs.map((h, k) => { const l = h.lineId ? lines.get(h.lineId) : null; return (
             <div key={k} className="bdx-acct" style={{ animationDelay: `${Math.min(k, 8) * 35}ms` }}>
               <i className="bdx-f" aria-hidden="true" />
