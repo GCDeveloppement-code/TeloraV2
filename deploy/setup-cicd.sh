@@ -50,8 +50,9 @@ KNOWN=$(for f in /etc/ssh/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_ecdsa_key.p
 cat <<EOF
 
 =====================================================================
-Secrets à créer dans GitHub : dépôt > Settings > Environments > « production »
-(crée l'environnement « production » s'il n'existe pas), rubrique Environment secrets.
+Secrets à créer dans GitHub : dépôt > Settings > Secrets and variables > Actions,
+rubrique « Repository secrets ». Plus simple, depuis le PC : bash deploy/nouvelle-cle.sh
+(crée une clé et remplit les 4 secrets sans rien copier).
 
 DEPLOY_HOST        $HOST
 DEPLOY_PORT        $PORT
