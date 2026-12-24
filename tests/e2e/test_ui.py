@@ -605,6 +605,26 @@ with sync_playwright() as p:
     lg.get_by_role('button', name='Affichage et accessibilité').click(); lg.get_by_role('button', name='Grand', exact=True).click(); lg.wait_for_timeout(500)
     check('a-txt' in lg.locator('.app').get_attribute('class'), 'aides à la lecture dès la connexion'); lg.screenshot(path=os.path.join(SHOTS, 'connexion_affichage.png')); lg.close()
 
+    # ===== Page restée ouverte pendant une mise en ligne : les fichiers de l'ancienne version n'existent plus =====
+    def perimee(depart, clic, plan_b=False):
+        # plan_b : le fichier manque encore après le rechargement.
+        vp = b.new_page(viewport={'width': 1440, 'height': 900}); vp.goto(BASE + depart); vp.wait_for_selector('.ccard, .rail .mi, a[href*="/clients/"]'); vp.wait_for_timeout(900)
+        st = {'coupe': True, 'nav': 0}
+        def nav(r):
+            if r.is_navigation_request(): st['nav'] += 1; st['coupe'] = False
+        vp.on('request', nav)
+        vp.route('**/_next/static/**', lambda r: r.fulfill(status=404, body='') if st['coupe'] else r.continue_())
+        clic(vp); vp.wait_for_timeout(2500)
+        if plan_b: st['coupe'] = True; clic(vp); vp.wait_for_timeout(1500)
+        return vp, st
+    vers_client = lambda p: p.locator('a[href*="/clients/"]').first.click()
+    def vers_plan(p): p.locator('.rail .mi[data-h="postes"]').click(); p.locator('.sbn2 button', has_text='Plan des locaux').click()
+    vp, st = perimee('/', vers_client)
+    check(st['nav'] == 1 and vp.locator('.rail .mi').count() > 0, f'page périmée : la fiche client se recharge seule, une fois ({st["nav"]})'); vp.close()
+    vp, st = perimee('/clients/' + URL.split('/clients/')[1], vers_plan, True)
+    check(st['nav'] == 1 and vp.get_by_role('button', name='Recharger la page').is_visible(), f'page périmée : pas de rechargement en boucle, un message à la place ({st["nav"]})')
+    vp.screenshot(path=os.path.join(SHOTS, 'panne.png')); vp.close()
+
     # ===== Mobile =====
     pg.set_viewport_size({'width': 390, 'height': 844})
     for k in ('appels', 'operateurs', 'serveur', 'maj', 'journal'):

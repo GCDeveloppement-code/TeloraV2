@@ -6,8 +6,8 @@
 .app.app.app{--bg:#f6f5f9;--sf:#ffffff;--ink:#0b0d12;--mute:#504e5f;--line:#e5e3ec;--hov:#f0eef5;--acc:#c8323d;--on:#ffffff;--ok:#0f8a5f;--warn:#a15c07;--bad:#a8191f;--rail:#170b1f;--grad:linear-gradient(135deg,#5c1035 0%,#c8323d 55%,#f08a5d 100%);--glow:0 10px 30px -10px rgba(200,50,61,.5);--sh2:0 14px 34px -14px rgba(92,16,53,.22)}
 .app.app.app.night{--bg:#0a080e;--sf:#13111b;--ink:#f3f5f8;--mute:#b1afbf;--line:#292537;--hov:#1b1926;--acc:#ff6b5e;--on:#1f0a0c;--ok:#2fd193;--warn:#f0a35a;--bad:#ff6b6b;--rail:#170b1f;--glow:0 10px 30px -10px rgba(255,107,94,.45);--sh2:0 14px 34px -14px rgba(0,0,0,.75)}
 /* L'accent reste celui de Telora : la couleur d'un partenaire ne vit que dans
-   sa pastille. Seule la vue partenaire garde sa couleur. */
-.app.app:not(.pview) .sh[class],.app.app:not(.pview) .cl[class]{--acc:inherit!important}
+   sa pastille. */
+.app.app.app .sh[class],.app.app.app .cl[class]{--acc:inherit!important}
 
 /* 2. Rail nuit ---------------------------------------------------------- */
 .app.app .side,.app.app .rail{--ink:#f6f1f7;--mute:#c8bccd;--line:#33203a;--hov:rgba(255,255,255,.07);--sf:#10071a;--bg:#10071a;--acc:#ff6b5e;background:#170b1f!important;color:var(--ink);border-color:#3a1f35!important;position:relative;isolation:isolate;clip-path:inset(0)}
@@ -43,7 +43,7 @@
 .app.app .chd h1{font-size:28px;line-height:1.15}
 .app.app .hrow .mg2{display:none}
 /* Titre de module : l'icône reste neutre, le dégradé est réservé à l'action. */
-.app.app:not(.pview) .gh .ni.big{background:var(--hov);color:var(--acc);box-shadow:none;width:34px;height:34px;border-radius:10px}
+.app.app.app .gh .ni.big{background:var(--hov);color:var(--acc);box-shadow:none;width:34px;height:34px;border-radius:10px}
 .app.app .gh h2{font-family:var(--fd);font-stretch:112%;font-weight:650;font-size:21px}
 
 /* 4. Connexion : la nuit Telora, sans le phénix ------------------------ */
