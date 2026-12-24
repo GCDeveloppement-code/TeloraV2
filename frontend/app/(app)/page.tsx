@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2, ChevronRight, Loader2, Pencil, Plus, Search, SlidersHorizontal, Users } from '@/components/icons';
+import { Building2, ChevronRight, Loader2, Pencil, Plus, Radio, Search, SlidersHorizontal, Users } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { prefetch, useApi } from '@/lib/cache';
 import { Toast } from '@/components/AppRoot';
@@ -51,6 +51,7 @@ function Espace() {
   const palItems: CmdItem[] = [
     ...(clients ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}${c.mainNumber ? ` · ${c.mainNumber}` : ''}`, go: () => router.push(`/clients/${c.id}`) })),
     ...partners.map((p) => ({ kind: 'Partenaire', t: p.name, s: `${p._count.clients} clients`, go: () => setScope(p.id) })),
+    { kind: 'Page', t: 'Parc', s: 'Postes en panne chez tous les clients', go: () => router.push('/parc') },
     { kind: 'Page', t: 'Affichage', s: 'Design, icônes, lecture', go: () => router.push('/affichage') },
     ...(gc ? adminCmd((h) => router.push(h)) : []),
   ];
@@ -67,7 +68,7 @@ function Espace() {
             </button>))}
           {gc && <button className="sp addp" onClick={() => setForm('partner')}><Plus size={16} />Nouveau partenaire</button>}
         </div>
-        {gc && <div className="sw"><Link href="/admin" className="sp"><SlidersHorizontal size={16} />Admin</Link><Link href="/comptes" className="sp"><Users size={16} />Comptes</Link></div>}
+        <div className="sw"><Link href="/parc" className="sp"><Radio size={16} />Parc</Link>{gc && <><Link href="/admin" className="sp"><SlidersHorizontal size={16} />Admin</Link><Link href="/comptes" className="sp"><Users size={16} />Comptes</Link></>}</div>
         <span style={{ flex: 1 }} />
         <UserBlock me={me} />
       </aside>
@@ -99,7 +100,7 @@ function Espace() {
                 <span className="chv"><ChevronRight size={16} /></span>
               </Link>))}</div>
           </section>
-          <section className="blk"><h2>À traiter</h2>
+          <section className="blk"><div className="acth"><h2>À traiter</h2><Link href="/parc" className="btn sm2"><Radio size={14} />Voir par poste</Link></div>
             {clients && alerts.length === 0 && <p className="mute">Rien à traiter, tout est enregistré.</p>}
             <div className="stg">{alerts.map((c) => (
               <Link key={c.id} href={`/clients/${c.id}`} className="al" onMouseEnter={() => warm(c.id)} onFocus={() => warm(c.id)} style={{ color: 'inherit', textDecoration: 'none' }}>

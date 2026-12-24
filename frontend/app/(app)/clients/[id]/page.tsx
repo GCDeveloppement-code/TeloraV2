@@ -143,6 +143,14 @@ function ClientView({ id }: { id: string }) {
     const r = document.querySelector<HTMLElement>('.rail'); const m = r?.querySelector<HTMLElement>('.mi.on');
     if (r && m && r.scrollWidth > r.clientWidth) r.scrollTo({ left: r.scrollLeft + m.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - m.offsetWidth) / 2, behavior: 'smooth' });
   }, [s.tab]);
+  // Arrivée depuis la vue du parc (?poste=<équipement>) : ouvre l'écran Postes sur ce poste, une seule fois.
+  useEffect(() => {
+    const dev = postes && new URLSearchParams(window.location.search).get('poste');
+    if (!dev) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const p = postes.find((x) => x.deviceId === dev);
+    if (p) { setState({ tab: 'postes' }); setSel0(p); }
+  }, [postes, setState]);
   useEffect(() => { if (postes) setSel0((x) => (x ? postes.find((y) => y.lineId === x.lineId) ?? null : null)); }, [postes]);
   // `keep` : au premier chargement, ne pas écraser un brouillon déjà touché
   // pendant que la version en cache était affichée.
@@ -266,6 +274,7 @@ function ClientView({ id }: { id: string }) {
   const palItems: CmdItem[] = [
     ...menu.flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
     ...(postes ?? []).map((p) => ({ kind: 'Poste', t: `${p.ext} ${p.who}`, s: [p.model, p.mac].filter(Boolean).join(' · '), go: () => { go('postes'); setSel(p); } })),
+    { kind: 'Page', t: 'Parc', s: 'Postes en panne chez tous les clients', go: () => router.push('/parc') },
     { kind: 'Page', t: 'Affichage', s: 'Design, icônes, lecture', go: () => router.push('/affichage') },
     ...(others ?? []).filter((o) => o.id !== id).map((o) => ({ kind: 'Client', t: o.name, s: `${o.partner.name}, ${o.city}`, go: () => router.push(`/clients/${o.id}`) })),
   ];
