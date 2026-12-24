@@ -11,7 +11,7 @@ Réglages communs à tous les clients, réservés aux équipes GC (`/admin`, lie
 | Postes | serveur de temps, tâche de nuit, délai « Pas rechargé », réglages de départ | tâche et délai : tout de suite ; réglages de départ : clients créés ensuite |
 | Codes de service | codes étoile de Wazo | **tous les clients**, tout de suite |
 | Serveur téléphonique | sections générales d'Asterisk (transferts, RTP, messagerie, files, conférences, SIP) | **tous les clients**, tout de suite |
-| Mise à jour Wazo | lecture seule : version installée, dernière publiée, ce que change chaque version | |
+| Mise à jour Wazo | version installée, dernière publiée, ce que change chaque version, bouton « Mettre à jour » | à l'heure choisie, avec un code de double authentification |
 | Alertes, Sécurité | seuils d'alerte, durée de connexion, blocage, liens d'accès | tout de suite |
 | Liaisons | Synapse, RPS Yealink, salons Discord ([alertes-discord.md](alertes-discord.md)) | tout de suite, avec un code de double authentification |
 | État, Journal | lecture seule | |
@@ -43,7 +43,39 @@ manqué est rattrapé dans l'heure. Les notes viennent du dépôt public `wazo-p
 `wazo.releases`. Les traductions sont dans `backend/src/settings/wazo-fr.ts` ; sans traduction, le texte
 reste en anglais. Une traduction ajoutée s’applique à la vérification suivante.
 
-Telora ne lance jamais `wazo-upgrade` : la téléphonie de tous les clients est coupée pendant l'opération.
+### Bouton « Mettre à jour »
+
+La téléphonie de tous les clients est coupée pendant la sauvegarde et l'installation. On choisit
+l'heure (ce soir à 22 h par défaut), puis on donne son code de double authentification. Tant que
+l'heure n'est pas arrivée, « Annuler » suffit.
+
+Telora n'a aucun droit sur le serveur : ni clé, ni accès à Docker ou à incus. Il écrit une demande
+(une date et une version) dans `/var/lib/telora-maj/demande`. Le service `telora-maj-wazo` de l'hôte
+(`deploy/telora-maj-wazo.py`, lancé chaque minute) la contrôle et décide seul quoi lancer :
+
+1. Wazo va bien, la version proposée est bien celle choisie, la place suffit, puis `wazo-upgrade -d` :
+   sans coupure. Un refus à ce stade ne change rien.
+2. Arrêt du conteneur, copie `telora-avant-<version>-<date>`, redémarrage. Les deux dernières restent.
+3. `wazo-upgrade -f`.
+4. Contrôle : services, version, configurations des postes toujours refusées sans clé, fail2ban,
+   opérateurs enregistrés.
+5. Si l'installation ou le contrôle échoue, la copie est remise en place toute seule. Un opérateur
+   manquant est seulement signalé.
+
+Si le serveur était éteint à l'heure dite, la mise à jour n'est pas faite plus de 30 minutes après.
+Début et fin sont annoncés dans le salon infra de Discord, le résultat est dans le journal.
+
+La copie est sur le même disque que Wazo : elle protège d'une mise à jour ratée, pas d'une panne du
+serveur. Détail d'une mise à jour : `/var/log/telora-maj-wazo.log`. Revenir en arrière à la main :
+
+```bash
+sudo incus snapshot list wazo
+sudo incus snapshot restore wazo telora-avant-26-11-20270102-2200
+sudo incus start wazo   # s'il ne tourne pas
+```
+
+Le service est installé et mis à jour par chaque déploiement. À la main :
+`sudo python3 deploy/telora-maj-wazo.py --install`.
 
 ## Ajouter un réglage
 
