@@ -31,6 +31,7 @@ import { SoundUpload } from '@/components/services/SoundUpload';
 import { InspectorView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
 import { Postes, type Poste } from '@/components/ops/Postes';
+import { RouteTest } from '@/components/ops/CallTest';
 import { Diag, type DiagEnv } from '@/components/ops/Diag';
 import { EngineLP, HorLP, LP_TABS, NumsLP, type LpTab } from '@/components/lp/EngineLP';
 import { LHead, LP, LRow, LSec } from '@/components/lp/ListPanel';
@@ -288,7 +289,7 @@ function ClientView({ id }: { id: string }) {
       go(f.tab);
     },
   };
-  const diagOf = (ext: string) => (dgEnv?.cfg.users.some((u) => u.ext === ext) ? <Diag key={ext} env={dgEnv} ext={ext} /> : null);
+  const diagOf = (ext: string, extra?: React.ReactNode) => (dgEnv?.cfg.users.some((u) => u.ext === ext) ? <Diag key={ext} env={dgEnv} ext={ext} extra={extra} /> : null);
   // Suite « si pas de réponse » du brouillon, montrée dans l'écran Présence et renvois.
   const fallback = (ext: string) => {
     const u = SX?.L.users.find((x: any) => String(x.ext) === ext);
@@ -298,6 +299,7 @@ function ClientView({ id }: { id: string }) {
     sx: SX, s, set: setState, say, simulate: () => setState((st: any) => ({ sim: (st.sim || 0) + 1 })), draft: uKey ? null : <Mode k="d" />,
     person: uKey ? ({ id, isGc, key: uKey, ext: uPub ? String(uPub.ext ?? '') : null, postes, say, onDone: () => { loadPostes(); loadLogs(); }, fallback, go, diag: diagOf,
       onBorne: (borne) => { setSel(null); setState({ tab: 'postes', ed: null, borne }); } } satisfies PersonCtx) : null,
+    routeTest: (num: string) => (dgEnv?.cfg.nums.some((n) => n.id === num) ? <RouteTest key={num} env={dgEnv} num={num} /> : null),
     diag: dgEnv ? (x: { num: string }) => (dgEnv.cfg.nums.some((n) => n.id === x.num) ? <Diag key={x.num} env={dgEnv} num={x.num} /> : null) : null,
   };
   const act = (t: string, go: () => void, s?: string): CmdItem => ({ kind: 'Action', t, s, go });

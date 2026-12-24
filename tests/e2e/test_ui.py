@@ -228,6 +228,23 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Tout annuler').click(); pg.get_by_role('button', name='Oui, tout annuler').click(); pg.wait_for_timeout(1200)
     check(pg.locator('.sb-chg').count() == 0, 'brouillon abandonné, plan revenu à la version publiée')
 
+    # ===== Essais réels : route d'un numéro, touche du SVI, arrêt =====
+    sub('Plan d’appel', 'Numéros'); pg.locator('.lrow', has_text='30 21').click(); pg.wait_for_timeout(300)
+    pg.get_by_role('button', name='Tester la route d’appel', exact=True).first.click(); pg.wait_for_selector('dialog.ask[open]'); q = pg.locator('dialog.ask').inner_text()
+    check('vraiment sonner' in q and 'Accueil' in q and 'Dr Morin' not in q, f'avant l’appel : qui va sonner, sans le Ne pas déranger ({q!r})')
+    shot('essai_route_question'); pg.get_by_role('button', name='Lancer l’appel').click(); pg.wait_for_selector('.ct-k')
+    pg.locator('.ct-k').get_by_role('button', name='1', exact=True).click(); pg.locator('.ct-l', has_text='Ça sonne chez Accueil (101)').wait_for()
+    shot('essai_route'); sub('Plan d’appel', 'Horaires'); sub('Plan d’appel', 'Numéros'); pg.locator('.lrow', has_text='30 21').click()
+    pg.locator('.ct-l', has_text='Ça sonne chez Accueil (101)').wait_for(); check(True, 'l’essai en cours est repris au retour sur l’écran')
+    pg.locator('.ct-stop').click(); pg.locator('.ct-l', has_text='Appel arrêté').wait_for(); check(pg.locator('.ct-stop').count() == 0, 'essai arrêté')
+
+    sub('Postes'); pg.locator('.lrow', has_text='Dr Lefèvre').click(); pg.wait_for_timeout(300)
+    pg.get_by_role('button', name='Faire sonner').click(); pg.locator('.ct-l', has_text='Ça sonne').wait_for(); shot('essai_poste')
+    pg.locator('.ct-l', has_text='Décroché').wait_for(timeout=8000); pg.locator('.ct-stop').click()
+    pg.locator('.ct-l', has_text='a sonné et décroché').wait_for(); check(True, 'un poste sonne seul, puis l’appel est raccroché')
+    pg.locator('.lrow', has_text='Livraison').click(); pg.wait_for_timeout(300)
+    check(pg.get_by_role('button', name='Faire sonner').is_disabled(), 'un poste non enregistré ne peut pas être appelé')
+
     # ===== « Pourquoi ça ne sonne pas ? » : version publiée et état réel =====
     sub('Plan d’appel', 'Numéros'); pg.locator('.lrow', has_text='30 21').click(); pg.wait_for_timeout(300)
     pg.locator('.dg-go').click(); pg.wait_for_selector('.dg-steps'); box = pg.locator('.dg-box')

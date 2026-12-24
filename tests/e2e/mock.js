@@ -274,6 +274,29 @@ function locauxRoute(req, res, m, b, raw) {
   if (a === 'batiments') return wrap(res, locaux.buildings(ME, 'x', b));
   return wrap(res, M === 'DELETE' ? locaux.remove(ME, 'x', a, ip) : locaux.save(ME, 'x', a, b, ip));
 }
+// Essais réels : le vrai CallTestService sur un faux wazo-calld. Le poste décroche au bout de 3 s ;
+// le numéro du SVI est pris tout de suite et la touche 1 fait sonner l'accueil.
+const { CallTestService } = require(path.join(B, 'dist/ops/call-test.service.js'));
+const later = (F, ms, f) => { const cur = F.calls; setTimeout(() => { if (F.calls === cur || F.calls.length > 1) f(); }, ms); };
+const FCALL = require(path.join(B, 'test/fake-calls.js')).createCalls({
+  lines: U.map((u, i) => ({ id: i + 1, extensions: [{ exten: u.ext }], users: [{ uuid: `u-${u.ext}`, firstname: u.who, lastname: '' }], endpoint_sip: { name: `s${i}` } })),
+  incalls: [['0241873012', 1], ['0241873013', 2], ['0241873021', 3]].map(([exten, id]) => ({ id, extensions: [{ exten, context: 'ctx-incall' }] })),
+  states: U.map((_, i) => [`s${i}`, 'Not in use']),
+  script: (F, kind, b) => {
+    if (kind === 'poste') return later(F, 3000, () => F.answer(b.source.line_id));
+    if (b.exten === '0241873021') return later(F, 300, () => F.up());
+    later(F, 300, () => F.ringLine(b.exten === '0241873013' ? 2 : 1));
+  },
+});
+FCALL.onKey = (p) => { if (p.endsWith('digits=1')) FCALL.ringLine(1); };
+const essais = new CallTestService(FCALL.wazo, auditLog, { get: async () => ({ id: 'c1', wazoTenantUuid: 'T1' }) });
+function essaiRoute(req, res, what, b) {
+  const M = req.method, ok = (p) => wrap(res, p.then((test) => ({ test }))), ip = '127.0.0.1';
+  if (!what) return ok(M === 'DELETE' ? essais.stop(ME, 'x') : essais.read(ME, 'x'));
+  if (what === 'route') return ok(essais.route(ME, 'x', b.num, ip));
+  if (what === 'touche') return ok(essais.keys(ME, 'x', b.digit));
+  return ok(essais.ring(ME, 'x', Number(what.split('/')[1]), ip));
+}
 // Modèles d'installation : le vrai service. Un client créé à l'écran a sa propre configuration, vide au départ.
 const { TemplatesService } = require(path.join(B, 'dist/config/templates.service.js'));
 const own = {};
@@ -294,6 +317,7 @@ http.createServer((req, res) => {
     let po; if ((po = u.match(/^\/clients\/[\w-]+\/portal(?:\/(link|closures)(?:\/([\w-]+))?)?$/))) return portalAdmin(req, res, po, b);
     if (u === '/parc') return wrap(res, parc.view(ME));
     if (u === '/parc/actions') return wrap(res, parc.act(ME, b.action, b.ids, '127.0.0.1'));
+    let es; if ((es = u.match(/^\/clients\/[\w-]+\/essais(?:\/(route|touche|poste\/\d+))?$/))) return essaiRoute(req, res, es[1], b);
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;
     if ((rk = u.match(/^\/clients\/[\w-]+\/features\/(choices|fax|pick|conf|park|page|filt|sb|perm)(?:\/([\w-]+))?$/))) return featRoute(req, res, rk, b);
