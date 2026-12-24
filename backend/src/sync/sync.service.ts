@@ -64,7 +64,7 @@ export class SyncService {
     }
     const conv = convertPlans(b.sites, cfg, c.mainNumber);
     const hadDraft = !!(await this.db.configDraft.findUnique({ where: { clientId: c.id } }));
-    await this.db.configDraft.upsert({ where: { clientId: c.id }, create: { clientId: c.id, data: conv.draft, updatedBy: 'Synapse' }, update: { data: conv.draft, updatedById: null, updatedBy: 'Synapse' } });
+    await this.db.configDraft.upsert({ where: { clientId: c.id }, create: { clientId: c.id, data: conv.draft, updatedBy: 'Synapse' }, update: { data: conv.draft, updatedById: null, updatedBy: 'Synapse', notes: Prisma.DbNull } });
     const meta: Meta = { ...((c.meta as Meta) ?? {}), devices: conv.devices, sites: conv.sites, userSite: conv.userSite, synapse: { at: new Date().toISOString(), warnings: conv.warnings } };
     await this.prisma.client.update({ where: { id: c.id }, data: { meta: meta as Prisma.InputJsonValue } });
     if (hadDraft) conv.warnings.unshift('Le brouillon précédent a été remplacé par le plan d’appels de Synapse');

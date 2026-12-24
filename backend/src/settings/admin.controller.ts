@@ -1,12 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsISO8601, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
 import { AdminService } from './admin.service';
 import { WazoAdminService } from './wazo-admin.service';
 import { WazoUpdateService } from './wazo-update.service';
+import { WazoUpgradeService } from './wazo-upgrade.service';
 
 const CODE = { message: 'Code à 6 chiffres attendu' };
 class SaveDto {
@@ -15,6 +16,7 @@ class SaveDto {
   @IsOptional() @Matches(/^\d{6}$/, CODE) code?: string;
 }
 class CodeDto { @Matches(/^\d{6}$/, CODE) code: string; }
+class UpgradeDto extends CodeDto { @IsISO8601({ strict: true }) at: string; @Matches(/^\d{2}\.\d{2}$/) to: string; }
 class FeatureDto { @IsString() @MaxLength(12) code: string; @IsBoolean() enabled: boolean; }
 class SectionDto {
   @IsObject() set: Record<string, unknown>;
@@ -25,7 +27,7 @@ class TestDto { @IsIn(['rps', 'synapse', 'discord']) what: 'rps' | 'synapse' | '
 // Page Admin : réservée aux équipes GC (contrôlé dans chaque service), tout est tracé.
 @Controller('admin')
 export class AdminController {
-  constructor(private admin: AdminService, private wz: WazoAdminService, private upd: WazoUpdateService) {}
+  constructor(private admin: AdminService, private wz: WazoAdminService, private upd: WazoUpdateService, private upg: WazoUpgradeService) {}
   private ip = (r: Request) => r.ip ?? '';
 
   @Get('settings') read(@CurrentUser() u: AuthUser) { return this.admin.read(u); }
@@ -40,6 +42,11 @@ export class AdminController {
   @Get('update') update(@CurrentUser() u: AuthUser) { return this.upd.view(u); }
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('update') @HttpCode(200) checkUpdate(@CurrentUser() u: AuthUser) { return this.upd.checkNow(u); }
+
+  @Get('upgrade') upgrade(@CurrentUser() u: AuthUser) { return this.upg.view(u); }
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('upgrade') @HttpCode(200) planUpgrade(@CurrentUser() u: AuthUser, @Body() b: UpgradeDto, @Req() r: Request) { return this.upg.plan(u, b, this.ip(r)); }
+  @Delete('upgrade') cancelUpgrade(@CurrentUser() u: AuthUser, @Req() r: Request) { return this.upg.cancel(u, this.ip(r)); }
 
   @Get('codes') codes(@CurrentUser() u: AuthUser) { return this.wz.codes(u); }
   @Put('codes/:id') setCode(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() b: FeatureDto, @Req() r: Request) { return this.wz.setCode(u, id, b, this.ip(r)); }

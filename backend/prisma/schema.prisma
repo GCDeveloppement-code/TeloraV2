@@ -106,6 +106,8 @@ model ConfigDraft {
   updatedAt   DateTime @updatedAt
   updatedById String?
   updatedBy   String
+  // Retour à une version : ce qui reste à reprendre à la main (liste de textes).
+  notes       Json?
 }
 
 // Chaque publication garde la configuration complète publiée et la liste
@@ -118,6 +120,10 @@ model ConfigVersion {
   actorName  String
   changes    Json
   snapshot   Json
+  // Ce que Wazo contenait juste avant (null : publication antérieure à cette colonne).
+  before     Json?
+  // Publication arrêtée en route : une partie seulement est partie dans Wazo.
+  interrupted Boolean @default(false)
 
   @@index([clientId, at])
 }
