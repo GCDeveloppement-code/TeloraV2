@@ -33,8 +33,22 @@ c'est aussi la marche à suivre quand le client les a perdus.
 | Prévoir une fermeture | ajouter ou supprimer des jours de fermeture |
 | Régler les renvois | renvoyer une ligne vers un numéro français ou un collègue |
 | Écouter les messages partagés | écouter et supprimer ceux des boîtes **partagées**, jamais des boîtes personnelles |
+| Personnaliser son espace | nom, logo, design, icônes et blocs de la vue d'ensemble. Coupée, l'espace reprend son apparence d'origine ; les choix du client sont gardés |
 
 Une permission retirée ou un accès coupé s'applique à la requête suivante.
+
+## Personnalisation
+
+Page « Personnaliser ». Les choix sont gardés avec l'accès (`ClientAccess.look`), donc
+les mêmes sur tous les appareils du client. Clair ou sombre, taille du texte et aides à
+la lecture restent propres à chaque appareil.
+
+- **Nom et logo** remplacent ceux du partenaire en haut du menu ; le nom du partenaire
+  passe à côté du contact. Avant la connexion, la page reste au nom du partenaire.
+- **Vue d'ensemble** : blocs à afficher, masquer et déplacer. Un bloc que la permission
+  ne couvre pas n'est jamais proposé.
+- **Logo** : réduit et converti en PNG par le navigateur. Le serveur n'accepte qu'un PNG
+  de 200 Ko et 600 pixels de côté au plus, et ne le sert qu'à ce client.
 
 ## Ce que disent les chiffres
 

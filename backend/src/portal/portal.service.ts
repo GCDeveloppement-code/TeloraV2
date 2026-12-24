@@ -5,6 +5,7 @@ import { ConfigService } from '../config/config.service';
 import { ForwardsService } from '../ops/forwards.service';
 import { OpsService } from '../ops/ops.service';
 import { byNumber, byPerson, filterCalls, heat, impersonal, lineOf, series, summary, tidyNum, toCallBack, toCsv, type Call, type Line, type LogQuery, type Period } from './metrics';
+import { LOOK0, cleanName, readLogo, readLook, type Look } from './look';
 import { dayKey, openState, today } from './open-state';
 import { PortalCallsService, TooMany } from './portal-calls.service';
 import { portalUser, type Perm, type PortalCtx } from './portal.types';
@@ -53,10 +54,45 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
 
   // ---------- accueil ----------
   async home(p: PortalCtx) {
-    const me = { client: p.client.name, partner: p.client.partner, perms: p.perms, contact: p.contact };
+    const me = { client: p.client.name, partner: p.client.partner, perms: p.perms, contact: p.contact, look: p.perms.look ? p.look : LOOK0 };
     const [state, closures] = await Promise.all([this.state(p).catch((e) => { this.log.warn(`${p.client.id} : ${e.message}`); return { error: DOWN }; }), p.perms.exc ? this.planned(p.client.id) : []]);
     return { ...me, state, closures };
   }
+  // ---------- apparence choisie par le client ----------
+  setLook(p: PortalCtx, b: Omit<Look, 'logo'>) {
+    const { skin, ico, home } = b;
+    return this.keepLook(p, { skin, ico, name: cleanName(b.name), home });
+  }
+  resetLook(p: PortalCtx) { return this.keepLook(p, LOOK0, null); }
+  setLogo(p: PortalCtx, png: string | null) {
+    this.need(p, 'look');
+    const l = png === null ? null : readLogo(png);
+    if (png !== null && !l) throw no('Cette image ne convient pas. Essayez-en une autre.');
+    return this.keepLook(p, { logo: l?.key ?? null }, l?.data ?? null);
+  }
+  async logo(p: PortalCtx) {
+    const l = p.perms.look && p.look.logo ? await this.prisma.portalLogo.findUnique({ where: { accessId: p.accessId } }) : null;
+    if (!l) throw new NotFoundException();
+    return Buffer.from(l.data);
+  }
+  // `logo` absent : l'image ne change pas. L'accès est verrouillé puis relu : un nom et un logo
+  // envoyés en même temps ne s'effacent pas l'un l'autre.
+  private keepLook(p: PortalCtx, change: Partial<Look>, logo?: Buffer | null) {
+    this.need(p, 'look');
+    return this.safe(p, async () => {
+      const where = { accessId: p.accessId };
+      const [before, look] = await this.prisma.$transaction(async (tx) => {
+        const old = readLook((await tx.clientAccess.update({ where: { id: p.accessId }, data: { id: p.accessId } })).look), next = readLook({ ...old, ...change });
+        await tx.clientAccess.update({ where: { id: p.accessId }, data: { look: { ...next } } });
+        if (logo !== undefined) await tx.portalLogo.deleteMany({ where });
+        if (logo) await tx.portalLogo.create({ data: { ...where, data: new Uint8Array(logo) } });
+        return [old, next];
+      });
+      if (JSON.stringify(look) !== JSON.stringify(before)) await this.audit.log({ actorId: p.user.id, actorName: p.user.name, action: 'Apparence de l’espace client modifiée', target: p.client.name, clientId: p.client.id, ip: p.ip, before, after: look });
+      return { look };
+    });
+  }
+
   private async state(p: PortalCtx) {
     const [{ published: c }, closure] = await Promise.all([this.cfg.get(p.user, p.client.id), this.active(p.client.id)]);
     const h = c.hor.find((x) => x.id === c.plan.hor);

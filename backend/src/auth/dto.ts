@@ -13,10 +13,13 @@ export class AcceptDto extends InviteDto {
   @IsString() @Length(12, 200, { message: 'Le mot de passe doit faire au moins 12 caractères' }) password: string;
 }
 
+export const SKINS = ['braise', 'couleurs', 'contraste', 'classique', 'ocean', 'lagon', 'foret', 'amethyste', 'pivoine', 'ambre', 'aurore', 'ardoise'];
+export const ICOS = ['pastilles', 'relief', 'pleines', 'lucide'];
+
 // Affichage d'un compte : listes fermées, rien d'autre n'est gardé en base.
 export class DisplayDto {
-  @IsIn(['braise', 'couleurs', 'contraste', 'classique', 'ocean', 'lagon', 'foret', 'amethyste', 'pivoine', 'ambre', 'aurore', 'ardoise']) skin: string;
-  @IsIn(['pastilles', 'relief', 'pleines', 'lucide']) ico: string;
+  @IsIn(SKINS) skin: string;
+  @IsIn(ICOS) ico: string;
   @IsIn(['jour', 'nuit', 'auto']) mode: string;
   @IsIn([100, 112, 125]) txt: number;
   @IsIn(['std', 'lisible']) font: string;

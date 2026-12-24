@@ -3,14 +3,17 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2 } from '@/components/icons';
 import { api } from '@/lib/api';
+import type { Ico, Skin } from '@/lib/display';
 
 export const PERIODS = [['today', 'Aujourd’hui'], ['yesterday', 'Hier'], ['7d', '7 jours'], ['30d', '30 jours'], ['13w', '13 semaines']] as const;
 export type Period = (typeof PERIODS)[number][0];
 export type Line = { num: string; label: string };
 export type Closure = { id: string; label: string; from: string; to: string; now: boolean };
 export type State = { open: boolean; line: string; byClosure: boolean; ifClosed: string | null; can: boolean };
-export type Perm = 'stats' | 'log' | 'people' | 'miss' | 'open' | 'exc' | 'fwd' | 'vm';
-export type HomeData = { client: string; partner: { name: string; color: string }; perms: Record<Perm, boolean>; contact: { email: string | null; phone: string | null }; state: State | { error: string } | null; closures: Closure[] };
+export type Perm = 'stats' | 'log' | 'people' | 'miss' | 'open' | 'exc' | 'fwd' | 'vm' | 'look';
+export type Block = 'tiles' | 'more' | 'chart' | 'heat' | 'back' | 'numbers' | 'queues' | 'team';
+export type Look = { skin: Skin; ico: Ico; name: string; home: Block[]; logo: string | null };
+export type HomeData = { client: string; partner: { name: string; color: string }; perms: Record<Perm, boolean>; contact: { email: string | null; phone: string | null }; state: State | { error: string } | null; closures: Closure[]; look: Look };
 
 export const Say = createContext<{ say: (t: string) => void; fail: (e: any) => void }>({ say: () => {}, fail: () => {} });
 export const PARIS = { timeZone: 'Europe/Paris' } as const;

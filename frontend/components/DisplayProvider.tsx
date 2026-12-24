@@ -37,11 +37,12 @@ export function DisplayProvider({ initial, children }: { initial: Initial; child
 
   const apply = useCallback((n: Display, fade: boolean) => {
     cur.current = n;
-    const doc = document as Document & { startViewTransition?: (f: () => void) => unknown };
-    if (fade && !n.calm && doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(() => setD(n)));
+    const doc = document as Document & { startViewTransition?: (f: () => void) => { ready?: Promise<unknown> } };
+    if (fade && !n.calm && doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(() => setD(n))).ready?.catch(() => { /* un autre choix a suivi */ });
     else setD(n);
   }, []);
   const set = useCallback((p: Partial<Display>) => {
+    if ((Object.keys(p) as (keyof Display)[]).every((k) => cur.current[k] === p[k])) return;
     const n = { ...cur.current, ...p };
     apply(n, 'skin' in p || 'mode' in p);
     if (!account.current) return;

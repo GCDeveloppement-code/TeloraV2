@@ -274,12 +274,22 @@ model ClientAccess {
   // Qui le client contacte pour le reste.
   contactEmail   String?
   contactPhone   String?
+  // Ce que le client a choisi pour son espace (src/portal/look.ts). Null : apparence d'origine.
+  look           Json?
+  logo           PortalLogo?
   failedLogins   Int                   @default(0)
   lockedUntil    DateTime?
   createdAt      DateTime              @default(now())
   createdBy      String
   lastLoginAt    DateTime?
   sessions       ClientAccessSession[]
+}
+
+// Logo du client, à part : l'accès est relu à chaque requête, pas l'image.
+model PortalLogo {
+  accessId String       @id
+  access   ClientAccess @relation(fields: [accessId], references: [id], onDelete: Cascade)
+  data     Bytes
 }
 
 // Session de l'espace client, séparée de celles de Telora (autre cookie, autre table).

@@ -220,3 +220,54 @@ test('messages : boîtes partagées seulement ; appels manqués', async () => {
   assert.equal((await x.portal.deleteMessage(p, 8, 'm1')).boxes[1].messages.length, 1);
   assert.deepEqual((await x.portal.missed(p)).calls.map((c) => [c.num, c.times, c.voicemail]), [['0611223344', 1, false]]);
 });
+
+// Le plus petit PNG possible : signature, IHDR (largeur, hauteur), le reste ne compte pas ici.
+const png = (w, h, more = 0) => { const b = Buffer.alloc(60 + more); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b.toString('base64'); };
+
+test('apparence : gardée avec l’accès, propre à chaque client, tracée une seule fois', async () => {
+  const x = setup(), a = await enter(x), b = await enter(x, 'cB'), re = () => x.access.session(a.cookie, '');
+  assert.deepEqual((await x.portal.home(a.p)).look, { skin: 'braise', ico: 'pastilles', name: '', home: ['tiles', 'more', 'chart', 'heat', 'back'], logo: null });
+  await x.portal.setLook(a.p, { skin: 'ocean', ico: 'lucide', name: '  Les \u0000 Arcades\n', home: ['back', 'tiles'] });
+  const { look } = await x.portal.home(await re());
+  assert.deepEqual(look, { skin: 'ocean', ico: 'lucide', name: 'Les Arcades', home: ['back', 'tiles'], logo: null });
+  assert.equal((await x.portal.home(b.p)).look.skin, 'braise', 'l’autre client garde la sienne');
+  const n = () => x.logs.filter((l) => l.action.startsWith('Apparence')).length;
+  assert.equal(n(), 1);
+  await x.portal.setLook(await re(), look); assert.equal(n(), 1, 'rien n’a changé : rien au journal');
+});
+
+test('logo : PNG de taille raisonnable seulement, invisible des autres clients', async () => {
+  const x = setup(), a = await enter(x), b = await enter(x, 'cB'), re = () => x.access.session(a.cookie, '');
+  for (const bad of ['', 'pas une image', Buffer.from('<svg onload="alert(1)"/>'.repeat(5)).toString('base64'), png(5000, 20), png(0, 10), png(20, 20, 210 * 1024)]) assert.throws(() => x.portal.setLogo(a.p, bad), status(400));
+  await x.portal.setLogo(a.p, png(200, 80));
+  assert.match((await re()).look.logo, /^[0-9a-f]{16}$/);
+  assert.equal((await x.portal.logo(await re())).readUInt32BE(16), 200);
+  await assert.rejects(x.portal.logo(b.p), status(404));
+  await x.portal.setLogo(await re(), png(100, 50)); assert.equal(x.db.T.portalLogo.length, 1, 'l’ancien logo est remplacé');
+  await x.portal.setLook(await re(), { skin: 'lagon', ico: 'relief', name: '', home: [] });
+  assert.ok((await re()).look.logo, 'changer les couleurs garde le logo');
+  const old = await re(); // deux envois partis ensemble, avec le même état de départ
+  await x.portal.setLook(old, { ...old.look, name: 'Ensemble' }); await x.portal.setLogo(old, png(30, 30));
+  assert.equal((await re()).look.name, 'Ensemble', 'le logo n’efface pas le nom');
+  await x.portal.resetLook(await re());
+  assert.equal(x.db.T.portalLogo.length, 0); assert.equal((await re()).look.skin, 'braise');
+});
+
+test('personnalisation coupée : apparence d’origine, aucun changement possible', async () => {
+  const x = setup(), a = await enter(x), re = () => x.access.session(a.cookie, '');
+  await x.portal.setLook(a.p, { skin: 'ocean', ico: 'lucide', name: 'Nous', home: ['tiles'] });
+  await x.portal.setLogo(await re(), png(200, 80));
+  await x.access.save(GC, 'cA', { perms: { ...ALL_PERMS, look: false } }, '');
+  const p = await re();
+  assert.equal((await x.portal.home(p)).look.skin, 'braise');
+  await assert.rejects(x.portal.logo(p), status(404));
+  for (const f of [() => x.portal.setLook(p, p.look), () => x.portal.resetLook(p), () => x.portal.setLogo(p, png(9, 9)), () => x.portal.setLogo(p, null)]) assert.throws(f, status(403));
+  await x.access.save(GC, 'cA', { perms: ALL_PERMS }, '');
+  assert.equal((await x.portal.home(await re())).look.name, 'Nous', 'rendue, elle retrouve ses choix');
+});
+
+test('apparence : une valeur retirée depuis revient à celle d’origine', () => {
+  const { readLook, LOOK0 } = require('../dist/portal/look.js');
+  assert.deepEqual(readLook(null), LOOK0);
+  assert.deepEqual(readLook({ skin: 'disparu', ico: 3, name: {}, home: ['chart', 'x', 'chart'], logo: 1 }), { ...LOOK0, home: ['chart'] });
+});
