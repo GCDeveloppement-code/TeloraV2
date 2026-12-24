@@ -8,7 +8,7 @@ export function Panne({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => { if (!reloadStale(error)) setShow(true); }, [error]);
   if (!show) return null;
   return (
-    <main role="alert" style={{ maxWidth: 560, margin: '18vh auto 0', padding: 24, lineHeight: 1.5 }}>
+    <main role="alert" style={{ maxWidth: 560, margin: '0 auto', padding: '18vh 24px 24px', lineHeight: 1.5 }}>
       <h1 style={{ fontSize: 24, margin: '0 0 8px' }}>Cette page a rencontré un problème</h1>
       <p style={{ margin: '0 0 18px' }}>Recharge-la pour continuer. Si le problème revient, transmets le détail ci-dessous.</p>
       <button className="btn pri" style={{ minHeight: 44, padding: '0 18px' }} onClick={() => location.reload()}>Recharger la page</button>
