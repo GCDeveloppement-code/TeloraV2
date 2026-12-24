@@ -62,3 +62,13 @@
 .app.app .body:has(.sx-main),.app.app .cb2:has(.sx-main){padding-bottom:18px}
 /* Touches sur un petit portable : l'écran du poste rétrécit avant les noms. */
 @media (min-width:761px) and (max-width:1500px){.app.app .fam-sides .fkbody{grid-template-columns:minmax(0,1fr) minmax(180px,220px) minmax(0,1fr);gap:12px;padding:14px}}
+
+/* Admin. */
+.app.app .adlk{display:grid;gap:18px;align-items:start}
+/* Grand écran : les réglages sur deux colonnes, les liaisons côte à côte, plus de vide à droite. */
+@media (min-width:1500px){
+  .app.app .adb.ad2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:44px;align-items:stretch}
+  .app.app .adb.ad2>.adr{align-content:center}.app.app .adb.ad2>.adr.wide{align-content:start}.app.app .adb.ad2>.adr:nth-last-child(2):nth-child(odd){border-bottom:0}
+  .app.app .adb.ad2>:is(.adbh,:only-child){grid-column:1/-1}
+  .app.app .adlk{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

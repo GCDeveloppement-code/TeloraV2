@@ -70,12 +70,3 @@
 .app .muo li+li:has(b:not(:empty)){border-top:1px solid var(--line)}.app .muo li:has(b:empty){padding-top:0}.app .muo b{font-size:13.5px;font-weight:650;line-height:1.67}.app .muo span{overflow-wrap:anywhere;max-width:72ch}
 .app .mun{padding:12px 24px 20px}
 @media (max-width:760px){.app .muh{padding:18px}.app .muo li{grid-template-columns:minmax(0,1fr)}.app .muc{grid-template-columns:minmax(0,1fr) auto}.app .muc span{grid-column:1/-1}.app .much,.app .muo{padding-left:18px;padding-right:18px}}
-
-.app .adlk{display:grid;gap:18px;align-items:start}
-/* Grand écran : les réglages sur deux colonnes, les liaisons côte à côte, plus de vide à droite. */
-@media (min-width:1500px){
-  .app .adb.ad2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:44px;align-items:stretch}
-  .app .adb.ad2>.adr{align-content:center}.app .adb.ad2>.adr.wide{align-content:start}.app .adb.ad2>.adr:nth-last-child(2):nth-child(odd){border-bottom:0}
-  .app .adb.ad2>:is(.adbh,:only-child){grid-column:1/-1}
-  .app .adlk{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
