@@ -48,7 +48,22 @@ jobs:
         run: |
           test -n "$KEY" && test -n "$KNOWN" || { echo "Secrets DEPLOY_SSH_KEY et DEPLOY_KNOWN_HOSTS manquants (voir docs/cicd.md)"; exit 1; }
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          # Une clé copiée depuis un terminal perd souvent ses retours à la ligne ou gagne des
+          # espaces : on la remet en forme. Rien d'elle n'est affiché, seulement ce qui cloche.
+          python3 - <<'PY' > ~/.ssh/deploy
+          import os, re, sys
+          k = os.environ['KEY']
+          m = re.search(r'BEGIN OPENSSH PRIVATE KEY-+(.*?)-+END', k, re.S)
+          c = re.sub(r'[^A-Za-z0-9+/=]', '', m.group(1) if m else re.sub(r'-+[A-Z ]*-+', '', k))
+          c = c[max(c.find('b3BlbnNzaC1rZXktdjE'), 0):]
+          if not m: print('La ligne BEGIN ou END de la clé manque.', file=sys.stderr)
+          if not c.startswith('b3BlbnNzaC1rZXktdjE'): print('Ceci ne ressemble pas à la clé affichée par setup-cicd.sh (la clé publique, peut-être ?).', file=sys.stderr)
+          print(f'Clé reçue : {len(c)} caractères utiles (356 attendus).', file=sys.stderr)
+          print('-----BEGIN OPENSSH PRIVATE KEY-----', *re.findall('.{1,70}', c), '-----END OPENSSH PRIVATE KEY-----', sep='\n')
+          PY
+          chmod 600 ~/.ssh/deploy
+          ssh-keygen -y -P '' -f ~/.ssh/deploy >/dev/null 2>&1 || { echo "Clé DEPLOY_SSH_KEY illisible : relancer setup-cicd.sh sur le serveur et recopier tout le bloc (docs/cicd.md)"; exit 1; }
+          echo "Empreinte : $(ssh-keygen -y -P '' -f ~/.ssh/deploy | ssh-keygen -lf -)"
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
       - name: Déployer
         env:

@@ -53,17 +53,22 @@ Sur le serveur, en root, dans `/opt/telora/app` (après avoir récupéré cette 
 sudo bash deploy/setup-cicd.sh 57.129.161.129 715
 ```
 
-Le script affiche 4 secrets. Dans GitHub : dépôt > Settings > Environments > créer
-`production`, puis ajouter dans ses « Environment secrets » : `DEPLOY_HOST`, `DEPLOY_PORT`,
-`DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY`. La clé privée n'est gardée nulle part sur le
-serveur. Relancer le script plus tard change la clé (rotation) : il faut alors
-remettre `DEPLOY_SSH_KEY` dans GitHub.
+Puis, depuis le PC (avec `gh` connecté à GitHub) :
+
+```bash
+bash deploy/nouvelle-cle.sh
+```
+
+Il crée une clé neuve, l'essaie et remplit les 4 secrets du dépôt (`DEPLOY_HOST`,
+`DEPLOY_PORT`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY`, dans Settings > Secrets and variables >
+Actions). La clé privée n'est jamais affichée. Le relancer remplace la clé : à faire
+dès qu'une clé a pu être vue.
 
 Conseillé dans GitHub :
 
 - Settings > Branches : protéger `develop` (pull request obligatoire, CI verte
   obligatoire). C'est ce qui empêche un push direct d'arriver sur le serveur.
-- Environment `production` : « Required reviewers » si chaque déploiement doit être validé
+- Settings > Environments, `production` : « Required reviewers » si chaque déploiement doit être validé
   par quelqu'un.
 
 ### Annonce sur Discord

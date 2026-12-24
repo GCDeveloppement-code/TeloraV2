@@ -6,6 +6,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
 import { AdminService } from './admin.service';
 import { WazoAdminService } from './wazo-admin.service';
+import { WazoUpdateService } from './wazo-update.service';
 
 const CODE = { message: 'Code à 6 chiffres attendu' };
 class SaveDto {
@@ -24,7 +25,7 @@ class TestDto { @IsIn(['rps', 'synapse', 'discord']) what: 'rps' | 'synapse' | '
 // Page Admin : réservée aux équipes GC (contrôlé dans chaque service), tout est tracé.
 @Controller('admin')
 export class AdminController {
-  constructor(private admin: AdminService, private wz: WazoAdminService) {}
+  constructor(private admin: AdminService, private wz: WazoAdminService, private upd: WazoUpdateService) {}
   private ip = (r: Request) => r.ip ?? '';
 
   @Get('settings') read(@CurrentUser() u: AuthUser) { return this.admin.read(u); }
@@ -35,6 +36,10 @@ export class AdminController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('test') @HttpCode(200) test(@CurrentUser() u: AuthUser, @Body() b: TestDto) { return this.admin.test(u, b.what); }
   @Get('state') state(@CurrentUser() u: AuthUser) { return this.admin.state(u); }
+
+  @Get('update') update(@CurrentUser() u: AuthUser) { return this.upd.view(u); }
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('update') @HttpCode(200) checkUpdate(@CurrentUser() u: AuthUser) { return this.upd.checkNow(u); }
 
   @Get('codes') codes(@CurrentUser() u: AuthUser) { return this.wz.codes(u); }
   @Put('codes/:id') setCode(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() b: FeatureDto, @Req() r: Request) { return this.wz.setCode(u, id, b, this.ip(r)); }
