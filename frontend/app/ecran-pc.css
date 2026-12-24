@@ -74,9 +74,9 @@
 }
 /* Modèles d'installation : rôles, groupes, messageries et touches côte à côte. */
 @media (min-width:1500px){
-  .app.app .lp.narrow .llist{width:320px}
+  .app.app.app .lp.narrow .llist{width:320px}
   .app.app .tpe section:is(:has(>.tpb+.tpb),:has(>.tpg+.tpg)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
   .app.app .tpe section:is(:has(>.tpb+.tpb),:has(>.tpg+.tpg))>*{margin:0}.app.app .tpe section:is(:has(>.tpb+.tpb),:has(>.tpg+.tpg))>h3{grid-column:1/-1}
-  .app.app .tpe .tpb+.tpb,.app.app .tpe .tpb:has(+.tpb){grid-template-columns:repeat(3,minmax(0,1fr))}
   .app.app .tpe .tpq{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
 }
+@media (min-width:1800px){.app.app .tpe .tpb+.tpb,.app.app .tpe .tpb:has(+.tpb){grid-template-columns:repeat(3,minmax(0,1fr))}}
