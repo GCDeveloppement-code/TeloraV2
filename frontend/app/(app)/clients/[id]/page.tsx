@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, GitFork, Home, Loader2, Lock, Pencil, Phone,
   RefreshCw, RotateCcw, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
-  PackagePlus,
+  Layers, PackagePlus, Save,
 } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
@@ -16,6 +16,7 @@ import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPa
 import { SubTabs, UserBlock } from '@/components/RailParts';
 import { useMe, type Partner } from '@/components/Shell';
 import { ClientForm } from '@/components/directory/forms';
+import { ApplyTemplate, SaveTemplate, TemplateTodo, useTemplates } from '@/components/templates/TemplateSheets';
 import { Lockup, WazoPill } from '@/components/Brand';
 import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
@@ -44,7 +45,7 @@ const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
-interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null; defaults: any }
+interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[]; interrupted?: boolean; undo?: boolean }[]; draftNotes?: string[]; closure: any | null; defaults: any }
 type Ic = React.ComponentType<{ size?: number }>;
 
 // Navigation : 8 entrées, rangées par ce que l'on configure. Chaque sous-partie dit si elle part
@@ -74,6 +75,7 @@ const SEC = Object.fromEntries(GR.flatMap(([, it]) => it.flatMap(([k, , , subs])
 
 function ClientView({ id }: { id: string }) {
   const me = useMe();
+  const { data: tpls } = useTemplates(me?.kind === 'GC');
   const { night } = useTheme();
   // Lectures en cache : une fiche déjà ouverte (ou lue d'avance au survol dans
   // l'accueil) s'affiche tout de suite, puis se met à jour en arrière-plan.
@@ -131,6 +133,10 @@ function ClientView({ id }: { id: string }) {
   const openPal = useCallback(() => setPal(true), []);
   useCmdK(openPal);
   const saveT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Modèles d'installation (équipes GC) : volet ouvert, avec le modèle déjà choisi depuis un client vide.
+  const [tpl, setTpl] = useState<{ k: 'apply' | 'save'; first?: string } | null>(null);
+  // Le serveur part du brouillon enregistré : les derniers changements y sont envoyés d'abord.
+  const flush = async () => { if (!saveT.current) return; clearTimeout(saveT.current); saveT.current = null; await api(`/clients/${id}/draft`, { method: 'PUT', body: { data: s.draft } }); };
 
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); }, []);
   // Téléphone : l'entrée active du menu horizontal reste visible.
@@ -138,6 +144,14 @@ function ClientView({ id }: { id: string }) {
     const r = document.querySelector<HTMLElement>('.rail'); const m = r?.querySelector<HTMLElement>('.mi.on');
     if (r && m && r.scrollWidth > r.clientWidth) r.scrollTo({ left: r.scrollLeft + m.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - m.offsetWidth) / 2, behavior: 'smooth' });
   }, [s.tab]);
+  // Arrivée depuis la vue du parc (?poste=<équipement>) : ouvre l'écran Postes sur ce poste, une seule fois.
+  useEffect(() => {
+    const dev = postes && new URLSearchParams(window.location.search).get('poste');
+    if (!dev) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const p = postes.find((x) => x.deviceId === dev);
+    if (p) { setState({ tab: 'postes' }); setSel0(p); }
+  }, [postes, setState]);
   useEffect(() => { if (postes) setSel0((x) => (x ? postes.find((y) => y.lineId === x.lineId) ?? null : null)); }, [postes]);
   // `keep` : au premier chargement, ne pas écraser un brouillon déjà touché
   // pendant que la version en cache était affichée.
@@ -157,7 +171,7 @@ function ClientView({ id }: { id: string }) {
       see: () => { const p = postes?.find((x) => x.ext === u.ext); if (p) { setState({ tab: 'postes' }); setSel(p); } } }));
     const persist = (d: any) => {
       if (saveT.current) clearTimeout(saveT.current);
-      saveT.current = setTimeout(() => api(`/clients/${id}/draft`, { method: 'PUT', body: { data: d } }).catch((e) => say(`Brouillon non enregistré : ${e.message}`)), 600);
+      saveT.current = setTimeout(() => { saveT.current = null; api(`/clients/${id}/draft`, { method: 'PUT', body: { data: d } }).catch((e) => say(`Brouillon non enregistré : ${e.message}`)); }, 600);
     };
     const publish = async (changes: { s: string; l: string }[]) => {
       if (saveT.current) { clearTimeout(saveT.current); saveT.current = null; }
@@ -176,10 +190,23 @@ function ClientView({ id }: { id: string }) {
     };
     return {
       cv: { id, name: c.name, num: c.mainNumber ?? '' }, U, wz: { q: { agents: [], calls: [] } }, PUBC,
-      versions: cfg.versions.map((v) => ({ id: v.id, t: new Date(v.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), n: v.changes.length, diff: v.changes, who: v.actorName })),
+      versions: cfg.versions.map((v) => ({ id: v.id, t: new Date(v.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), n: v.changes.length, diff: v.changes, who: v.actorName, cut: !!v.interrupted, undo: !!v.undo })),
       closure: cfg.closure, defaults: cfg.defaults, persist, publish, say, log: () => undefined,
       discard: () => api(`/clients/${id}/draft`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Brouillon abandonné, retour à la version publiée'); }).catch((e) => say(e.message)),
-      restore: (vid: string) => api(`/clients/${id}/versions/${vid}/restore`, { method: 'POST', body: {} }).then(() => { loadCfg(); loadLogs(); say('Version remise dans le brouillon, publie pour l’appliquer'); }).catch((e) => say(e.message)),
+      restore: async (vid: string, undo: boolean) => {
+        // Un enregistrement en attente écraserait la version remise dans le brouillon.
+        if (saveT.current) { clearTimeout(saveT.current); saveT.current = null; }
+        setState({ vask: null, vbusy: true });
+        try {
+          const r = await api<{ nothing: boolean }>(`/clients/${id}/versions/${vid}/restore`, { method: 'POST', body: { undo } });
+          await loadCfg(); loadLogs();
+          setState({ undo: null, ed: null, pubErr: '', pbOpen: false });
+          // La barre du brouillon entre en glissant : la liste s'accroche à elle une fois en place.
+          if (!r.nothing) setTimeout(() => setState({ pbOpen: true }), 600);
+          say(r.nothing ? 'Le client est déjà dans cet état' : 'Remis dans le brouillon, publie pour l’appliquer');
+        } catch (e: any) { say(`Échec : ${e.message}`); }
+        setState({ vbusy: false });
+      },
       close: (until: string, sound: string, dest?: { t: string; id: string } | null) => api(`/clients/${id}/closure`, { method: 'POST', body: { until, sound: sound || undefined, dest: dest || undefined } }).then(() => { loadCfg(); loadLogs(); say('Fermé : les appels suivent la branche « Fermé »'); }).catch((e) => say(`Échec : ${e.message}`)),
       reopen: () => api(`/clients/${id}/closure`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Rouvert : le plan d’appel suit à nouveau les horaires'); }).catch((e) => say(`Échec : ${e.message}`)),
       pickSound: (sid: string | null) => setState({ tab: 'snd', up: { kind: 'ann', name: '', replace: sid }, ed: null }),
@@ -221,6 +248,14 @@ function ClientView({ id }: { id: string }) {
 
   const tab = s.tab as string;
   const isGc = me.kind === 'GC';
+  const D = s.draft ?? cfg?.published;
+  const empty = !!D && !D.users.some((u: any) => !D.hid.includes(u.key)) && ![D.xu, D.grp, D.files, D.svi].some((l) => l.length) && !D.plan.open;
+  const known = D ? [...D.users.filter((u: any) => !D.hid.includes(u.key)).map((u: any) => ({ key: u.key, who: D.uo[u.key]?.who ?? u.who, ext: D.uo[u.key]?.ext ?? u.ext })), ...D.xu.filter((x: any) => !D.users.some((u: any) => u.key === x.key))] : [];
+  const applied = async (name: string) => {
+    const prev = JSON.parse(JSON.stringify(D)); setTpl(null); await loadCfg(); loadLogs(); say(`Modèle « ${name} » dans le brouillon`);
+    setState((st: any) => ({ undo: { d: prev, l: `Modèle ${name}`, n: (st.undo?.n || 0) + 1, cid: id }, undoT: Date.now() })); setTimeout(() => setState((st: any) => (st.undo && Date.now() - (st.undoT || 0) > 6500 ? { undo: null } : null)), 7000);
+  };
+  const todoDone = (i: number) => { const d = JSON.parse(JSON.stringify(s.draft)); d.tpl.todo.splice(i, 1); env?.persist(d); setState({ draft: d }); };
   const menu = grFor(isGc), entries = menu.flatMap(([, it]) => it);
   const G = entries.find((g) => g[3].some((x) => x[0] === tab)) ?? entries[0];
   const sub = G[3].find((x) => x[0] === tab) ?? G[3][0];
@@ -252,6 +287,7 @@ function ClientView({ id }: { id: string }) {
   const palItems: CmdItem[] = [
     ...menu.flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
     ...(postes ?? []).map((p) => ({ kind: 'Poste', t: `${p.ext} ${p.who}`, s: [p.model, p.mac].filter(Boolean).join(' · '), go: () => { go('postes'); setSel(p); } })),
+    { kind: 'Page', t: 'Parc', s: 'Postes en panne chez tous les clients', go: () => router.push('/parc') },
     { kind: 'Page', t: 'Affichage', s: 'Design, icônes, lecture', go: () => router.push('/affichage') },
     ...(others ?? []).filter((o) => o.id !== id).map((o) => ({ kind: 'Client', t: o.name, s: `${o.partner.name}, ${o.city}`, go: () => router.push(`/clients/${o.id}`) })),
   ];
@@ -300,10 +336,17 @@ function ClientView({ id }: { id: string }) {
         {c?.synapseImport && c.synapseImport.warnings?.length > 0 && cfg?.draftBy === 'Synapse' && (
           <details className="syni"><summary><ExternalLink size={15} /><b>Importé de Synapse</b>{c.synapseImport.warnings.length} point{c.synapseImport.warnings.length > 1 ? 's' : ''} à reprendre avant de publier<ChevronRight size={14} className="chv2" /></summary>
             <ul>{c.synapseImport.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>)}
+        {tpl && c && D && <Sheet title={tpl.k === 'apply' ? 'Partir d’un modèle' : 'Enregistrer comme modèle'} width={680} onClose={() => setTpl(null)}>
+          {tpl.k === 'apply' ? <ApplyTemplate id={id} known={known} empty={empty} first={tpl.first} before={flush} onCancel={() => setTpl(null)} onDone={applied} />
+            : <SaveTemplate id={id} name={c.name} before={flush} onCancel={() => setTpl(null)} onDone={(n) => { setTpl(null); say(`Modèle « ${n} » enregistré`); }} />}</Sheet>}
         {c?.internalNote && <div className="notei"><Lock size={16} /><b>Note interne GC</b>{c.internalNote}</div>}
 
         <div className="cb2">
+          {(cfg?.draftNotes?.length ?? 0) > 0 && SX?.pb.n > 0 && (
+            <details className="syni" open><summary><RotateCcw size={15} /><b>Retour à une version</b>{cfg!.draftNotes!.length} point{cfg!.draftNotes!.length > 1 ? 's' : ''} à connaître<ChevronRight size={14} className="chv2" /></summary>
+              <ul>{cfg!.draftNotes!.map((w, i) => <li key={i}>{w}</li>)}</ul></details>)}
           {SX && <TopBarsView V={V} />}
+          {isGc && s.draft?.tpl?.todo?.length > 0 && <TemplateTodo tpl={s.draft.tpl} done={todoDone} />}
           {err && !c && <p className="err">{err}</p>}
           {G[3].length > 1 && <SubTabs items={G[3].map((x) => x[0])} cur={tab} onPick={go} render={(t) => { const x = G[3].find((y) => y[0] === t)!; return <>{x[1]}{BETA.has(t) && <span className="beta">BETA</span>}{x[2] && <Mode k={x[2]} short />}</>; }} />}
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
@@ -319,6 +362,7 @@ function ClientView({ id }: { id: string }) {
             {needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
 
             {tab === 'ov' && SX && (<>
+              {isGc && empty && !!tpls?.length && <div className="tpv"><b>Partir d’un modèle</b>{tpls.map((t) => <button key={t.id} className="btn" onClick={() => setTpl({ k: 'apply', first: t.id })}>{t.l}</button>)}</div>}
               <div className="ovg stg">
                 <button className="ovc" onClick={() => go('postes')}><span className="ovk"><Phone size={15} />Postes enregistrés</span><b className="num">{postes ? `${reg} / ${total}` : '…'}</b><span className="ovs">{(() => { const n = (postes ?? []).filter((p) => syncIsProblem(p.sync)).length, w = (postes ?? []).filter((p) => p.sync?.state === 'envoye').length;
                   return n ? `${n} poste${n > 1 ? 's' : ''} pas à jour` : w ? `${w} envoi${w > 1 ? 's' : ''} en cours` : 'Voir les postes'; })()} <ChevronRight size={13} /></span></button>
@@ -338,6 +382,7 @@ function ClientView({ id }: { id: string }) {
                 <button className="btn" onClick={() => go('hor')}><Clock size={15} />Changer les horaires</button>
                 <button className="btn" onClick={() => go('vm')}><Voicemail size={15} />Régler une messagerie</button>
                 {SX.cl.off ? <button className="btn clbtn" onClick={SX.cl.toggle}><Lock size={14} />Fermer maintenant</button> : <button className="btn" onClick={SX.cl.reopen}><RefreshCw size={14} />Rouvrir maintenant</button>}
+                {isGc && !empty && <><button className="btn" onClick={() => setTpl({ k: 'apply' })}><Layers size={15} />Partir d’un modèle</button><button className="btn" onClick={() => setTpl({ k: 'save' })}><Save size={15} />Enregistrer comme modèle</button></>}
               </div>
             </>)}
 
@@ -403,11 +448,19 @@ function ClientView({ id }: { id: string }) {
                 const cur = SX.vers.find((v: any) => v.id === s.vsel) ?? SX.vers[0];
                 const first = cur === SX.vers[0];
                 return <LP panelKey={cur.id}
-                  list={SX.vers.map((v: any, i: number) => <LRow key={v.id} i={i} on={v.id === cur.id} onClick={() => setState({ vsel: v.id })} icon={<RotateCcw size={17} />} title={v.what} sub={`${v.who} · ${v.diff.length} changement${v.diff.length > 1 ? 's' : ''}`} mono={v.t} dot={i === 0 ? 'ok' : ''} />)}
+                  list={SX.vers.map((v: any, i: number) => <LRow key={v.id} i={i} on={v.id === cur.id} onClick={() => setState({ vsel: v.id, vask: null })} icon={<RotateCcw size={17} />} title={v.what} sub={v.who} mono={v.t} dot={v.cut ? 'fail' : i === 0 ? 'ok' : ''} />)}
                   panel={<>
                     <LHead big={<span className="lic big"><RotateCcw size={21} /></span>} kind={`${cur.t} · ${cur.who}`} title={cur.what}
-                      state={first ? <span className="chip">Version actuelle</span> : <button className="btn pri vrb" onClick={cur.restore}><RotateCcw size={14} />Restaurer</button>} />
-                    <div className="lbody"><LSec wide label="Ce qui a changé"><div className="diffs">{cur.diff.map((d: any, j: number) => <span key={j} className={`df ${d.cls}`}><b className="mono">{d.s}</b>{d.l}</span>)}</div></LSec></div>
+                      state={first && !cur.cut ? <span className="chip">Version actuelle</span> : undefined} />
+                    <div className="lbody"><LSec wide><div className="vback">
+                      {s.vask === cur.id ? <>
+                        <p role="alert">Le brouillon en cours ({SX.pb.n} changement{SX.pb.n > 1 ? 's' : ''}) sera remplacé.</p>
+                        <button className="btn pri" onClick={cur.back}><RotateCcw size={14} />Remplacer le brouillon</button>
+                        <button className="btn" onClick={() => setState({ vask: null })}>Garder le brouillon</button>
+                      </> : <button className="btn pri" disabled={!!s.vbusy || !!s.pubing || ((first || cur.cut) && !cur.undo)} onClick={() => (SX.pb.n > 0 ? setState({ vask: cur.id }) : cur.back())}
+                        title={(first || cur.cut) && !cur.undo ? 'L’état d’avant cette publication n’a pas été gardé' : undefined}>
+                        {s.vbusy ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={14} /></span> : <RotateCcw size={14} />}{first ? 'Annuler cette publication' : cur.cut ? 'Revenir juste avant' : 'Revenir à cette version'}</button>}
+                    </div></LSec><LSec wide label="Ce qui a changé"><div className="diffs">{cur.diff.map((d: any, j: number) => <span key={j} className={`df ${d.cls}`}><b className="mono">{d.s}</b>{d.l}</span>)}</div></LSec></div>
                   </>} />;
               })()}
             </>)}

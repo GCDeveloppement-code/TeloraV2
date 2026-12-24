@@ -10,8 +10,9 @@ import { emergencyExtens } from '../common/emergency';
 import { callDefaults } from './call-defaults';
 import { toAsteriskWav } from './audio';
 import { userFieldErrors } from './user-fields';
+import { restoreDraft } from './restore';
 import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds, settleDraft } from './wazo-config';
-import { type ClosureNow, withoutAdded } from './periods';
+import { type ClosureNow, same, withoutAdded } from './periods';
 
 // Accès typé aux tables ajoutées par la migration 0002 (le client Prisma est
 // régénéré à la construction de l'image).
@@ -40,12 +41,15 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
 
   async get(user: AuthUser, id: string) {
     const { c, cfg } = await this.published(user, id);
-    const [draft, versions, closure] = await Promise.all([
+    const [draft, versions, kept, closure] = await Promise.all([
       this.db.configDraft.findUnique({ where: { clientId: c.id } }),
-      this.db.configVersion.findMany({ where: { clientId: c.id }, orderBy: { at: 'desc' }, take: 30, select: { id: true, at: true, actorName: true, changes: true } }),
+      this.db.configVersion.findMany({ where: { clientId: c.id }, orderBy: { at: 'desc' }, take: 30, select: { id: true, at: true, actorName: true, changes: true, interrupted: true } }),
+      this.db.configVersion.findMany({ where: { clientId: c.id, before: { not: Prisma.DbNull } }, orderBy: { at: 'desc' }, take: 30, select: { id: true } }),
       this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null }, orderBy: { startedAt: 'desc' } }),
     ]);
-    return { published: cfg, draft: draft?.data ? settleDraft(draft.data as unknown as Config, cfg) : null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, versions, defaults: callDefaults((c as any).meta?.numbering ?? null),
+    return { published: cfg, draft: draft?.data ? settleDraft(draft.data as unknown as Config, cfg) : null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, draftNotes: (draft?.notes ?? []) as string[],
+      // undo : l'état d'avant cette publication est connu, on peut l'annuler.
+      versions: versions.map((v: any, i: number) => ({ ...v, undo: kept.some((k: any) => k.id === v.id) || (!v.interrupted && !!versions[i + 1] && !versions[i + 1].interrupted) })), defaults: callDefaults((c as any).meta?.numbering ?? null),
       closure: closure ? { at: closure.startedAt, untilLabel: closure.untilLabel, sound: closure.sound, actorName: closure.actorName, dest: ((closure.previous as any)?.dest ?? null) as Dest | null } : null };
   }
 
@@ -95,25 +99,49 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
             await this.db.configDraft.update({ where: { clientId: c.id }, data: { data: left as unknown as Prisma.InputJsonValue } });
             await this.prisma.client.update({ where: { id: c.id }, data: { meta: remapIds((c as any).meta ?? {}, ids) as Prisma.InputJsonValue } });
           }
+          if (done.length) await this.keepInterrupted(user, id, P, done);
           return { ok: false, done, failed: s.l, error: msg };
         }
       }
-      const snapshot = remapIds(D, ids);
+      const { tpl: _tpl, ...snapshot } = remapIds(D, ids);
       await this.prisma.client.update({ where: { id: c.id }, data: { meta: remapIds(meta, ids) as Prisma.InputJsonValue } });
-      await this.db.configVersion.create({ data: { clientId: c.id, actorName: user.name, changes: (changes ?? []).slice(0, 200), snapshot } });
+      await this.db.configVersion.create({ data: { clientId: c.id, actorName: user.name, changes: (changes ?? []).slice(0, 200), snapshot, before: P as unknown as Prisma.InputJsonValue } });
       await this.db.configDraft.deleteMany({ where: { clientId: c.id } });
       await this.audit.log({ actorId: user.id, actorName: user.name, action: `Publication : ${changes?.length ?? steps.length} changement(s)`, clientId: c.id, ip, after: { operations: done } });
       return { ok: true, done };
     } finally { this.running.delete(c.id); }
   }
 
-  async restore(user: AuthUser, id: string, versionId: string, ip: string) {
-    const c = await this.clients.get(user, id);
+  // Une publication arrêtée en route a déjà changé Wazo : elle entre dans les versions, pour pouvoir l'annuler.
+  private async keepInterrupted(user: AuthUser, id: string, before: Config, done: string[]) {
+    try {
+      const { c, cfg } = await this.published(user, id);
+      await this.db.configVersion.create({ data: { clientId: c.id, actorName: user.name, changes: done.slice(0, 200).map((l) => ({ s: '~', l })), snapshot: cfg, before, interrupted: true } });
+    } catch (e) { this.log.warn(`Version de la publication interrompue non gardée : ${(e as Error).message}`); }
+  }
+
+  // Retour à une version, ou à l'état d'avant elle (undo) : remis dans le brouillon,
+  // adapté à ce que Wazo contient aujourd'hui. Rien ne part avant « Publier ».
+  async restore(user: AuthUser, id: string, versionId: string, undo: boolean, ip: string) {
+    const { c, cfg: P } = await this.published(user, id);
+    if (this.running.has(c.id)) throw new ConflictException('Une publication est en cours pour ce client');
     const v = await this.db.configVersion.findFirst({ where: { id: versionId, clientId: c.id } });
     if (!v) throw new BadRequestException('Version introuvable');
-    await this.saveDraft(user, id, v.snapshot as Config);
-    await this.audit.log({ actorId: user.id, actorName: user.name, action: `Version du ${new Date(v.at).toLocaleString('fr-FR')} remise dans le brouillon`, clientId: c.id, ip });
-    return { ok: true };
+    let data = undo ? v.before : v.snapshot;
+    // Publication d'avant cette fonction : l'état d'avant est celui de la version précédente.
+    if (!data && !v.interrupted) data = (await this.db.configVersion.findFirst({ where: { clientId: c.id, at: { lt: v.at } }, orderBy: { at: 'desc' } }))?.snapshot;
+    if (!data) throw new BadRequestException('L’état d’avant cette publication n’a pas été gardé');
+    const { draft, notes } = restoreDraft(data as Config, P);
+    const day = new Date(v.at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
+    // Déjà dans cet état : pas de brouillon à publier.
+    const nothing = same(draft, P);
+    if (nothing) await this.db.configDraft.deleteMany({ where: { clientId: c.id } });
+    else {
+      const row = { data: draft as unknown as Prisma.InputJsonValue, notes, updatedById: user.id, updatedBy: user.name };
+      await this.db.configDraft.upsert({ where: { clientId: c.id }, create: { clientId: c.id, ...row }, update: row });
+    }
+    await this.audit.log({ actorId: user.id, actorName: user.name, action: undo ? `Publication du ${day} annulée dans le brouillon` : `Version du ${day} remise dans le brouillon`, clientId: c.id, ip, after: notes.length ? { aReprendre: notes } : undefined });
+    return { ok: true, nothing, notes };
   }
 
   // ---------- fermeture immédiate ----------

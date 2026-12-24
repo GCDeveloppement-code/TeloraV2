@@ -183,3 +183,6 @@ a.sbl:hover{background:var(--hov)}
 /* Un bouton désactivé doit se voir comme tel (ex. « Enregistrer » tant que rien n'a changé). */
 .btn:disabled,.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none!important;filter:saturate(.5)}
 .btn:disabled:hover{border-color:var(--line)}
+
+/* Versions : retour en arrière */
+.vback{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.vback p{flex-basis:100%;margin:0;font-size:13.5px;color:var(--ink)}

@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { statfs } from 'node:fs/promises';
 import { PrismaService } from '../prisma/prisma.service';
 import { WazoService } from '../wazo/wazo.service';
+import { hostState, isRunning } from '../settings/wazo-upgrade.file';
 import { alert, plain, webhook } from './discord';
 
 const EVERY = 60_000, FAILS = 3; // une coupure d'une minute (redémarrage) ne réveille personne
@@ -33,7 +34,11 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
   async tick(now = Date.now()) {
     if (this.running || !webhook('infra')) return;
     this.running = true;
-    try { await Promise.all([...this.watches.map((w) => this.check(w, now)), this.disk()]); }
+    try {
+      // Coupure voulue : la mise à jour de Wazo a ses propres annonces.
+      const paused = isRunning(await hostState(), now); if (paused) this.st.delete('wazo');
+      await Promise.all([...this.watches.filter((w) => !paused || w.k !== 'wazo').map((w) => this.check(w, now)), this.disk()]);
+    }
     catch (e) { this.log.warn((e as Error).message); }
     finally { this.running = false; }
   }

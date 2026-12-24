@@ -119,14 +119,16 @@ export function buildServices(env: any, s: any, setState: any): any {
         DG.k==='vm'?'Dépose sur un groupe pour en faire sa boîte, ou sur « Ensuite », une touche, une branche, un numéro.':'Dépose sur « Ensuite », une touche de SVI, une branche du plan ou un numéro.',
       dragging:!!DG,cls:DG?'on':''};
     /* ---------- brouillon : différences avec la version publiée ---------- */
+    /* clés triées : un brouillon relu en base a ses clés dans un autre ordre, ce n'est pas un changement */
+    const KS=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((x,y)=>x[0]<y[0]?-1:1)):v);
     const PUB=J(SV0);
     const FL={name:1,ext:1,strat:1,ring:1,max:1,members:1,agents:1,owners:1,vm:1,moh:1,over:1,keys:1,timeout:1,invalid:1,greet:1,kind:1,mail:1,pos:1,dur:1};
     const whoK=k=>(uBy(k)||{}).who||((PUB.xu.find(x=>x.key===k)||{}).who)||'?';
-    const fdesc=(o,x)=>{const out=[];Object.keys(FL).forEach(f=>{if(JSON.stringify(o[f])===JSON.stringify(x[f]))return;
+    const fdesc=(o,x)=>{const out=[];Object.keys(FL).forEach(f=>{if(KS(o[f])===KS(x[f]))return;
         if(f==='name')out.push('renommé en « '+x.name+' »');else if(f==='ring')out.push('sonnerie '+o.ring+' s, puis '+x.ring+' s');else if(f==='max')out.push('attente '+o.max+' min, puis '+x.max+' min');
         else if(f==='ext')out.push('numéro '+o.ext+', puis '+x.ext);else if(f==='strat')out.push('stratégie « '+STRAT[x.strat].toLowerCase()+' »');
         else if(f==='members'||f==='agents'||f==='owners'){x[f].filter(k=>o[f].indexOf(k)<0).forEach(k=>out.push('ajout de '+whoK(k)));o[f].filter(k=>x[f].indexOf(k)<0).forEach(k=>out.push('retrait de '+whoK(k)));
-          if(!out.length&&JSON.stringify(o[f])!==JSON.stringify(x[f]))out.push('ordre de sonnerie');}
+          if(!out.length&&KS(o[f])!==KS(x[f]))out.push('ordre de sonnerie');}
         else if(f==='over'||f==='timeout'||f==='invalid')out.push({over:'ensuite',timeout:'rien tapé',invalid:'erreurs'}[f]+' : '+dl(x[f]));
         else if(f==='vm')out.push('boîte du groupe : '+(x.vm?((byId('vm',x.vm)||{}).name||''):'aucune'));else if(f==='moh')out.push('musique : '+mohL(x.moh));
         else if(f==='greet')out.push('annonce : '+(x.greet?((byId('snd',x.greet)||{}).name||''):'standard'));else if(f==='keys')out.push('touches '+x.keys.map(k=>k.k).join(', '));
@@ -135,28 +137,29 @@ export function buildServices(env: any, s: any, setState: any): any {
     const DIFF=[];const CHG={};
     const dItem=(k,key,l,go,rev)=>{DIFF.push({k:k,cls:{'+':'add','~':'mod','-':'del'}[k],l:l,go:go||(()=>{}),canGo:!!go,rev:()=>{put(rev);mark('');env.say('Changement annulé : '+l);}});CHG[key]=1;};
     ['grp','files','svi','vm','snd'].forEach(t=>{const A=PUB[t],B=SV[t];
-      B.forEach(x=>{const o=A.find(y=>y.id===x.id);if(t==='vm'&&x.kind==='perso'&&(!o||JSON.stringify(Object.assign({},o,{name:x.name,ext:x.ext}))===JSON.stringify(x)))return;
+      B.forEach(x=>{const o=A.find(y=>y.id===x.id);if(t==='vm'&&x.kind==='perso'&&(!o||KS(Object.assign({},o,{name:x.name,ext:x.ext}))===KS(x)))return;
         if(!o)dItem('+',t+':'+x.id,'Ajout : '+NAMES[t]+' « '+x.name+' »',()=>openEd(t,x.id),D=>purge(D,t,x.id));
-        else if(JSON.stringify(o)!==JSON.stringify(x))dItem('~',t+':'+x.id,NAMES[t]+' '+x.name+' : '+fdesc(o,x),()=>openEd(t,x.id),D=>{D[t]=D[t].map(y=>y.id===x.id?J(o):y);});});
+        else if(KS(o)!==KS(x))dItem('~',t+':'+x.id,NAMES[t]+' '+x.name+' : '+fdesc(o,x),()=>openEd(t,x.id),D=>{D[t]=D[t].map(y=>y.id===x.id?J(o):y);});});
       A.forEach(o=>{if(!B.find(y=>y.id===o.id)&&!(t==='vm'&&o.kind==='perso'))dItem('-',t+':'+o.id,'Suppression : '+NAMES[t]+' « '+o.name+' »',null,D=>{D[t].push(J(o));});});});
     SV.nums.forEach(n=>{const o=PUB.nums.find(y=>y.id===n.id);if(!o)dItem('+','nums:'+n.id,'Numéro '+n.num+' ajouté, arrive sur '+dl(n.d),()=>setState({tab:'nums',ne:n.id}),D=>{D.nums=D.nums.filter(y=>y.id!==n.id);});
-      else if(JSON.stringify(o.d)!==JSON.stringify(n.d))dItem('~','nums:'+n.id,'Numéro '+n.num+' : arrive sur '+dl(n.d),()=>setState({tab:'nums',ne:n.id}),D=>{const y=D.nums.find(z=>z.id===n.id);if(y)y.d=J(o.d);});});
+      else if(KS(o.d)!==KS(n.d))dItem('~','nums:'+n.id,'Numéro '+n.num+' : arrive sur '+dl(n.d),()=>setState({tab:'nums',ne:n.id}),D=>{const y=D.nums.find(z=>z.id===n.id);if(y)y.d=J(o.d);});});
     PUB.nums.forEach(o=>{if(!SV.nums.find(y=>y.id===o.id))dItem('-','nums:'+o.id,'Numéro '+o.num+' rendu à l’opérateur',null,D=>{D.nums.push(J(o));});});
-    ['open','closed'].forEach(b=>{if(JSON.stringify(PUB.plan[b])!==JSON.stringify(SV.plan[b]))dItem('~','plan:'+b,'Plan d’appel, quand c’est '+(b==='open'?'ouvert':'fermé')+' : '+dl(SV.plan[b]),()=>setState({tab:'plan'}),D=>{D.plan[b]=J(PUB.plan[b]);});});
+    ['open','closed'].forEach(b=>{if(KS(PUB.plan[b])!==KS(SV.plan[b]))dItem('~','plan:'+b,'Plan d’appel, quand c’est '+(b==='open'?'ouvert':'fermé')+' : '+dl(SV.plan[b]),()=>setState({tab:'plan'}),D=>{D.plan[b]=J(PUB.plan[b]);});});
     SV.xu.forEach(x=>{if(!PUB.xu.find(y=>y.key===x.key))dItem('+','user:'+x.key,'Ajout : utilisateur « '+x.who+' »',()=>openEd('user',x.key),D=>purge(D,'user',x.key));});
     SV.hid.forEach(k=>{if(PUB.hid.indexOf(k)<0)dItem('-','user:'+k,'Retrait : utilisateur '+((U.find(u=>u.key===k)||{}).who||''),null,D=>{D.hid=D.hid.filter(x=>x!==k);});});
     PUB.xu.forEach(x=>{if(!SV.xu.find(y=>y.key===x.key))dItem('-','user:'+x.key,'Retrait : utilisateur « '+x.who+' »',null,D=>{D.xu.push(J(x));});});
-    Object.keys(Object.assign({},PUB.uo,SV.uo)).forEach(k=>{const a=PUB.uo[k]||{},b=SV.uo[k]||{};if(JSON.stringify(a)===JSON.stringify(b)||CHG['user:'+k])return;const ch=[];
-      if((a.who||'')!==(b.who||''))ch.push('renommé en « '+(b.who||whoK(k))+' »');if((a.ext||'')!==(b.ext||''))ch.push('poste '+(b.ext||''));if(JSON.stringify(a.fwd||null)!==JSON.stringify(b.fwd||null))ch.push('renvoi : '+(b.fwd?dl(b.fwd):'aucun'));ch.push(...userLineDiff(a,b));
+    Object.keys(Object.assign({},PUB.uo,SV.uo)).forEach(k=>{const a=PUB.uo[k]||{},b=SV.uo[k]||{};if(KS(a)===KS(b)||CHG['user:'+k])return;const ch=[];
+      if((a.who||'')!==(b.who||''))ch.push('renommé en « '+(b.who||whoK(k))+' »');if((a.ext||'')!==(b.ext||''))ch.push('poste '+(b.ext||''));if(KS(a.fwd||null)!==KS(b.fwd||null))ch.push('renvoi : '+(b.fwd?dl(b.fwd):'aucun'));ch.push(...userLineDiff(a,b));
       const oldW=(PUB.uo[k]||{}).who||(U.find(u=>u.key===k)||{}).who||whoK(k);if(ch.length)dItem('~','user:'+k,oldW+' : '+ch.join(', '),()=>openEd('user',k),D=>{if(PUB.uo[k])D.uo[k]=J(PUB.uo[k]);else delete D.uo[k];});});
     SV.vm.forEach(v=>{if(v.kind==='perso'&&v.owners[0]){const o=PUB.vm.find(y=>y.id===v.id);if(!o&&!SV.xu.find(u=>u.key===v.owners[0]))dItem('~','user:'+v.owners[0],whoK(v.owners[0])+' : messagerie personnelle activée',()=>openEd('user',v.owners[0]),D=>purge(D,'vm',v.id));}});
     PUB.vm.forEach(o=>{if(o.kind==='perso'&&!SV.vm.find(y=>y.id===o.id)&&o.owners[0]&&!SV.hid.includes(o.owners[0]))dItem('~','user:'+o.owners[0],whoK(o.owners[0])+' : messagerie personnelle retirée',()=>openEd('user',o.owners[0]),D=>{D.vm.push(J(o));});});
     const DNL=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
     (SV.hor||[]).forEach(h=>{const o=(PUB.hor||[]).find(y=>y.id===h.id);const goH=()=>setState({tab:'hor',hid2:h.id});
       if(!o){dItem('+','hor:'+h.id,'Ajout : horaires « '+h.name+' »',goH,D=>{D.hor=D.hor.filter(y=>y.id!==h.id);if(D.plan.hor===h.id)D.plan.hor=PUB.plan.hor||'h1';});return;}
-      if(JSON.stringify(o)===JSON.stringify(h))return;const ch=[];
-      h.days.forEach((b,i)=>{if(JSON.stringify(b)!==JSON.stringify(o.days[i]))ch.push(DNL[i]+(b.length?' '+b.map(x=>fh(x[0])+' à '+fh(x[1])).join(' et '):' fermé'));});
-      if(o.name!==h.name)ch.push('renommé en « '+h.name+' »');if(JSON.stringify(o.hol)!==JSON.stringify(h.hol))ch.push('jours fériés');if(JSON.stringify(o.exc)!==JSON.stringify(h.exc))ch.push('fermetures exceptionnelles');if((h.wzx||[]).length)ch.push('période réglée dans Wazo retirée');
+      if(KS(o)===KS(h))return;const ch=[];
+      h.days.forEach((b,i)=>{if(KS(b)!==KS(o.days[i]))ch.push(DNL[i]+(b.length?' '+b.map(x=>fh(x[0])+' à '+fh(x[1])).join(' et '):' fermé'));});
+      if(o.name!==h.name)ch.push('renommé en « '+h.name+' »');if(KS(o.hol)!==KS(h.hol))ch.push('jours fériés');if(KS(o.exc)!==KS(h.exc))ch.push('fermetures exceptionnelles');if((h.wzx||[]).length)ch.push('période réglée dans Wazo retirée');
+      if(!ch.length)return;
       dItem('~','hor:'+h.id,'Horaires '+o.name+' : '+ch.slice(0,3).join(', ')+(ch.length>3?' et '+(ch.length-3)+' autre'+(ch.length>4?'s':''):''),goH,D=>{D.hor=D.hor.map(y=>y.id===h.id?J(o):y);});});
     (PUB.hor||[]).forEach(o=>{if(!(SV.hor||[]).find(y=>y.id===o.id))dItem('-','hor:'+o.id,'Suppression : horaires « '+o.name+' »',null,D=>{D.hor.push(J(o));});});
     if((PUB.plan.hor||'h1')!==(SV.plan.hor||'h1'))dItem('~','plan:hor','Plan d’appel : suit les horaires « '+((SV.hor.find(h=>h.id===SV.plan.hor)||{}).name||'')+' »',()=>setState({tab:'plan'}),D=>{D.plan.hor=PUB.plan.hor||'h1';});
@@ -432,8 +435,10 @@ export function buildServices(env: any, s: any, setState: any): any {
       sim:()=>setState(st=>({tab:'plan',view:'sch',pv:'sim',ed:null,psel:null,pbOpen:false,sim:(st.sim||0)+1})),publish:publish,
       askAll:()=>setState({pbx:1}),noAll:()=>setState({pbx:0}),confirmAll:!!s.pbx,notConfirm:!s.pbx,
       discard:()=>{setState({pbx:0,pbOpen:false,ed:null,draft:null});env.discard();}};
-    const versV=VERS.map((v,i)=>({id:v.id,t:v.t,who:v.who,what:v.n+' changement'+(v.n>1?'s':'')+' publié'+(v.n>1?'s':''),diff:v.diff.map(d=>({s:d.s,l:d.l,cls:{'+':'add','~':'mod','-':'del'}[d.s]||''})),first:i===0,
-      restore:()=>env.restore(v.id)}));
+    const versV=VERS.map((v,i)=>({id:v.id,t:v.t,who:v.who,cut:v.cut,undo:v.undo,what:v.cut?'Publication interrompue':v.n+' changement'+(v.n>1?'s':'')+' publié'+(v.n>1?'s':''),diff:v.diff.map(d=>({s:d.s,l:d.l,cls:{'+':'add','~':'mod','-':'del'}[d.s]||''})),first:i===0,
+      
+      /* la dernière et les interrompues s'annulent (état d'avant), les autres se reprennent telles quelles */
+      back:()=>env.restore(v.id,i===0||v.cut)}));
     const selK=ED?(ED.t==='user'?'user':ED.t)+':'+ED.id:'';
     const deco=(t,r,id)=>{r.chg=CHG[t+':'+id]?'chg':'';r.sel=selK===t+':'+id?'sel':'';};
     L.grp.forEach(r=>deco('grp',r,r.id));L.files.forEach(r=>deco('files',r,r.id));L.svi.forEach(r=>deco('svi',r,r.id));L.vm.forEach(r=>deco('vm',r,r.id));L.snd.forEach(r=>deco('snd',r,r.id));L.users.forEach(r=>deco('user',r,r.key));
