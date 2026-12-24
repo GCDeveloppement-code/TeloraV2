@@ -5,7 +5,7 @@
 .app .dg-v{display:flex;align-items:flex-start;gap:10px;font-size:15px;font-weight:600;line-height:1.4;color:var(--ink);margin:0}
 .app .dg-v .so,.app .dg-v svg{flex:none;margin-top:2px}
 .app .dg-v.ok>:first-child{color:var(--ok)}.app .dg-v.warn>:first-child{color:var(--warn)}.app .dg-v.bad>:first-child{color:var(--bad)}
-.app .dg-v>span{flex:1;min-width:0}
+.app .dg-v>span:first-of-type{flex:1;min-width:0}
 .app .dg-at{font-size:12.5px;color:var(--mute)}
 .app .dg-box .seg{width:fit-content;max-width:100%;flex-wrap:wrap}
 .app .dg-box .seg button{display:inline-flex;align-items:center;gap:8px}
