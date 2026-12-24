@@ -117,6 +117,7 @@ if healthy; then
   # Réglages de l'hôte suivis par le dépôt : rien à recopier à la main, ni ici ni
   # sur un serveur neuf. Un échec ne casse pas le déploiement mais se voit au journal.
   bash "$APP/deploy/wazo-nat.sh" --install >> "$LOG" 2>&1 || say "ATTENTION : pare-feu du Wazo non appliqué (deploy/wazo-nat.sh)"
+  python3 "$APP/deploy/telora-maj-wazo.py" --install >> "$LOG" 2>&1 || say "ATTENTION : mise à jour de Wazo depuis Telora non installée (deploy/telora-maj-wazo.py)"
   web_step
   install -m 755 "$APP/deploy/telora-deploy.sh" /usr/local/sbin/telora-deploy || say "ATTENTION : telora-deploy non mis à jour"
   docker image prune -f > /dev/null 2>&1 || true
