@@ -1,0 +1,99 @@
+import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { Type } from 'class-transformer';
+import { IsBoolean, IsDefined, IsIn, IsOptional, IsString, Length, Matches, MaxLength, ValidateNested } from 'class-validator';
+import type { Request, Response } from 'express';
+import { CurrentUser, PreMfa, Public } from '../auth/decorators';
+import type { AuthUser } from '../auth/auth.types';
+import { HOUR, num } from '../settings/store';
+import { Portal, PortalGuard } from './portal.guard';
+import { PortalAccessService } from './portal-access.service';
+import { PortalService } from './portal.service';
+import { PORTAL_COOKIE, type PortalCtx } from './portal.types';
+
+class LinkDto { @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'Lien invalide' }) token: string; }
+class LoginDto extends LinkDto { @IsString() @Length(1, 200) password: string; }
+class ChooseDto extends LinkDto { @IsString() @Length(12, 200, { message: 'Le mot de passe doit faire au moins 12 caractères' }) password: string; }
+class CodeDto { @Matches(/^\d{6}$/, { message: 'Le code fait 6 chiffres' }) code: string; }
+class ClosureDto {
+  @IsString() @MaxLength(60) label: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Indiquez une date' }) from: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Indiquez une date' }) to: string;
+}
+class ForwardDto { @IsIn(['ok', 'fwd', 'dnd']) mode: 'ok' | 'fwd' | 'dnd'; @IsOptional() @IsString() @MaxLength(30) number?: string; }
+class PermsDto { @IsBoolean() open: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; }
+class AccessDto {
+  @IsOptional() @IsBoolean() enabled?: boolean;
+  @IsOptional() @IsDefined() @ValidateNested() @Type(() => PermsDto) perms?: PermsDto;
+  @IsOptional() @Matches(/^$|^[^\s@<>"?&]{1,64}@[^\s@<>"?&]{1,120}\.[a-z]{2,24}$/i, { message: 'Adresse e-mail incorrecte' }) contactEmail?: string;
+  @IsOptional() @Matches(/^$|^\+?[\d .]{4,20}$/, { message: 'Téléphone incorrect' }) contactPhone?: string;
+}
+
+const cookie = () => ({ httpOnly: true, secure: true, sameSite: 'strict' as const, path: '/' });
+const setCookie = (res: Response, v: string) => res.cookie(PORTAL_COOKIE, v, { ...cookie(), maxAge: num('auth.sessionHours') * HOUR });
+
+// Entrée de l'espace client : publique, avec un débit très limité.
+@Public()
+@Controller('portal')
+export class PortalEntryController {
+  constructor(private access: PortalAccessService) {}
+  // connected : ce navigateur est déjà entré avec ce lien.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } }) @Post('check') @HttpCode(200) check(@Body() b: LinkDto, @Req() r: Request) { return this.access.check(b.token, String(r.cookies?.[PORTAL_COOKIE] ?? '')); }
+  @Throttle({ default: { limit: 5, ttl: 60_000 } }) @Post('login') @HttpCode(200)
+  async login(@Body() b: LoginDto, @Req() r: Request, @Res({ passthrough: true }) res: Response) {
+    const s = await this.access.login(b.token, b.password, r.ip ?? '');
+    setCookie(res, s.session);
+    return { next: s.next };
+  }
+  @Throttle({ default: { limit: 5, ttl: 60_000 } }) @Post('password') @HttpCode(200)
+  async choose(@Body() b: ChooseDto, @Req() r: Request, @Res({ passthrough: true }) res: Response) {
+    const s = await this.access.choose(b.token, b.password, r.ip ?? '');
+    setCookie(res, s.session);
+    return { next: s.next };
+  }
+}
+
+// L'espace client. @Public() écarte la session Telora ; PortalGuard exige celle du client.
+// Aucune route ne prend d'identifiant de client.
+@Public()
+@UseGuards(PortalGuard)
+@Controller('portal')
+export class PortalController {
+  constructor(private access: PortalAccessService, private portal: PortalService) {}
+  @Get() @Header('Cache-Control', 'no-store') home(@Portal() p: PortalCtx) { return this.portal.home(p); }
+  @PreMfa() @Throttle({ default: { limit: 5, ttl: 60_000 } }) @Post('totp/setup') @HttpCode(200) @Header('Cache-Control', 'no-store') setup(@Portal() p: PortalCtx) { return this.access.setupTotp(p); }
+  @PreMfa() @Throttle({ default: { limit: 5, ttl: 60_000 } }) @Post('totp/verify') @HttpCode(200)
+  async verify(@Portal() p: PortalCtx, @Body() b: CodeDto, @Res({ passthrough: true }) res: Response) { setCookie(res, await this.access.verifyTotp(p, b.code)); return { ok: true }; }
+  @Post('logout') @HttpCode(200) async logout(@Portal() p: PortalCtx, @Res({ passthrough: true }) res: Response) { await this.access.logout(p); res.clearCookie(PORTAL_COOKIE, cookie()); return { ok: true }; }
+  @Post('close') @HttpCode(200) close(@Portal() p: PortalCtx) { return this.portal.close(p); }
+  @Post('reopen') @HttpCode(200) reopen(@Portal() p: PortalCtx) { return this.portal.reopen(p); }
+  @Post('closures') @HttpCode(200) add(@Portal() p: PortalCtx, @Body() b: ClosureDto) { return this.portal.addClosure(p, b); }
+  @Delete('closures/:id') remove(@Portal() p: PortalCtx, @Param('id', ParseUUIDPipe) id: string) { return this.portal.removeClosure(p, id); }
+  @Get('forwards') @Header('Cache-Control', 'no-store') forwards(@Portal() p: PortalCtx) { return this.portal.forwards(p); }
+  @Put('forwards/:uuid') setForward(@Portal() p: PortalCtx, @Param('uuid', ParseUUIDPipe) uuid: string, @Body() b: ForwardDto) { return this.portal.setForward(p, uuid, b); }
+  @Get('messages') @Header('Cache-Control', 'no-store') messages(@Portal() p: PortalCtx) { return this.portal.messages(p); }
+  @Get('messages/:vm/:msg/audio')
+  async audio(@Portal() p: PortalCtx, @Param('vm', ParseIntPipe) vm: number, @Param('msg') msg: string, @Res() res: Response) {
+    if (!/^[\w.-]{1,80}$/.test(msg)) throw new NotFoundException();
+    const f = await this.portal.recording(p, vm, msg);
+    res.set({ 'Content-Type': /^audio\/[\w.+-]+$/.test(f.type) ? f.type : 'audio/wav', 'Cache-Control': 'no-store', 'Content-Disposition': 'inline; filename="message.wav"' });
+    res.send(f.body);
+  }
+  @Delete('messages/:vm/:msg')
+  deleteMessage(@Portal() p: PortalCtx, @Param('vm', ParseIntPipe) vm: number, @Param('msg') msg: string) {
+    if (!/^[\w.-]{1,80}$/.test(msg)) throw new NotFoundException();
+    return this.portal.deleteMessage(p, vm, msg);
+  }
+  @Get('missed') @Header('Cache-Control', 'no-store') missed(@Portal() p: PortalCtx) { return this.portal.missed(p); }
+}
+
+// Gestion de l'accès, onglet Info de la fiche client. Équipes GC seulement (vérifié dans le service).
+@Controller('clients/:id/portal')
+export class PortalAdminController {
+  constructor(private access: PortalAccessService) {}
+  @Get() @Header('Cache-Control', 'no-store') view(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.access.view(u, id); }
+  @Post() @HttpCode(200) @Header('Cache-Control', 'no-store') create(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() r: Request) { return this.access.create(u, id, r.ip ?? ''); }
+  @Put() save(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: AccessDto, @Req() r: Request) { return this.access.save(u, id, b, r.ip ?? ''); }
+  @Post('link') @HttpCode(200) @Header('Cache-Control', 'no-store') link(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() r: Request) { return this.access.renew(u, id, r.ip ?? ''); }
+  @Delete('closures/:cid') removeClosure(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('cid', ParseUUIDPipe) cid: string, @Req() r: Request) { return this.access.removeClosure(u, id, cid, r.ip ?? ''); }
+}

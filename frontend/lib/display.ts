@@ -9,7 +9,7 @@ export const isAmb = (s: Skin) => !OWN.includes(s);
 export const ICOS = [['pastilles', 'Pastilles'], ['relief', 'Relief'], ['pleines', 'Pleines'], ['lucide', 'Lucide']] as const;
 export const MODES = [['jour', 'Jour'], ['nuit', 'Nuit'], ['auto', 'Comme l’ordinateur']] as const;
 export const TXTS = [[100, 'Normal'], [112, 'Grand'], [125, 'Très grand']] as const;
-export const FONTS = [['std', 'Telora'], ['lisible', 'Très lisible']] as const;
+export const FONTS = [['std', 'Standard'], ['lisible', 'Très lisible']] as const;
 export const FLAGS = ['hc', 'air', 'under', 'calm', 'grand', 'noico'] as const;
 
 export type Skin = (typeof SKINS)[number][0];

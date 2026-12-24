@@ -3,7 +3,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
 import { AuditService } from './audit.service';
+import { isPortalActor } from '../portal/portal.types';
 import { assertInScope } from '../common/scope';
+
+// Un partenaire ne voit pas qui agit chez GC ; les actions du client final gardent leur auteur.
+const forPartner = <T extends { actorName: string }>(r: T) => ({ ...r, actorName: isPortalActor(r.actorName) ? r.actorName : 'Équipe support', ip: null });
 
 @Controller('audit')
 export class AuditController {
@@ -17,12 +21,12 @@ export class AuditController {
       const c = await this.prisma.client.findUnique({ where: { id: clientId } });
       assertInScope(user, c);
       const rows = await this.audit.list({ clientId });
-      return user.kind === 'PARTNER' ? rows.map((r) => ({ ...r, actorName: 'Équipe support', ip: null })) : rows;
+      return user.kind === 'PARTNER' ? rows.map(forPartner) : rows;
     }
     if (user.kind === 'PARTNER') {
       const ids = (await this.prisma.client.findMany({ where: { partnerId: user.partnerId ?? '' }, select: { id: true } })).map((c) => c.id);
       const rows = await this.audit.list({ clientId: { in: ids } });
-      return rows.map((r) => ({ ...r, actorName: 'Équipe support', ip: null }));
+      return rows.map(forPartner);
     }
     return this.audit.list({});
   }
