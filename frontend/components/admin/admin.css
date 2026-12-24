@@ -63,10 +63,14 @@
 .app .mus{display:flex;flex-direction:column;align-items:flex-start;gap:7px;flex:1;min-width:220px}
 .app .mub{display:flex;gap:10px;flex-wrap:wrap}
 .app .mux{flex-basis:100%;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px;justify-items:start}
-.app .muc{display:grid;grid-template-columns:210px 150px auto;gap:12px;align-items:center;font-size:14px}.app .muc code{font-family:var(--fm);font-size:13px}
+.app .muf{display:grid;grid-template-columns:170px auto auto;gap:8px 12px;align-items:center;font-size:14px}
+.app .muh .adw svg{flex:none}
+.app .mul{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0;font-size:14.5px}.app .mul small{color:var(--mute);font-size:13px}.app .mum{margin:0;font-size:14px;max-width:72ch}
+.app .mue{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13.5px;color:var(--mute)}.app .mue li{display:flex;align-items:center;gap:8px}.app .mue i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);font-style:normal;font-size:11.5px;font-variant-numeric:tabular-nums}
+.app .mue .on{color:var(--ink);font-weight:650}.app .mue .on i{background:var(--acc);border-color:var(--acc);color:var(--bg)}.app .mue .done svg{color:var(--ok)}
 .app .mua{margin-left:auto}
 .app .much{display:flex;gap:8px;flex-wrap:wrap;padding:16px 24px 4px}.app .much .chip{display:inline-flex;align-items:center;gap:7px}.app .much .chip b{opacity:.65;font-weight:600}
 .app .muo{list-style:none;margin:0;padding:6px 24px 18px}.app .muo li{display:grid;grid-template-columns:170px minmax(0,1fr);gap:4px 20px;padding:13px 0;font-size:14.5px;line-height:1.55}
 .app .muo li+li:has(b:not(:empty)){border-top:1px solid var(--line)}.app .muo li:has(b:empty){padding-top:0}.app .muo b{font-size:13.5px;font-weight:650;line-height:1.67}.app .muo span{overflow-wrap:anywhere;max-width:72ch}
 .app .mun{padding:12px 24px 20px}
-@media (max-width:760px){.app .muh{padding:18px}.app .muo li{grid-template-columns:minmax(0,1fr)}.app .muc{grid-template-columns:minmax(0,1fr) auto}.app .muc span{grid-column:1/-1}.app .much,.app .muo{padding-left:18px;padding-right:18px}}
+@media (max-width:760px){.app .muh{padding:18px}.app .muo li{grid-template-columns:minmax(0,1fr)}.app .muf{grid-template-columns:minmax(0,1fr)}.app .muf .dcode{flex-wrap:wrap}.app .much,.app .muo{padding-left:18px;padding-right:18px}}

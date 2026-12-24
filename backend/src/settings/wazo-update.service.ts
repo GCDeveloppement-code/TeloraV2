@@ -20,7 +20,7 @@ export function period(d: Date): string {
 }
 
 // Mise à jour de Wazo : Telora regarde s'il en existe une et montre ce qu'elle change.
-// Il ne la lance jamais : elle coupe la téléphonie de tous les clients.
+// Pour la lancer : wazo-upgrade.service.ts.
 @Injectable()
 export class WazoUpdateService implements OnModuleInit, OnModuleDestroy {
   private log = new Logger('Mise à jour Wazo');
