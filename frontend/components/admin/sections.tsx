@@ -119,7 +119,7 @@ export function ServerSettings({ secs, draft, set, at, onAt, hit }: { secs: SrvS
             : o.k === 'emailbody' ? <textarea className="in" rows={6} value={v.replace(/\\n/g, '\n')} onChange={(e) => put(o.k, o.v, e.target.value.replace(/\n/g, '\\n'))} aria-label={o.l} />
             : <input className={`in ${o.t === 'dtmf' ? 'num' : ''}`} value={v} placeholder="Valeur d’Asterisk" onChange={(e) => put(o.k, o.v, e.target.value)} aria-label={o.l} />}
         </Row>); })}
-      <h5 className="adh">Autres paramètres</h5>
+      <h5 aria-level={3} className="adh">Autres paramètres</h5>
       {s.extra.filter((e) => d[e.k] !== null).map((e) => e.locked ? <div key={e.k} className="adkv lk" title={`Verrouillé : ${e.locked}`}><code>{e.k}</code><code>{e.v}</code><span className="ico"><Lock size={14} aria-label={`Verrouillé : ${e.locked}`} /></span></div>
         : <div key={e.k} className="adkv"><code>{e.k}</code><input className="in mono" value={val(e.k, e.v)} onChange={(x) => set(s.k, e.k, x.target.value === e.v ? undefined : x.target.value)} aria-label={e.k} /><button className="ico" onClick={() => set(s.k, e.k, null)} aria-label={`Retirer ${e.k}`}><Trash2 size={15} /></button></div>)}
       {s.extra.filter((e) => d[e.k] === null).map((e) => <div key={e.k} className="adkv del"><code>{e.k}</code><code>Retiré à l’enregistrement</code><button className="ico" onClick={() => set(s.k, e.k, undefined)} aria-label={`Garder ${e.k}`}><RotateCcw size={15} /></button></div>)}
@@ -137,7 +137,7 @@ export function Links({ items, draft, set, hit, reload, say }: { items: Setting[
   const test = (what: string) => { setT((x) => ({ ...x, [what]: 'run' })); api<Tested>('/admin/test', { method: 'POST', body: { what } }).then((r) => setT((x) => ({ ...x, [what]: r })), (e) => setT((x) => ({ ...x, [what]: { ok: false, msg: e.message } }))); };
   const make = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); try { const r = await api<{ key: string }>('/admin/synapse-key', { method: 'POST', body: { code: gen } }); setKey(r.key); setGen(null); await reload(); } catch (x: any) { say(x.message); } setBusy(false); };
   const card = (what: string, l: string, extra?: React.ReactNode) => { const r = t[what]; return (
-    <section className="adb" key={what}><header className="adbh"><h3>{l}</h3>{r && r !== 'run' && <span className={`pill ${r.ok ? 'ok' : 'bad'}`}>{r.msg}{r.at ? ` : ${when(r.at)}` : ''}</span>}
+    <section className="adb" key={what}><header className="adbh"><h3 aria-level={2}>{l}</h3>{r && r !== 'run' && <span className={`pill ${r.ok ? 'ok' : 'bad'}`}>{r.msg}{r.at ? ` : ${when(r.at)}` : ''}</span>}
       <button className="btn sm2" onClick={() => test(what)} disabled={r === 'run'}>{r === 'run' ? <Loader2 size={14} className="spin" /> : <PlugZap size={14} />}Tester</button></header>
       {items.filter((s) => s.k.startsWith(`${what}.`)).map((s) => <SettingRow key={s.k} s={s} draft={draft} set={set} hit={hit} />)}{extra}</section>); };
   return <div className="adlk">
@@ -155,7 +155,7 @@ export function StateView() {
   if (!d) return error ? <p className="err">{error}</p> : <Wait />;
   const cards: [string, string, string, boolean | null][] = [['Wazo', d.wazo.msg, '', d.wazo.ok], ['Base de données', d.db.msg, d.db.mo !== undefined ? `${d.db.mo} Mo` : '', d.db.ok], ['Clients', String(d.clients ?? '?'), '', null], ['Comptes actifs', String(d.accounts ?? '?'), '', null], ['Telora en marche depuis', when(d.since), '', null]];
   return <><div className="adst">{cards.map(([l, v, s, ok]) => <div key={l} className="adsc"><small>{ok !== null && <span className={`dot ${ok ? 'ok' : 'fail'}`} />}{l}</small><b>{v}</b>{s && <small>{s}</small>}</div>)}</div>
-    <section className="adb ad2"><header className="adbh"><h3>Fixé sur le serveur</h3></header>{d.server.map((x) => <Row key={x.k} k={x.k} l={x.l} q={`${x.k}, dans le fichier .env du serveur`}><code className="adv">{x.v}</code></Row>)}</section></>;
+    <section className="adb ad2"><header className="adbh"><h3 aria-level={2}>Fixé sur le serveur</h3></header>{d.server.map((x) => <Row key={x.k} k={x.k} l={x.l} q={`${x.k}, dans le fichier .env du serveur`}><code className="adv">{x.v}</code></Row>)}</section></>;
 }
 export const Wait = () => <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Chargement…</p>;
 

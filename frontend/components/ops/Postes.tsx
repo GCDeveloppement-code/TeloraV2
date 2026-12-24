@@ -1,6 +1,7 @@
 'use client';
 // Les postes d'un client. Deux familles, deux fiches : un téléphone fixe a un écran et des touches,
 // un sans fil est un combiné rattaché à sa borne. La borne est l'équipement que l'on provisionne.
+import { ask } from '@/components/Ask';
 import { useEffect, useState } from 'react';
 import { BookUser, Loader2, Phone, PhoneOff, Radio, RefreshCw, RotateCcw, Smartphone } from '@/components/icons';
 import { LGroup, LHead, LP, LRow, LSec } from '@/components/lp/ListPanel';
@@ -143,6 +144,7 @@ const Facts = ({ p, ext }: { p: Poste; ext?: boolean }) => <dl className="lkv"><
 function Send({ id, p, name, say, onDone }: Tools & { p: Poste; name: string }) {
   const [busy, setBusy] = useState('');
   async function act(a: 'synchronize' | 'autoprov') {
+    if (a === 'autoprov' && !await ask({ title: `Remettre ${name === 'Borne' ? 'la borne' : `le ${name.toLowerCase()}`} en autoprovision ?`, text: 'Ce téléphone perd sa ligne et ne sonne plus tant qu’on ne l’a pas attribué à nouveau.', ok: 'Remettre en autoprovision', danger: true })) return;
     setBusy(a);
     try { await api(`/clients/${id}/postes/${p.deviceId}/${a}`, { method: 'POST', body: {} }); say(a === 'synchronize' ? `${name} : configuration envoyée, en attente de relecture` : `${name} : retour en autoprovision`); }
     catch (e: any) { say(`Échec : ${e.message}`); }

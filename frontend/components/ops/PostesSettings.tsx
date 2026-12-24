@@ -4,7 +4,8 @@ import { ThemeNav } from './ThemeNav';
 // un niveau commun au client et un niveau propre à chaque poste, qui l'emporte.
 // Guidé (toutes marques, puis Yealink) et paramètres bruts Yealink. Une valeur
 // vide reprend celle du niveau au-dessus. Les explications sont derrière « ? ».
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFocusIn } from '@/lib/focus';
 import { createPortal } from 'react-dom';
 import { Braces, CheckCircle2, ChevronDown, Cpu, Languages, Loader2, Lock, MonitorSmartphone, Moon, Network, PhoneCall, Plus, Save, ScrollText, Search, ShieldCheck, SlidersHorizontal, Smartphone, Trash2, Volume2, X, XCircle, Zap } from '@/components/icons';
 import { api } from '@/lib/api';
@@ -90,7 +91,7 @@ export function DeviceSettings({ id, deviceId, say, onDone }: { id: string; devi
   const bo = d.fam === 'sansfil';
   return (
     <section className="dacc pst-dev">
-      <h4><Cpu size={15} />{bo ? 'Réglages de la borne' : 'Réglages du poste'}</h4>
+      <h4 aria-level={3}><Cpu size={15} />{bo ? 'Réglages de la borne' : 'Réglages du poste'}</h4>
       <dl className="dl2"><dt>{bo ? 'Propres à la borne' : 'Propres au poste'}</dt><dd>{n === 0 ? <span className="mute">Aucun, réglages du client</span> : `${n} réglage${n > 1 ? 's' : ''}`}</dd></dl>
       <div className="dacb"><button className="btn sm2" disabled={d.waiting} onClick={() => setOpen(true)}><SlidersHorizontal size={14} />{bo ? 'Régler cette borne' : 'Régler ce poste'}</button></div>
       {open && <SettingsEd cat={cat} title={`Réglages ${bo ? 'de la borne' : 'du poste'} ${d.mac}`} sub={<span className="rk-sub"><span className="pk">{d.model || 'Poste'}</span>{d.version && <span className="mute mono">{d.version}</span>}</span>}
@@ -173,11 +174,13 @@ export function Dlg({ icon, title, sub, close, foot, children }: { icon: React.R
     document.addEventListener('keydown', k); document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; };
   }, [close]);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusIn(box, true);
   // Portail dans .app : sort des parents transformés (tiroir) tout en gardant les variables et la police du thème.
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div className="pst-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="pst-dlg" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={box} className="pst-dlg" role="dialog" aria-modal="true" aria-label={title}>
         <header className="pst-dh"><span className="ni">{icon}</span><div className="pst-dt"><h2>{title}</h2>{sub}</div><button className="ib" onClick={close} aria-label="Fermer"><X size={16} /></button></header>
         <div className="pst-db">{children}</div>
         <footer className="pst-df">{foot}</footer>

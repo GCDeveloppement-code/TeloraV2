@@ -235,9 +235,9 @@ function SidePanel({ g, sx, nodes, sel, set, onClose, onLead }: { g: any; sx: an
           <span className="seg sx-br" role="tablist" aria-label="Branche">{[['open', 'Ouvert'], ['closed', 'Fermé']].map(([k, l]) => (
             <button key={k} role="tab" aria-selected={o === k} className={o === k ? 'on' : ''} onClick={() => set({ psel: `plan::${k}`, dpt: '' })}>{l}</button>))}</span>
         </section>)}
-        {dp && <section className="eds"><h3>Où va l’appel<Mode k="d" /></h3><DestPicker dp={dp} /></section>}
+        {dp && <section className="eds"><h3 aria-level={2}>Où va l’appel<Mode k="d" /></h3><DestPicker dp={dp} /></section>}
         {t === 'n' && n?.type !== 'Principal' && <section className="eds"><button className="btn sm2 dang" onClick={() => { g.rmNum(n.id); set({ psel: null }); }}>Rendre ce numéro à l’opérateur</button></section>}
-        {t !== 'n' && t !== 'plan' && <section className="eds"><h3>Y mènent</h3>
+        {t !== 'n' && t !== 'plan' && <section className="eds"><h3 aria-level={2}>Y mènent</h3>
           {leads.length ? <div className="sx-leads">{leads.map((x, i) => <button key={i} className="chip" onClick={() => onLead(x.id)}>{x.l}</button>)}</div> : <p className="mute">Rien n’y mène.</p>}</section>}
       </div>
     </aside></div>
@@ -268,8 +268,8 @@ function SimPanel({ g, sc, setSc, sim, onStep }: { g: any; sc: Scenario; setSc: 
             <button key={String(v)} className={sc.answer === v ? 'on' : ''} aria-pressed={sc.answer === v} onClick={() => setSc({ ...sc, answer: v as boolean })}>{l as string}</button>))}</span></div>
           {viaSvi && <label className="fl"><span>Touches tapées dans le SVI</span><input className="in mono" value={sc.keys} onChange={(e) => setSc({ ...sc, keys: e.target.value })} placeholder="1" inputMode="numeric" /></label>}
         </section>
-        {sim.before && <section className="eds sx-ba"><h3><RefreshCw size={15} />Avec ce brouillon</h3><Chain before={sim.before} after={sim.after} /></section>}
-        <section className="eds"><h3><Play size={15} />Parcours</h3>
+        {sim.before && <section className="eds sx-ba"><h3 aria-level={2}><RefreshCw size={15} />Avec ce brouillon</h3><Chain before={sim.before} after={sim.after} /></section>}
+        <section className="eds"><h3 aria-level={2}><Play size={15} />Parcours</h3>
           <ol className="sx-steps">{sim.steps.map((st, i) => (
             <li key={i} className={`${st.end ? 'end' : ''} ${st.bad ? 'bad' : ''}`} style={{ animationDelay: `${i * 0.07}s` }}>
               <button onClick={() => onStep(st.node)}><span className="num">{i + 1}</span>{st.l}</button></li>))}</ol>
@@ -292,7 +292,7 @@ function PlanList({ g, sx, nodes, pick, pickOut, selOut }: { g: any; sx: any; no
         const ns = nodes.filter((n) => ts.includes(tOf(n.id)));
         if (!ns.length) return null;
         return (
-          <section key={l} className="sx-ls"><header><h3>{l}</h3><span className="num">{ns.length}</span></header>
+          <section key={l} className="sx-ls"><header><h3 aria-level={2}>{l}</h3><span className="num">{ns.length}</span></header>
             {ns.map((n) => { const I = n.icon; return (
               <div key={n.id} className={`sx-lr ${n.chg ? 'chg' : ''}`} style={{ ['--tc' as string]: FAM[n.fam as Fam].c }}>
                 {n.who ? <span className={`av ${hueOf(n.who)}`}>{iniOf(n.who)}</span> : <span className="sx-ic"><I size={14} /></span>}

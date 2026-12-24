@@ -19,7 +19,7 @@ export function DeviceClock({ id, deviceId }: { id: string; deviceId: string }) 
   if (!c || c.zone === 'Europe/Paris') return null;
   return (
     <section className="dacc">
-      <h4><Clock size={15} />Heure du poste <Help text={`${c.dst}. ${c.how}.`} /></h4>
+      <h4 aria-level={3}><Clock size={15} />Heure du poste <Help text={`${c.dst}. ${c.how}.`} /></h4>
       <div className={`dacs ${c.applied ? 'ok' : 'warn'}`}>{c.applied ? <><CheckCircle2 size={14} />Fuseau appliqué</> : <><AlertTriangle size={14} />Fuseau pas encore appliqué</>}</div>
       <dl className="dl2"><dt>Fuseau</dt><dd>{c.label} <span className="mono">{c.utc}</span></dd>
         <dt>Serveur de temps</dt><dd className="mono">{c.ntp}</dd></dl>

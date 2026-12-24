@@ -45,7 +45,7 @@ export function SoundFiles({ cid, sid, v, say, replace }: { cid: string; sid: st
   const bad = !!files?.some((x) => !x.ok && !x.err);
   return (
     <section className="eds sfl">
-      <h3><Music size={15} aria-hidden="true" />Fichier</h3>
+      <h3 aria-level={2}><Music size={15} aria-hidden="true" />Fichier</h3>
       {files === null && <p className="mute" role="status">Lecture dans Wazo…</p>}
       {files?.map((x) => (
         <div className="vor" key={x.f}>

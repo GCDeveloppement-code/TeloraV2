@@ -2,7 +2,7 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, GitFork, Home, Info, Loader2, Lock, Pencil, Phone,
   RefreshCw, RotateCcw, Shield, SlidersHorizontal, Star, Users, Voicemail,
@@ -11,7 +11,8 @@ import {
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { load, peek, useApi } from '@/lib/cache';
-import { Toast, useSec, useTheme } from '@/components/AppRoot';
+import { useTitle } from '@/lib/title';
+import { Toast, useSec, useTheme, useToast } from '@/components/AppRoot';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { SubTabs, UserBlock } from '@/components/RailParts';
 import { useMe, type Partner } from '@/components/Shell';
@@ -29,10 +30,8 @@ import { PhoneSettingsCard } from '@/components/ops/PostesSettings';
 import { SoundUpload } from '@/components/services/SoundUpload';
 import { InspectorView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
-import { PlanEditor } from '@/components/schema/PlanEditor';
 import { Postes, type Poste } from '@/components/ops/Postes';
 import { Diag, type DiagEnv } from '@/components/ops/Diag';
-import { Lines } from '@/components/ops/Lines';
 import { EngineLP, HorLP, LP_TABS, NumsLP, type LpTab } from '@/components/lp/EngineLP';
 import { LHead, LP, LRow, LSec } from '@/components/lp/ListPanel';
 import { Presence } from '@/components/ops/Presence';
@@ -45,6 +44,12 @@ const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
   ssr: false,
   loading: () => <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Chargement de la carte…</p>,
 });
+
+// Les deux écrans en schéma (moteur de dessin lourd) : chargés à part, d'avance dès que la fiche est au repos.
+const Wait = () => <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Chargement…</p>;
+const loadPlan = () => import('@/components/schema/PlanEditor'), loadLines = () => import('@/components/ops/Lines');
+const PlanEditor = dynamic(() => loadPlan().then((m) => m.PlanEditor), { ssr: false, loading: Wait });
+const Lines = dynamic(() => loadLines().then((m) => m.Lines), { ssr: false, loading: Wait });
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
@@ -122,11 +127,13 @@ function ClientView({ id }: { id: string }) {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(null); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [selId]);
-  const [toast, setToast] = useState('');
+  const [toast, say] = useToast();
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<Partner[] | null>(null);
   // État des écrans « services » : mêmes clés que la maquette.
-  const [s, setS] = useState<any>(() => ({ tab: 'ov', view: 'sch', draft: peek<CfgResp>(cfgKey)?.draft ?? null }));
+  // L'écran ouvert vit dans l'adresse (?v=) : actualiser, partager le lien et « Précédent » le retrouvent.
+  const v = useSearchParams().get('v');
+  const [s, setS] = useState<any>(() => ({ tab: v && SEC[v] ? v : 'ov', view: 'sch', draft: peek<CfgResp>(cfgKey)?.draft ?? null }));
   const seeded = useRef(s.draft);
   const setState = useCallback((u: any) => setS((st: any) => { const p = typeof u === 'function' ? u(st) : u; return p ? { ...st, ...p } : st; }), []);
   // Palette « Aller à » : la liste des clients n'est lue qu'à la première ouverture.
@@ -141,7 +148,6 @@ function ClientView({ id }: { id: string }) {
   // Le serveur part du brouillon enregistré : les derniers changements y sont envoyés d'abord.
   const flush = async () => { if (!saveT.current) return; clearTimeout(saveT.current); saveT.current = null; await api(`/clients/${id}/draft`, { method: 'PUT', body: { data: s.draft } }); };
 
-  const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); }, []);
   // Téléphone : l'entrée active du menu horizontal reste visible.
   useEffect(() => {
     const r = document.querySelector<HTMLElement>('.rail'); const m = r?.querySelector<HTMLElement>('.mi.on');
@@ -164,6 +170,23 @@ function ClientView({ id }: { id: string }) {
   }).catch((e) => setCfgErr(e.message)), [cfgKey, setState]);
   useEffect(() => { if (me) loadCfg(true); }, [me, loadCfg]);
   useEffect(() => { setErr(cSt === 404 ? 'Client introuvable.' : cErr || pErr || ''); }, [cSt, cErr, pErr]);
+  const goRef = useRef<(t: string) => void>(() => {});
+  // Écran demandé par l'adresse (« Précédent », « Suivant ») : il ne se réécrit pas dans l'historique,
+  // sinon deux appuis rapides le mélangent.
+  const byUrl = useRef('');
+  useEffect(() => {
+    const from = byUrl.current; byUrl.current = '';
+    if (from === s.tab) return;
+    const u = new URL(window.location.href);
+    if ((u.searchParams.get('v') ?? 'ov') === s.tab) return;
+    if (s.tab === 'ov') u.searchParams.delete('v'); else u.searchParams.set('v', s.tab);
+    window.history.pushState(null, '', u.pathname + u.search);
+  }, [s.tab]);
+  const tabRef = useRef(s.tab); tabRef.current = s.tab;
+  useEffect(() => { const t = v && SEC[v] ? v : 'ov'; if (t !== tabRef.current && (new URLSearchParams(window.location.search).get('v') ?? 'ov') === t) { byUrl.current = t; goRef.current(t); } }, [v]);
+  useEffect(() => { const t = setTimeout(() => { loadPlan().catch(() => null); loadLines().catch(() => null); }, 1500); return () => clearTimeout(t); }, []);
+  const tl = GR.flatMap(([, it]) => it.flatMap(([, , , subs]) => subs)).find((x) => x[0] === s.tab)?.[1];
+  useTitle(tl, hd?.name);
   const openEdit = () => api<Partner[]>('/partners').then(setEdit).catch((e) => say(e.message));
 
   // Environnement du moteur : tout ce qui touche au serveur passe par ici.
@@ -250,6 +273,7 @@ function ClientView({ id }: { id: string }) {
   const G = entries.find((g) => g[3].some((x) => x[0] === tab)) ?? entries[0];
   const sub = G[3].find((x) => x[0] === tab) ?? G[3][0];
   const go = (t: string) => setState({ tab: t, ed: null, hsel: null, psel: null, keyFocus: null, utab: null, borne: null });
+  goRef.current = go;
   // Fiche unique d'une personne : ce qu'elle est dans Wazo (ext null : pas encore publiée) et les écrans voisins.
   const uKey = SX?.ed.on && SX.ed.isUser ? String(s.ed.id) : '';
   const uPub = uKey ? cfg?.published.users.find((u: any) => u.key === uKey) : null;
@@ -276,7 +300,12 @@ function ClientView({ id }: { id: string }) {
       onBorne: (borne) => { setSel(null); setState({ tab: 'postes', ed: null, borne }); } } satisfies PersonCtx) : null,
     diag: dgEnv ? (x: { num: string }) => (dgEnv.cfg.nums.some((n) => n.id === x.num) ? <Diag key={x.num} env={dgEnv} num={x.num} /> : null) : null,
   };
+  const act = (t: string, go: () => void, s?: string): CmdItem => ({ kind: 'Action', t, s, go });
   const palItems: CmdItem[] = [
+    ...(SX ? [act('Ajouter un utilisateur', () => { go('users'); SX.add.user(); }), act('Nouveau groupe', () => { go('grp'); SX.add.grp(); }), act('Nouvelle file d’attente', () => { go('files'); SX.add.files(); }), act('Nouveau SVI', () => { go('svi'); SX.add.svi(); }),
+      SX.cl.off ? act('Fermer maintenant', () => { go('plan'); if (!SX.cl.panel) SX.cl.toggle(); }) : act('Rouvrir maintenant', SX.cl.reopen)] : []),
+    ...(isGc && postes ? [act('Préparer un poste', () => { go('postes'); setPrep('Préparer un poste'); })] : []),
+    ...(isGc && c ? [act('Modifier le client', openEdit)] : []),
     ...menu.flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
     ...(SX?.L.users ?? []).map((u: any) => ({ kind: 'Personne', t: u.who, s: u.ext ? `Poste ${u.ext}` : undefined, go: () => { go('users'); u.open(); } })),
     ...(postes ?? []).map((p) => ({ kind: 'Poste', t: `${p.ext} ${p.who}`, s: [p.model, p.mac].filter(Boolean).join(' · '), go: () => { go('postes'); setSel(p); } })),
@@ -364,14 +393,14 @@ function ClientView({ id }: { id: string }) {
                 <button className="ovc" onClick={() => go('vm')}><span className="ovk"><Voicemail size={15} />Messageries</span><b className="num">{SX.vmCount}</b><span className="ovs">boîtes vocales</span></button>
                 <button className="ovc" onClick={() => SX.pb.toggle()}><span className="ovk"><SlidersHorizontal size={15} />Brouillon</span><b className="num">{SX.pb.n}</b><span className="ovs">changement{SX.pb.n > 1 ? 's' : ''} non publié{SX.pb.n > 1 ? 's' : ''}</span></button>
               </div>
-              <div className="ov2"><section className="ovp"><h3 className="sub3">Vérifications</h3><div className="tl stg">
+              <div className="ov2"><section className="ovp"><h3 aria-level={2} className="sub3">Vérifications</h3><div className="tl stg">
                 {SX.pb.probs.length === 0 && !postWarn.length && <p className="mute">Aucun problème détecté dans la configuration.</p>}
                 {postWarn.map((w, i) => <button key={`p${i}`} className={`pbq ${w.cls}`} onClick={w.go}><AlertTriangle size={14} /><span>{w.l}</span><ChevronRight size={13} /></button>)}
                 {SX.pb.probs.slice(0, 5).map((p: any, i: number) => <button key={i} className={`pbq ${p.cls}`} onClick={p.go}><AlertTriangle size={14} /><span>{p.l}</span><ChevronRight size={13} /></button>)}</div></section>
-                <section className="ovp"><h3 className="sub3">Dernières modifications</h3><div className="tl stg">
+                <section className="ovp"><h3 aria-level={2} className="sub3">Dernières modifications</h3><div className="tl stg">
                   {(logs ?? []).slice(0, 4).map((l) => <div className="tle" key={l.id}><span className={`av ${hueOf(l.actorName)}`}>{iniOf(l.actorName)}</span><div><b>{l.action}</b><small><span className="mono">{new Date(l.at).toLocaleString('fr-FR')}</span> · {l.actorName}</small></div></div>)}
                   {logs?.length === 0 && <p className="mute">Rien pour l’instant.</p>}</div></section></div>
-              <h3 className="sub3">Raccourcis</h3><div className="ovq">
+              <h3 aria-level={2} className="sub3">Raccourcis</h3><div className="ovq">
                 <button className="btn" onClick={() => go('users')}><Users size={15} />Gérer les utilisateurs</button>
                 <button className="btn" onClick={() => go('hor')}><Clock size={15} />Changer les horaires</button>
                 <button className="btn" onClick={() => go('vm')}><Voicemail size={15} />Régler une messagerie</button>
