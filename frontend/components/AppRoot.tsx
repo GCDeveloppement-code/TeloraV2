@@ -4,7 +4,7 @@ import { Moon, Sun } from '@/components/icons';
 import { displayCls } from '@/lib/display';
 import { useDisplay } from './DisplayProvider';
 
-interface Theme { night: boolean; pview: boolean; setPview: (v: boolean) => void; setSec: (s: string) => void }
+interface Theme { night: boolean; setSec: (s: string) => void }
 const Ctx = createContext<Theme | null>(null);
 export const useTheme = () => useContext(Ctx)!;
 // Rubrique ouverte : le design « Couleurs » donne sa couleur à chaque rubrique.
@@ -13,11 +13,10 @@ export function useSec(sec: string) {
   useLayoutEffect(() => { setSec(sec); return () => setSec('home'); }, [sec, setSec]);
 }
 
-// Racine visuelle : design, jour ou nuit, options de lecture et vue partenaire.
+// Racine visuelle : design, jour ou nuit et options de lecture.
 export function AppRoot({ children, extra = '' }: { children: React.ReactNode; extra?: string }) {
   const { d, night } = useDisplay();
   const [sec, setSec] = useState('home');
-  const [pview, setPview] = useState(false);
   const [sc, setSc] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   // En-tête collant : on mesure sa hauteur (et celle de la barre de publication) pour que
@@ -42,8 +41,8 @@ export function AppRoot({ children, extra = '' }: { children: React.ReactNode; e
     return () => { window.removeEventListener('scroll', onScroll); mo.disconnect(); ro.disconnect(); cancelAnimationFrame(raf); };
   }, []);
   return (
-    <Ctx.Provider value={{ night, pview, setPview, setSec }}>
-      <div ref={root} className={`app pal-amber ${night ? 'night' : 'day'} ${displayCls(d)} hs-${sec} ${pview ? 'pview' : ''} ${sc ? 'sc' : ''} ${extra}`}
+    <Ctx.Provider value={{ night, setSec }}>
+      <div ref={root} className={`app pal-amber ${night ? 'night' : 'day'} ${displayCls(d)} hs-${sec} ${sc ? 'sc' : ''} ${extra}`}
         style={d.txt > 100 ? ({ zoom: d.txt / 100, '--z': d.txt / 100 } as React.CSSProperties) : undefined}>
         <a className="skip" href="#contenu">Aller au contenu</a>
         {children}
