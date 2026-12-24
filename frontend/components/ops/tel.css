@@ -10,7 +10,7 @@
 .app .tel .tkl.vide{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:#c9bfcd;font-weight:400}
 .tkl span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tkl svg,.tkl .dot{flex:none}.tkn{font-style:normal;font-size:11px;opacity:.75;width:16px;flex:none}
 .app.app .tel .dot.ok{background:#4fdc8b}.app.app .tel .dot.off{background:#ff8f8a}.app.app .tel .dot.fail{background:#ffc978}
-.tsc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:216px;padding:30px 10px 14px;border-radius:14px;text-align:center;background:radial-gradient(130% 120% at 85% 110%,#c9482f,#a82538 36%,#5c1035 70%,#260b26)}
+.tsc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:216px;padding:30px 10px 14px;border-radius:14px;text-align:center;background:radial-gradient(130% 120% at 85% 110%,var(--e1,#c9482f),var(--e2,#a82538) 36%,var(--e3,#5c1035) 70%,var(--e4,#260b26))}
 .tsc time{font:700 40px/1 var(--fd)}.tsc b{font-size:15px;max-width:100%;overflow-wrap:anywhere}.tsc svg{opacity:.8;--i2:currentColor}
 .tex{position:absolute;top:11px;left:14px;font-size:12.5px;font-weight:600}.tst{margin-top:8px;font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.4)}
 .combi .tsc{min-height:196px;border-radius:20px 20px 12px 12px}.combi .tsc time{font-size:32px}

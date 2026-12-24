@@ -513,7 +513,7 @@ with sync_playwright() as p:
     root = lambda: pg.locator('.app').first.get_attribute('class')
     geo = lambda: pg.evaluate("[...document.querySelectorAll('.rail,.rail .mi,.chd,.chd h1,.sbn2 button,.llist,.lpan')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) })")
     ref = None
-    for skin in ('Classique', 'Couleurs', 'Contraste', 'Braise'):
+    for skin in ('Classique', 'Couleurs', 'Contraste', 'Aurore', 'Braise'):
         pg.goto(BASE + '/affichage'); pg.wait_for_selector('.ucard'); pg.wait_for_timeout(300)
         pg.locator('.ucard', has_text=skin).click(); pg.wait_for_timeout(900)
         pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(500); sub('Postes'); pg.wait_for_timeout(700)
@@ -521,6 +521,20 @@ with sync_playwright() as p:
         g = geo(); ref = ref or g
         gap = max((abs(a - b) for x, y in zip(g, ref) for a, b in zip(x, y)), default=0)
         check(len(g) == len(ref) and gap <= 1, f'design {skin} : même disposition (écart {gap} px)')
+    # Chaque design, jour et nuit : textes lisibles (WCAG AA) sur ses fonds et sur ses boutons.
+    faibles = """() => { const a = document.querySelector('.app'), t = a.appendChild(document.createElement('i')), c = document.createElement('canvas').getContext('2d'); t.style.setProperty('transition', 'none', 'important');
+      const lum = (v) => { t.style.color = v; c.clearRect(0, 0, 1, 1); c.fillStyle = getComputedStyle(t).color; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((x) => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const duo = [['ink', 'bg'], ['ink', 'sf'], ['mute', 'bg'], ['mute', 'sf'], ['acc', 'sf'], ['ok', 'sf'], ['bad', 'sf'], ['warn', 'sf']].map(([x, y]) => [`var(--${x})`, `var(--${y})`]);
+      if (a.classList.contains('sk-amb')) duo.push(['#fff', 'var(--p1)'], ['#fff', 'var(--p2)']);
+      const bad = duo.filter(([x, y]) => { const p = lum(x), q = lum(y); return (Math.max(p, q) + .05) / (Math.min(p, q) + .05) < 4.5; }).map((d) => d.join(' sur ')); t.remove(); return bad; }"""
+    pg.goto(BASE + '/affichage'); pg.wait_for_selector('.ucard'); vus = set()
+    for mode in ('Jour', 'Nuit'):
+        pg.get_by_role('button', name=mode, exact=True).click(); pg.wait_for_timeout(300)
+        for card in pg.locator('.ucards').first.locator('.ucard').all():
+            card.click(); pg.wait_for_timeout(350); nom = card.locator('span').last.inner_text().split('\n')[0]; vus.add(re.search(r'sk-(?!amb\b)\w+', root()).group())
+            bad = pg.evaluate(faibles); check(not bad, f'design {nom}, {mode.lower()} : textes lisibles {bad or ""}')
+    check(len(vus) == 12, f'douze designs au choix ({len(vus)})')
+    pg.locator('.ucard', has_text='Braise').click(); pg.wait_for_timeout(900)
     pg.goto(BASE + '/affichage'); pg.wait_for_selector('.ucard'); shot('affichage')
     for ic in ('Relief', 'Pleines', 'Lucide', 'Pastilles'):
         pg.locator('.ucard', has_text=ic).click(); pg.wait_for_timeout(500); check('ico-' + ic.lower() in root(), f'icônes {ic}')

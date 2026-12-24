@@ -18,10 +18,10 @@
 /* ---------- Couleurs ---------- */
 .app.app.sk-couleurs{--acc:var(--h1);--grad:linear-gradient(120deg,var(--h1),color-mix(in srgb,var(--h1) 45%,var(--h2)));--bg:color-mix(in srgb,var(--h1) 7%,#fff);--line:color-mix(in srgb,var(--h1) 15%,#fff);--hov:color-mix(in srgb,var(--h1) 10%,#fff);--lp-accp:color-mix(in srgb,var(--h1) 14%,#fff);--lp-acct:var(--h1);background:var(--bg)!important}
 .app.app.night.sk-couleurs{--acc:color-mix(in srgb,var(--h1) 45%,var(--h2));--bg:color-mix(in srgb,var(--h1) 13%,#07060b);--sf:color-mix(in srgb,var(--h1) 17%,#100d16);--line:color-mix(in srgb,var(--h1) 34%,#17131f);--hov:color-mix(in srgb,var(--h1) 28%,#120e18);--lp-accp:color-mix(in srgb,var(--h1) 38%,#120e18);--lp-acct:var(--h2)}
-.app.app.sk-couleurs{--grad2:linear-gradient(120deg,var(--h1),color-mix(in srgb,var(--h1) 84%,var(--h2)))}.app.app.sk-braise{--grad2:linear-gradient(110deg,#8d1546,#d5313e)}
+.app.app.sk-couleurs{--grad2:linear-gradient(120deg,var(--h1),color-mix(in srgb,var(--h1) 84%,var(--h2)))}
 .app.app.sk-couleurs .btn,.app.app.sk-couleurs .chip,.app.app.sk-couleurs .so{transition:background .2s,color .2s}
 .app.app.sk-couleurs .btn:not(.pri):not(.clbtn):not(.dang) .so,.app.app.sk-couleurs .mut .so,.app.app.sk-couleurs .sbn2 .so{color:var(--acc)}
-.app.app:is(.sk-couleurs,.sk-braise) .btn.pri{background:var(--grad2)}
+.app.app:is(.sk-couleurs,.sk-amb) .btn.pri{background:var(--grad2)}
 .app.app.sk-couleurs .chd,.app.app.sk-couleurs .hdr{background:var(--grad)!important;color:#fff;border:0;overflow:hidden!important;backdrop-filter:none}
 .app.app.sk-couleurs .chd h1,.app.app.sk-couleurs .hdr h1{color:#fff}
 .app.app.sk-couleurs .chd .chi,.app.app.sk-couleurs .chd .chi b,.app.app.sk-couleurs .hdr p{color:#fff}
@@ -42,21 +42,28 @@
 .sk-couleurs .ovc:nth-child(1){--a:#0b7f73;--b:#149c78}.sk-couleurs .ovc:nth-child(2){--a:#6a2fd6;--b:#a046dc}.sk-couleurs .ovc:nth-child(3){--a:#c21f70;--b:#dd4a6c}.sk-couleurs .ovc:nth-child(4){--a:#b92a22;--b:#d9501c}
 .app.app.sk-couleurs .notei{border-style:solid;border-color:transparent;background:color-mix(in srgb,var(--h2) 30%,var(--sf))}
 
-/* ---------- Braise ---------- */
-.app.app.sk-braise{--h1:#ff5a4c;--h2:#ffb184;--grad:linear-gradient(115deg,#8d1546,#dd3340 52%,#ff8a54)}
-.app.app.sk-braise [data-h]{--h1:#ff6b5c;--h2:#ffc09a}
-.app.app.night.sk-braise{--bg:#14060f;--sf:#251020;--ink:#fff4ee;--mute:#d6b3b6;--line:#4c2438;--hov:#3a182d;--acc:#ff7a62;--lp-accp:#561a35;--lp-acct:#ffb99a}
-.app.app.sk-braise:not(.night){--bg:#ffefe8;--sf:#fffaf7;--line:#f3cfc2;--hov:#ffe3d8;--mute:#6f434b;--lp-accp:#ffd9ca;--lp-acct:#a01846;--acc:#b8263b;--h1:#c22a3f;--h2:#ff9a6a}
-.app.app.night.sk-braise .cm,.app.app.night.sk-braise .main{background:radial-gradient(900px 620px at 100% 0,rgba(255,106,62,.5),transparent 68%),radial-gradient(1000px 760px at 72% 108%,rgba(196,32,84,.52),transparent 70%),radial-gradient(700px 600px at 0 60%,rgba(108,20,92,.6),transparent 70%),#14060f;background-attachment:fixed}
-.app.app.sk-braise:not(.night) .cm,.app.app.sk-braise:not(.night) .main{background:radial-gradient(900px 620px at 100% 0,rgba(255,138,84,.55),transparent 68%),radial-gradient(900px 700px at 60% 110%,rgba(255,104,122,.3),transparent 70%),#ffefe8;background-attachment:fixed}
-.app.app.sk-braise .chd,.app.app.sk-braise .hdr{background:transparent!important;border:0;backdrop-filter:blur(18px)}
-.app.app.sk-braise .rail,.app.app.sk-braise .side{background:linear-gradient(185deg,#5f1240,#2a0a26 48%,#14060f)!important;border-color:rgba(255,150,120,.18)!important}.app.app.sk-braise .rail .mi>svg{color:var(--h1)}
-.app.app.sk-braise .rail .mi.on,.app.app.sk-braise .side .sp.on{background:var(--grad2)!important;box-shadow:0 10px 26px -10px rgba(255,90,70,.8)}.app.app.sk-braise .rail .mi.on>svg,.app.app.sk-braise .side .sp.on>svg{color:#fff!important;--i2:#ffd8c4}
-.app.app.sk-braise .lrow.on{background:var(--grad2)!important;color:#fff;box-shadow:0 12px 28px -14px rgba(255,90,70,.9)}.app.app.sk-braise .lrow.on *{color:#fff}.app.app.sk-braise .lrow.on::before{display:none}.app.app.sk-braise .lrow.on .lic,.app.app.sk-braise .lrow.on .av{background:rgba(255,255,255,.2)}.app.app.sk-braise .lrow.on .dot{box-shadow:0 0 0 2px #fff}
-.app.app.sk-braise .lic,.app.app.sk-braise .btn:not(.pri) .so,.app.app.sk-braise .mut .so{color:var(--h1)}
-.app.app.sk-braise .lph{background:linear-gradient(100deg,color-mix(in srgb,#dd3340 42%,var(--sf)),var(--sf) 80%)!important}.app.app.sk-braise .ovc:first-child{background:var(--grad);border-color:transparent}.app.app.sk-braise .ovc:first-child *{color:#fff!important}.app.app.sk-braise .ovs{color:var(--mute)}
-.app.app.sk-braise .sbn2 .sbp{background:var(--grad2)}.app.app.sk-braise .sbn2 button.on{color:#fff}
-.app.app.sk-braise .chip.on{background:var(--grad2);border-color:transparent;color:#fff}
+/* ---------- Ambiances (.sk-amb) ----------
+   Une seule feuille de style pour Braise et toutes les ambiances d'ambiances.css : chacune n'apporte que ses couleurs.
+   --g1 à --g3 dégradé vif, --p1 --p2 dégradé des boutons (texte blanc dessus), --l1 à --l3 lueurs du fond, --r1 --r2 menu. */
+.app.app.sk-amb{--grad:linear-gradient(115deg,var(--g1),var(--g2) 52%,var(--g3));--grad2:linear-gradient(110deg,var(--p1),var(--p2))}
+.app.app.sk-amb [data-h]{--h1:var(--m1);--h2:var(--m2)}
+.app.app.sk-braise{--h1:#ff5a4c;--h2:#ffb184;--g1:#8d1546;--g2:#dd3340;--g3:#ff8a54;--p1:#8d1546;--p2:#d5313e;--m1:#ff6b5c;--m2:#ffc09a;--r1:#5f1240;--r2:#2a0a26;--r3:#14060f;--rl:rgba(255,150,120,.18);--glo:rgba(255,90,70,.85);--on2:#ffd8c4}
+.app.app.night.sk-braise{--bg:#14060f;--sf:#251020;--ink:#fff4ee;--mute:#d6b3b6;--line:#4c2438;--hov:#3a182d;--acc:#ff7a62;--lp-accp:#561a35;--lp-acct:#ffb99a;--l1:rgba(255,106,62,.5);--l2:rgba(196,32,84,.52);--l3:rgba(108,20,92,.6)}
+.app.app.sk-braise:not(.night){--bg:#ffefe8;--sf:#fffaf7;--line:#f3cfc2;--hov:#ffe3d8;--mute:#6f434b;--lp-accp:#ffd9ca;--lp-acct:#a01846;--acc:#b8263b;--h1:#c22a3f;--h2:#ff9a6a;--l1:rgba(255,138,84,.55);--l2:rgba(255,104,122,.3)}
+.app.app.night.sk-amb .cm,.app.app.night.sk-amb .main{background:radial-gradient(900px 620px at 100% 0,var(--l1),transparent 68%),radial-gradient(1000px 760px at 72% 108%,var(--l2),transparent 70%),radial-gradient(700px 600px at 0 60%,var(--l3),transparent 70%),var(--bg);background-attachment:fixed}
+.app.app.sk-amb:not(.night) .cm,.app.app.sk-amb:not(.night) .main{background:radial-gradient(900px 620px at 100% 0,var(--l1),transparent 68%),radial-gradient(900px 700px at 60% 110%,var(--l2),transparent 70%),var(--bg);background-attachment:fixed}
+.app.app.sk-amb .chd,.app.app.sk-amb .hdr{background:transparent!important;border:0;backdrop-filter:blur(18px)}
+.app.app.sk-amb .rail,.app.app.sk-amb .side{background:linear-gradient(185deg,var(--r1),var(--r2) 48%,var(--r3))!important;border-color:var(--rl)!important}.app.app.sk-amb .rail .mi>svg{color:var(--h1)}
+.app.app.sk-amb .rail .mi.on,.app.app.sk-amb .side .sp.on{background:var(--grad2)!important;box-shadow:0 10px 26px -10px var(--glo)}.app.app.sk-amb .rail .mi.on>svg,.app.app.sk-amb .side .sp.on>svg{color:#fff!important;--i2:var(--on2)}
+.app.app.sk-amb .lrow.on{background:var(--grad2)!important;color:#fff;box-shadow:0 12px 28px -14px var(--glo)}.app.app.sk-amb .lrow.on *{color:#fff}.app.app.sk-amb .lrow.on::before{display:none}.app.app.sk-amb .lrow.on .lic,.app.app.sk-amb .lrow.on .av{background:rgba(255,255,255,.2)}.app.app.sk-amb .lrow.on .dot{box-shadow:0 0 0 2px #fff}
+.app.app.sk-amb .lic,.app.app.sk-amb .btn:not(.pri) .so,.app.app.sk-amb .mut .so{color:var(--h1)}
+.app.app.sk-amb .lph{background:linear-gradient(100deg,color-mix(in srgb,var(--g2) 42%,var(--sf)),var(--sf) 80%)!important}.app.app.sk-amb .ovc:first-child{background:var(--grad);border-color:transparent}.app.app.sk-amb .ovc:first-child *{color:#fff!important}.app.app.sk-amb .ovs{color:var(--mute)}
+.app.app.sk-amb .sbn2 .sbp{background:var(--grad2)}.app.app.sk-amb .sbn2 button.on{color:#fff}
+.app.app.sk-amb .chip.on{background:var(--grad2);border-color:transparent;color:#fff}
+
+/* Sur une ligne ou un onglet choisi, badge et pastille restent lisibles, de jour aussi */
+.app.app.sk-amb .sbn2 button.on .mode{background:rgba(255,255,255,.22);border-color:transparent;color:#fff}.app.app.sk-amb .sbn2 button.on .mode *{color:#fff}
+.app.app.sk-amb .lrow.on .dot.ok{background:#4fdc8b}
 
 /* ---------- Contraste ---------- */
 .app.app.sk-contraste{--h1:#0c0c0f;--h2:#f0383f;--acc:#d3222e;--bg:#fff;--sf:#fff;--ink:#0c0c0f;--mute:#4b4a52;--line:#0c0c0f;--hov:#ffe4e1;--grad:linear-gradient(#e02b36,#e02b36);--lp-accp:#ffd3cf;--lp-acct:#0c0c0f;--lp-sf2:#f1f0f3}
@@ -79,20 +86,20 @@
 
 .app.app.sk-contraste .tkd{border-radius:50%}
 @media (max-width:860px){.app.app .rail,.app.app .side{-webkit-mask-image:none;mask-image:none}}
-.app.app.sk:is(.ico-pleines,.ico-lucide) :is(.rail .mi:not(.on)>svg,.btn:not(.pri) .so,.mut .so,.lic){color:color-mix(in srgb,var(--ink) 88%,transparent)}.app.app.sk:is(.ico-pleines,.ico-lucide) .rail .mi:not(.on)>svg{color:#f3dcd8}
+.app.app.sk:is(.ico-pleines,.ico-lucide) :is(.rail .mi:not(.on)>svg,.btn:not(.pri) .so,.mut .so,.lic){color:color-mix(in srgb,var(--ink) 88%,transparent)}.app.app.sk:is(.ico-pleines,.ico-lucide) .rail .mi:not(.on)>svg{color:var(--rt,#f3dcd8)}
 .app.app.sk.ico-relief :is(.mi.on,.lrow.on,.chip.on,.btn.pri,.pbn.on) .so{filter:brightness(0) invert(1)}
-.app.app.sk.ico-pastilles .rail .mi>svg,.app.app.sk.ico-pastilles .lic{--t1:#ff9a62;--t2:#d92f48;background:linear-gradient(150deg,var(--t1),var(--t2))!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 5px 12px -5px rgba(0,0,0,.65);border:0}
+.app.app.sk.ico-pastilles .rail .mi>svg,.app.app.sk.ico-pastilles .lic{--t1:var(--a1,#ff9a62);--t2:var(--a2,#d92f48);background:linear-gradient(150deg,var(--t1),var(--t2))!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 5px 12px -5px rgba(0,0,0,.65);border:0}
 .app.app.sk.ico-pastilles .rail .mi>svg{border-radius:9px}
-.app.app.sk.ico-pastilles .rail .mi:nth-of-type(3n+2)>svg{--t1:#ff7f8e;--t2:#a81a5c}
-.app.app.sk.ico-pastilles .rail .mi:nth-of-type(3n)>svg{--t1:#ffc06a;--t2:#e0532f}
-.app.app.sk.ico-pastilles .rail .mi.on>svg,.app.app.sk.ico-pastilles .lrow.on .lic{background:#fff!important;color:#b81f45!important}.app.app.sk.ico-pastilles .lrow.on .lic *{color:#b81f45}
+.app.app.sk.ico-pastilles .rail .mi:nth-of-type(3n+2)>svg{--t1:var(--b1,#ff7f8e);--t2:var(--b2,#a81a5c)}
+.app.app.sk.ico-pastilles .rail .mi:nth-of-type(3n)>svg{--t1:var(--c1,#ffc06a);--t2:var(--c2,#e0532f)}
+.app.app.sk.ico-pastilles .rail .mi.on>svg,.app.app.sk.ico-pastilles .lrow.on .lic{background:#fff!important;color:var(--at,#b81f45)!important}.app.app.sk.ico-pastilles .lrow.on .lic *{color:var(--at,#b81f45)}
 .app.app.sk.ico-pastilles :is(.btn:not(.pri) .so,.mut .so){color:color-mix(in srgb,var(--ink) 88%,transparent)}
 
 /* Une seule disposition : tailles et espacements identiques dans tous les designs et avec toutes les icônes */
 .app.app.sk :is(.chd,.hdr){padding-top:32px;padding-bottom:22px;border:0;border-bottom:1px solid transparent}
 .app.app.sk :is(.chd,.hdr) h1{font-size:42px;line-height:46px;font-weight:700}.app.app.sk.sc :is(.chd,.hdr) h1{font-size:28px;line-height:34px}
 .app.app.sk .rail .mi{height:42px;gap:11px;padding:0 9px;font-weight:550;border:0}.app.app.sk .rail .mi>svg{width:29px;height:29px;padding:4px;border-radius:9px;flex:none}.app.app.sk.ico-pastilles .rail .mi>svg,.app.app.sk-couleurs .rail .mi>svg{padding:6px}.app.app.sk.ico-relief .rail .mi>svg{padding:2px}
-.app.app.sk .ovc{min-height:150px;justify-content:space-between;border:1px solid transparent}.app.app.sk:is(.sk-braise,.sk-contraste,.sk-classique) .ovc{border-color:var(--line)}.app.app.sk .ovc b{font-size:46px;line-height:52px;font-family:var(--fd);font-weight:700}
+.app.app.sk .ovc{min-height:150px;justify-content:space-between;border:1px solid transparent}.app.app.sk:is(.sk-amb,.sk-contraste,.sk-classique) .ovc{border-color:var(--line)}.app.app.sk .ovc b{font-size:46px;line-height:52px;font-family:var(--fd);font-weight:700}
 .app.app.sk .lph{border-bottom:1px solid var(--line)}.app.app.sk .lpt{font-size:26px;line-height:31px;font-weight:650}
 @media (max-width:860px){.app.app.sk :is(.chd,.hdr) h1{font-size:32px;line-height:38px}}
 /* Bandeau plein : le badge reste lisible sur la couleur. */

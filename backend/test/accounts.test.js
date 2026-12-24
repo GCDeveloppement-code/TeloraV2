@@ -66,6 +66,10 @@ test('affichage : chacun le sien, listes fermées', async () => {
   const ok = { skin: 'contraste', ico: 'lucide', mode: 'auto', txt: 125, font: 'lisible', hc: true, air: false, under: true, calm: true, grand: false, noico: false };
   const errs = (v) => validate(plainToInstance(DisplayDto, v), { whitelist: true, forbidNonWhitelisted: true }).then((e) => e.map((x) => x.property));
   assert.deepEqual(await errs(ok), []);
+  // Les designs proposés à l'écran sont exactement ceux que le serveur accepte.
+  const ts = require('fs').readFileSync(require('path').join(__dirname, '../../frontend/lib/display.ts'), 'utf8');
+  const skins = [...ts.slice(ts.indexOf('SKINS ='), ts.indexOf('as const')).matchAll(/\['(\w+)',/g)].map((m) => m[1]);
+  assert.equal(skins.length, 12); for (const skin of skins) assert.deepEqual(await errs({ ...ok, skin }), [], skin);
   assert.deepEqual(await errs({ ...ok, skin: '<script>' }), ['skin']); assert.deepEqual(await errs({ ...ok, txt: 400 }), ['txt']);
   assert.deepEqual(await errs({ ...ok, kind: 'GC' }), ['kind']);
   const db = require('./fake-db.js').fakeDb(); const { AuthService } = require('../dist/auth/auth.service.js');
