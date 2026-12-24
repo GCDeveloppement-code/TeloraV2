@@ -25,7 +25,7 @@ export function RpsState({ id, deviceId, say }: { id: string; deviceId: string; 
   const Icon = st.state === 'OK' ? CheckCircle2 : st.state === 'EN_COURS' ? Loader2 : TriangleAlert;
   return (
     <section className="dacc">
-      <h4><Satellite size={15} />RPS</h4>
+      <h4 aria-level={3}><Satellite size={15} />RPS</h4>
       <div className={`dacs ${st.state === 'OK' ? 'ok' : 'warn'}`}>
         <Icon size={14} className={st.state === 'EN_COURS' ? 'spin' : undefined} />
         {st.state === 'OK' ? 'Enregistré' : st.state === 'EN_COURS' ? 'Envoi en cours' : st.error ?? 'Erreur'}

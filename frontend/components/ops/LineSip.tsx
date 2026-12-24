@@ -134,7 +134,7 @@ function Codecs({ f, up, d }: { f: any; up: (p: any) => void; d: any }) {
   const move = (c: string, by: number) => { const l = [...f.codecs]; const i = l.indexOf(c); const j = i + by; if (j < 0 || j >= l.length) return; l.splice(i, 1); l.splice(j, 0, c); up({ codecs: l }); };
   return (
     <div className="eds">
-      <h3>Ordre de préférence</h3>
+      <h3 aria-level={2}>Ordre de préférence</h3>
       {f.codecs.length === 0 && <p className="mute">Codecs du modèle : {(d.tpl.codecs as string[]).map((c) => CODEC_L[c] ?? c).join(', ') || 'défaut Wazo'}</p>}
       <div className="rk-ord rk-cod">{f.codecs.map((c: string, i: number) => { const { cls, ...dp } = drag(c); return (
         <div key={c} className={`rk-it ${cls}`} {...dp} tabIndex={0} aria-label={`${CODEC_L[c] ?? c}, position ${i + 1}`}
@@ -155,7 +155,7 @@ function Raw({ f, up, d }: { f: any; up: (p: any) => void; d: any }) {
       const set = (l: Row[]) => up({ free: { ...f.free, [s]: l } });
       return (
         <div className="rk-raw" key={s}>
-          <h4><Braces size={14} />{SEC_L[s]}<code className="rk-key">{s}</code></h4>
+          <h4 aria-level={3}><Braces size={14} />{SEC_L[s]}<code className="rk-key">{s}</code></h4>
           {(d.foreign[s] as Row[]).map((r, i) => <div className="rk-kv ro" key={`f${i}`}><Lock size={13} /><code>{r.k}</code><code>{r.v}</code><span className="chip">Réglé dans Wazo</span></div>)}
           {rows.map((r, i) => { const bad = !!r.k.trim() && !keys.includes(r.k.trim()); return (
             <div className={`rk-kv ${bad ? 'bad' : ''}`} key={i}>

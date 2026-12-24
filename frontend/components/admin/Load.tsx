@@ -53,7 +53,7 @@ function Capacity({ d }: { d: Load }) {
           </dl></> : <p className="mute">Place restante inconnue : aucune mesure du serveur</p>}
       </div>
       <div className="ldsim" role="group" aria-label="Simuler des clients en plus">
-        <h3>Et si on ajoute</h3>
+        <h3 aria-level={2}>Et si on ajoute</h3>
         <NumField v={cl} set={setCl} label="Clients en plus" unit="clients" /><span>de</span><NumField v={per} set={setPer} label="Postes par client" unit="postes" /><span>avec</span>
         <NumField v={rate ?? String(d.rate)} set={setRate} label="Appels en même temps pour 100 postes" unit="appels pour 100 postes" />
       </div>
@@ -80,11 +80,11 @@ export function LoadView({ children }: { children?: React.ReactNode }) {
     <Problems d={d} pick={pick} />
     <Capacity d={d} />
     <section className="adb ldx" id="ld-courbe">
-      <header className="adbh"><h3>{m.l}{m.u && <small>{m.u}</small>}</h3>
+      <header className="adbh"><h3 aria-level={2}>{m.l}{m.u && <small>{m.u}</small>}</h3>
         <span className="seg" role="group" aria-label="Période">{RANGES.map(([x, l]) => <button key={x} type="button" className={r === x ? 'on' : ''} aria-pressed={r === x} onClick={() => setR(x)}>{l}</button>)}</span></header>
       {ce && !c ? <p className="err">{ce}</p> : <LoadChart c={c} m={m} />}
     </section>
-    <div className="ldgr">{GROUPS.map(([g, l]) => <section key={g} className="adb" aria-label={l}><header className="adbh"><h3>{l}</h3></header>
+    <div className="ldgr">{GROUPS.map(([g, l]) => <section key={g} className="adb" aria-label={l}><header className="adbh"><h3 aria-level={2}>{l}</h3></header>
       {d.metrics.filter((x) => x.g === g).map((x) => <div key={x.k} className={`ldi ${x.k === k ? 'on' : ''}`}>
         <button type="button" aria-pressed={x.k === k} onClick={() => pick(x.k)}>
           {x.lv && x.warn !== null ? <span className={`dot ${DOT[x.lv]}`} role="img" aria-label={x.lv === 'ok' ? 'Normal' : x.lv === 'bad' ? 'Grave' : 'À surveiller'} /> : <span className="ldz" />}

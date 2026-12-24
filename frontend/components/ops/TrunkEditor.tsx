@@ -3,6 +3,7 @@
 // « Codecs » (ordre de préférence au glisser-déposer) et « Avancé » (les onglets de Wazo,
 // remplis automatiquement : TrunkWazo).
 // Rien de sensible ne revient du serveur : le mot de passe est « Défini ».
+import { ask } from '@/components/Ask';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, GripVertical, Hash, KeyRound, Loader2, Network, Plus, RotateCcw, Save, Server, Settings2, Trash2, X } from '@/components/icons';
 import { api } from '@/lib/api';
@@ -59,7 +60,7 @@ export function TrunkEd({ f, live, set, d, base, busy, close, save, del }: { f: 
   }, [pkey, base, f.sip]);
   // Quitter avec des changements non enregistrés demande confirmation.
   const sig = JSON.stringify({ b: bodyOf(f, true), m: f.model }); const first = useRef(sig);
-  const leave = () => { if (sig === first.current || confirm('Quitter sans enregistrer ?')) close(); };
+  const leave = async () => { if (sig === first.current || await ask({ title: 'Quitter sans enregistrer ?', ok: 'Quitter', no: 'Rester' })) close(); };
   const top = useRef<HTMLElement>(null);
   useEffect(() => { top.current?.scrollIntoView({ block: 'nearest' }); }, []);
   const title = f.id ? f.label : 'Nouveau trunk';
@@ -94,18 +95,18 @@ function Simple({ f, up, d, pick }: { f: any; up: (p: any) => void; d: any; pick
     {!f.id && <span className="seg rk-models" role="radiogroup" aria-label="Opérateur">{Object.keys(d.sip.models).map((k) => (
       <button key={k} role="radio" aria-checked={m === k} className={m === k ? 'on' : ''} onClick={() => pick(k)}>{d.sip.models[k].l}</button>))}</span>}
     <div className="tk-g" key={m}>
-      <div className="tk-c"><h3><KeyRound size={16} />{m === 'orange' ? 'Serveur' : 'Compte SIP'}</h3>
+      <div className="tk-c"><h3 aria-level={2}><KeyRound size={16} />{m === 'orange' ? 'Serveur' : 'Compte SIP'}</h3>
         {m !== 'unyc' && <Lbl l="Serveur"><input className="in mono" value={f.host} onChange={(e) => up({ host: e.target.value.replace(/^sips?:/i, '').trim() })} placeholder="sip.operateur.fr" /></Lbl>}
         {m !== 'orange' && <>
           <Lbl l="Identifiant SIP"><input className="in mono" value={f.username} autoComplete="off" spellCheck={false} onChange={(e) => up({ username: e.target.value.trim() })} /></Lbl>
           <Lbl l="Mot de passe SIP"><input className="in" type="password" autoComplete="new-password" value={f.password} onChange={(e) => up({ password: e.target.value })} placeholder={f.hasPassword ? 'Défini' : ''} /></Lbl>
         </>}
       </div>
-      <div className="tk-c"><h3><Hash size={16} />Numéros</h3>
+      <div className="tk-c"><h3 aria-level={2}><Hash size={16} />Numéros</h3>
         <Lbl l="Numéro du trunk"><input className="in mono" inputMode="tel" value={f.number} onChange={(e) => up({ number: e.target.value })} placeholder="02 00 00 00 00" /></Lbl>
         <Lbl l="Numéro présenté"><input className="in mono" inputMode="tel" value={f.callerId} onChange={(e) => up({ callerId: e.target.value })} placeholder={fmt(f.number) || 'Numéro du trunk'} /></Lbl>
       </div>
-      <div className="tk-c tk-auto"><h3><Server size={16} />Rempli automatiquement<button type="button" className="btn sm2" onClick={() => up({ tab: 'adv' })}><Settings2 size={14} />Avancé</button></h3>
+      <div className="tk-c tk-auto"><h3 aria-level={2}><Server size={16} />Rempli automatiquement<button type="button" className="btn sm2" onClick={() => up({ tab: 'adv' })}><Settings2 size={14} />Avancé</button></h3>
         <dl>{auto.filter(([, v]) => v).map(([l, v]) => <div key={l}><dt>{l}</dt><dd className="mono">{v}</dd></div>)}</dl>
       </div>
     </div>
@@ -118,7 +119,7 @@ function Codecs({ f, up, d }: { f: any; up: (p: any) => void; d: any }) {
   const move = (c: string, by: number) => { const l = [...f.codecs]; const i = l.indexOf(c); const j = i + by; if (j < 0 || j >= l.length) return; l.splice(i, 1); l.splice(j, 0, c); up({ codecs: l }); };
   return (
     <div className="tk-c tk-cod">
-      <h3>Ordre de préférence</h3>
+      <h3 aria-level={2}>Ordre de préférence</h3>
       <div className="rk-ord rk-cod">{f.codecs.map((c: string, i: number) => { const { cls, ...dp } = drag(c); return (
         <div key={c} className={`rk-it ${cls}`} {...dp} tabIndex={0} aria-label={`${CODEC_L[c] ?? c}, position ${i + 1}`}
           onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move(c, e.key === 'ArrowUp' ? -1 : 1); } }}>

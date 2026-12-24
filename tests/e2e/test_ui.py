@@ -572,8 +572,10 @@ with sync_playwright() as p:
     pg.get_by_label('Rechercher un contact').fill('pharma'); pg.wait_for_timeout(700)
     check(pg.locator('.abcr').count() == 1, 'recherche dans l’annuaire')
     pg.get_by_label('Rechercher un contact').fill(''); pg.wait_for_timeout(700)
-    pg.once('dialog', lambda d: d.accept())
-    pg.get_by_role('button', name='Supprimer Marie Petit').click(); pg.wait_for_timeout(800)
+    pg.get_by_role('button', name='Supprimer Marie Petit').click(); pg.wait_for_selector('.ask[open]')
+    check(pg.evaluate("document.activeElement.textContent") == 'Annuler', 'suppression : la question s’ouvre, « Annuler » est choisi d’avance'); shot('question')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300); check(pg.locator('.abcr').count() == 3 and pg.locator('.ask[open]').count() == 0, 'Échap : rien n’est supprimé')
+    pg.get_by_role('button', name='Supprimer Marie Petit').click(); pg.locator('.ask').get_by_role('button', name='Supprimer').click(); pg.wait_for_timeout(800)
     check(pg.locator('.abcr').count() == 2, 'contact supprimé')
     shot('annuaire')
 
@@ -737,6 +739,7 @@ with sync_playwright() as p:
     pg.locator('.lped .seg button', has_text='30 s').click(); pg.wait_for_timeout(900); pg.reload(); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(1000)
     check(pg.locator('.tpt').count() == 1, 'le brouillon se modifie sans perdre la liste')
     pg.locator('.tpt li button').first.click(); pg.wait_for_timeout(900); check(pg.locator('.tpt').count() == 0, 'point fait : retiré de la liste')
+    check(pg.locator('.lrow', has_text='Praticiens').count() == 1, 'actualiser la page garde l’écran ouvert'); sub('Vue d’ensemble'); pg.wait_for_timeout(500)
     pg.get_by_role('button', name='Enregistrer comme modèle').click(); pg.get_by_label('Nom du modèle').fill('Cabinet dentaire'); pg.wait_for_timeout(400); shot('modele_enregistrer')
     pg.locator('.sht').get_by_role('button', name='Enregistrer', exact=True).click(); pg.wait_for_timeout(900); check('Cabinet dentaire' in ' '.join(pg.locator('.toast').all_inner_texts()), 'client enregistré comme modèle')
 
@@ -860,22 +863,44 @@ with sync_playwright() as p:
     check(pg.locator('.prc-l tbody tr').count() == 1, 'Parc : recherche sans accent')
     pg.get_by_label('Rechercher dans le parc').fill(''); pg.locator('.prc-f .chip', has_text='En panne').click()
     pg.locator('.prc-l tbody tr', has_text='101 Accueil').get_by_role('link').click(); pg.wait_for_selector('.lrow.on'); pg.wait_for_timeout(600)
-    check('101' in pg.locator('.lrow.on').first.inner_text() and '?' not in pg.url, 'Parc : ouvrir un poste mène à sa fiche')
+    check('101' in pg.locator('.lrow.on').first.inner_text() and 'poste=' not in pg.url, 'Parc : ouvrir un poste mène à sa fiche')
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.goto(BASE + '/parc'); pg.wait_for_selector('.prc-l tbody tr'); pg.wait_for_timeout(500); shot('mobile_parc')
     check(pg.evaluate('document.documentElement.scrollWidth') <= 392, 'Parc : pas de défilement horizontal sur mobile')
     pg.set_viewport_size({'width': 1440, 'height': 900})
+
+    # ===== Navigation et clavier : adresse, « Précédent », flèches, volets, actions de la palette =====
+    act = lambda: pg.evaluate("(document.activeElement.getAttribute('aria-label') || document.activeElement.innerText || document.activeElement.tagName).trim()")
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(700)
+    sub('Utilisateurs'); pg.wait_for_timeout(300); sub('Plan d’appel', 'Horaires'); pg.wait_for_timeout(400)
+    check('v=hor' in pg.url and pg.title().startswith('Horaires · '), f'l’écran est dans l’adresse et dans le titre de l’onglet ({pg.title()})')
+    pg.go_back(); pg.wait_for_timeout(400); pg.go_back(); pg.wait_for_timeout(500); check(pg.locator('h1').inner_text() == 'Utilisateurs', '« Précédent » revient à l’écran d’avant, sans quitter le client')
+    pg.go_forward(); pg.go_forward(); pg.wait_for_timeout(500); check(pg.locator('.sbn [aria-current=page]').inner_text().startswith('Horaires'), '« Suivant » aussi')
+    sub('Utilisateurs'); pg.wait_for_selector('.lrow.on'); pg.locator('.lrow.on').focus(); un = pg.locator('.lrow.on b').inner_text(); pg.keyboard.press('ArrowDown'); pg.wait_for_timeout(400)
+    check(pg.locator('.lrow.on b').inner_text() != un and pg.locator('.llist [tabindex="0"]').count() == 1, 'flèche bas : la fiche suivante s’ouvre, une seule étape de Tab pour la liste')
+    pg.get_by_role('button', name='Modifier', exact=True).click(); pg.wait_for_selector('.shtp'); pg.wait_for_timeout(500)
+    check(pg.evaluate("!!document.activeElement.closest('.shtp')"), 'volet : le clavier y entre')
+    dans = all([pg.keyboard.press('Tab') or pg.evaluate("!!document.activeElement.closest('.shtp')") for _ in range(14)]); check(dans, 'volet : Tab n’en sort pas')
+    pg.get_by_label('Ville').fill('Nantes'); pg.locator('.shtbg').click(position={'x': 20, 'y': 300}); pg.wait_for_selector('.ask[open]'); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    check(pg.get_by_label('Ville').input_value() == 'Nantes', 'clic à côté du volet : la saisie n’est pas perdue')
+    pg.keyboard.press('Escape'); pg.locator('.ask').get_by_role('button', name='Abandonner').click(); pg.wait_for_timeout(600)
+    check(pg.locator('.shtp').count() == 0 and act() == 'Modifier', f'volet fermé : le clavier revient sur le bouton ({act()})')
+    pg.keyboard.press('Control+k'); pg.keyboard.type('modifier le cl'); pg.wait_for_timeout(200); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+    check(pg.locator('.shtp').get_by_label('Ville').count() == 1, 'Ctrl K lance aussi les actions (Modifier le client)'); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
 
     # ===== Page restée ouverte pendant une mise en ligne : les fichiers de l'ancienne version n'existent plus =====
     def perimee(depart, clic, plan_b=False):
         # plan_b : le fichier manque encore après le rechargement.
         vp = b.new_page(viewport={'width': 1440, 'height': 900}); vp.goto(BASE + depart); vp.wait_for_selector('.ccard, .rail .mi, a[href*="/clients/"]'); vp.wait_for_timeout(900)
-        st = {'coupe': True, 'nav': 0}
+        st = {'coupe': True, 'nav': 0, 'perdus': set()}
         def nav(r):
             if r.is_navigation_request(): st['nav'] += 1; st['coupe'] = False
         vp.on('request', nav)
-        vp.route('**/_next/static/**', lambda r: r.fulfill(status=404, body='') if st['coupe'] else r.continue_())
-        clic(vp); vp.wait_for_timeout(2500)
-        if plan_b: st['coupe'] = True; clic(vp); vp.wait_for_timeout(1500)
+        def fichier(r):
+            if st['coupe']: st['perdus'].add(r.request.url)
+            if st['coupe'] or (plan_b and r.request.url in st['perdus']): r.fulfill(status=404, body='')
+            else: r.continue_()
+        vp.route('**/_next/static/**', fichier)
+        clic(vp); vp.wait_for_timeout(4000 if plan_b else 2500)
         return vp, st
     vers_client = lambda p: p.locator('a[href*="/clients/"]').first.click()
     def vers_plan(p): p.locator('.rail .mi[data-h="postes"]').click(); p.locator('.sbn2 button', has_text='Plan des locaux').click()

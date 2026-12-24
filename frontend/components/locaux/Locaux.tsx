@@ -597,8 +597,8 @@ export default function Locaux({ id, postes, night, say, onPoste }: { id: string
                 <small>{placedIds.has(p.lineId) ? levelShort(plan.data.spots.find((s) => s.lineId === p.lineId)!.level) : 'Non placé'}</small>
               </button>))}</span>}
           </label>
-          <span className={`lxst lxglass s-${status}`} role="status">
-            {status === 'saving' ? <><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={14} /></span>Enregistrement</> : status === 'error' ? <><TriangleAlert size={14} />Non enregistré</> : status === 'saved' ? <><Check size={14} />Enregistré</> : <span className="beta">BETA</span>}
+          <span className={`${status === 'saving' || status === 'error' || status === 'saved' ? 'lxst lxglass' : ''} s-${status}`} role="status">
+            {status === 'saving' ? <><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={14} /></span>Enregistrement</> : status === 'error' ? <><TriangleAlert size={14} />Non enregistré</> : status === 'saved' ? <><Check size={14} />Enregistré</> : null}
           </span>
         </div>
 
@@ -639,12 +639,12 @@ export default function Locaux({ id, postes, night, say, onPoste }: { id: string
 
       <aside className="lxs" aria-label="Plan des locaux">
         {sites.length > 1 && (
-          <section className="lxsec"><h3><Building2 size={15} />Site</h3>
+          <section className="lxsec"><h3 aria-level={2}><Building2 size={15} />Site</h3>
             <div className="lxchips">{sites.map((s) => <button key={s.key} className={`chip2 ${s.key === siteKey ? 'on' : ''}`} onClick={() => switchSite(s.key)}>{s.name}{all[s.key]?.footprint && <Check size={13} />}</button>)}</div>
           </section>)}
 
         <section className="lxsec">
-          <h3><Building2 size={15} />Bâtiment{has && !choose && <button className="lxlink" onClick={() => { setChoose(true); setQ(plan.address ?? city); setAddr(null); }}>Changer</button>}</h3>
+          <h3 aria-level={2}><Building2 size={15} />Bâtiment{has && !choose && <button className="lxlink" onClick={() => { setChoose(true); setQ(plan.address ?? city); setAddr(null); }}>Changer</button>}</h3>
           {has && !choose ? (
             <div className="lxbat">
               <b>{plan.address ?? 'Bâtiment désigné sur la carte'}</b>
@@ -668,7 +668,7 @@ export default function Locaux({ id, postes, night, say, onPoste }: { id: string
 
         {has && (<>
           <section className="lxsec">
-            <h3><Layers size={15} />Niveaux<Help align="end" label="À propos des niveaux" text={guess && guess.source !== 'bdtopo'
+            <h3 aria-level={2}><Layers size={15} />Niveaux<Help align="end" label="À propos des niveaux" text={guess && guess.source !== 'bdtopo'
               ? `Nombre estimé d’après la hauteur du bâtiment (${hm(guess.heightM) || 'inconnue'}). Corrige-le si besoin, puis coche les niveaux où se trouve le client.`
               : 'Coche les niveaux où se trouve le client : ce sont eux qui apparaissent avec leurs pièces et leurs postes en 3D.'} /></h3>
             <div className="lxstep">
@@ -682,7 +682,7 @@ export default function Locaux({ id, postes, night, say, onPoste }: { id: string
           </section>
 
           <section className="lxsec">
-            <h3><ImagePlus size={15} />Plan d’évacuation<small>{levelLong(level)}</small></h3>
+            <h3 aria-level={2}><ImagePlus size={15} />Plan d’évacuation<small>{levelLong(level)}</small></h3>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
             {!img ? (
               <button className="lxdrop" disabled={upBusy} onClick={() => fileRef.current?.click()}
@@ -708,7 +708,7 @@ export default function Locaux({ id, postes, night, say, onPoste }: { id: string
           </section>
 
           <section className="lxsec">
-            <h3><Square size={15} />Pièces<small>{levelLong(level)}</small></h3>
+            <h3 aria-level={2}><Square size={15} />Pièces<small>{levelLong(level)}</small></h3>
             <div className="lxrow">
               <button className={`btn sm2 ${tool === 'rect' ? 'on' : ''}`} onClick={() => { setView('2d'); setTool(tool === 'rect' ? 'nav' : 'rect'); }}><Square size={14} />Rectangle</button>
               <button className={`btn sm2 ${tool === 'poly' ? 'on' : ''}`} onClick={() => { setView('2d'); setTool(tool === 'poly' ? 'nav' : 'poly'); }}><Pentagon size={14} />Forme libre</button>
@@ -724,7 +724,7 @@ export default function Locaux({ id, postes, night, say, onPoste }: { id: string
           </section>
 
           <section className="lxsec">
-            <h3><Phone size={15} />Postes<small>{plan.data.spots.length} / {phones.length} placés</small></h3>
+            <h3 aria-level={2}><Phone size={15} />Postes<small>{plan.data.spots.length} / {phones.length} placés</small></h3>
             {toPlace.length > 0 && (<>
               <p className="lxlab">À placer</p>
               <div className="lxchips">{toPlace.map((p) => (

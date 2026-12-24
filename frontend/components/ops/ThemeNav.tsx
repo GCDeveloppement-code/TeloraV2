@@ -12,7 +12,7 @@ export function ThemeNav({ items, needle, at, onAt }: { items: ThemeItem[]; need
   if (!items.length) return null;
   if (needle) return (
     <div className="tnv-all">{items.map((it) => (
-      <section key={it.k} className="tnv-s"><h4><span className="ni">{it.icon}</span>{it.l}</h4><div className="rk-tb">{it.body}</div></section>))}
+      <section key={it.k} className="tnv-s"><h4 aria-level={2}><span className="ni">{it.icon}</span>{it.l}</h4><div className="rk-tb">{it.body}</div></section>))}
     </div>);
   const c = items.find((x) => x.k === cur) ?? items[0];
   return (
@@ -22,6 +22,6 @@ export function ThemeNav({ items, needle, at, onAt }: { items: ThemeItem[]; need
           <span className="ni">{it.icon}</span><span className="tnv-l">{it.l}</span>{it.tag}{!!it.n && <span className="rk-cnt">{it.n}</span>}
         </button>))}
       </nav>
-      <div className="tnv-b" role="tabpanel" key={c.k}><h4><span className="ni">{c.icon}</span>{c.l}</h4><div className="rk-tb">{c.body}</div></div>
+      <div className="tnv-b" role="tabpanel" key={c.k}><h4 aria-level={2}><span className="ni">{c.icon}</span>{c.l}</h4><div className="rk-tb">{c.body}</div></div>
     </div>);
 }

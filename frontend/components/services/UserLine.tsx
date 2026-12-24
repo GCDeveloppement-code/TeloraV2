@@ -19,7 +19,7 @@ export function UserLine({ u }: { u: UserLineVM }) {
   return (
     <>
       <section className="eds ul-s">
-        <h3><PhoneOutgoing size={15} aria-hidden="true" />Numéro présenté
+        <h3 aria-level={2}><PhoneOutgoing size={15} aria-hidden="true" />Numéro présenté
           <Help align="start" label="À propos du numéro présenté" text="Numéro affiché chez la personne appelée. « Numéro principal » suit la sortie du client. Un autre numéro doit appartenir au client chez l’opérateur, sinon l’appel peut être refusé." /></h3>
         <div className="kchips ul-c" role="radiogroup" aria-label="Numéro présenté">
           {u.opts.map((o) => (
@@ -39,7 +39,7 @@ export function UserLine({ u }: { u: UserLineVM }) {
         {u.err.cid && <p className="hint err" role="alert">{u.err.cid}</p>}
       </section>
       <section className="eds ul-s">
-        <h3><AtSign size={15} aria-hidden="true" />Coordonnées</h3>
+        <h3 aria-level={2}><AtSign size={15} aria-hidden="true" />Coordonnées</h3>
         <div className="edg ul-g">
           <label className="fl"><span>E-mail</span>
             <input className={`in ${u.err.email ? 'bad' : ''}`} type="email" inputMode="email" autoComplete="off" maxLength={254} value={u.email} placeholder="prenom.nom@exemple.fr" onChange={(e) => u.setEmail(e.target.value)} aria-invalid={!!u.err.email} /></label>

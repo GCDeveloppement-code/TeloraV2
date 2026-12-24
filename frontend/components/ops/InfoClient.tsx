@@ -68,14 +68,14 @@ function PortalAccess({ id, say, onDone }: { id: string; say: (t: string) => voi
               {ask && <Pop width={340}><div className="inf-ask"><b>Remplacer le lien ?</b><p>L’ancien lien, le mot de passe et la double authentification du client ne marcheront plus.</p>
                 <div><button className="btn sm2" onClick={() => setAsk(false)}>Annuler</button><button className="btn pri sm2" disabled={busy} onClick={() => { setAsk(false); run('/link', 'POST', {}, 'Nouveau lien créé'); }}>Remplacer</button></div></div></Pop>}</span></div>
           <div className="inf-cols">
-            {PERMS.map(([g, items]) => <div key={g} role="group" aria-label={g}><h3>{g}</h3>
+            {PERMS.map(([g, items]) => <div key={g} role="group" aria-label={g}><h3 aria-level={2}>{g}</h3>
               {items.map(([k, l, I, help]) => <div key={k} className="vor"><span className="inf-pl"><I size={16} />{l}{help && <Q t={help} />}</span>
                 <button type="button" role="switch" aria-checked={a.perms[k]} aria-label={l} className={`swo ${a.perms[k] ? 'on' : ''}`} disabled={busy} onClick={() => run('', 'PUT', { perms: { ...a.perms, [k]: !a.perms[k] } }, 'Permissions enregistrées')}><i /></button></div>)}</div>)}
-            <form onSubmit={(e) => { e.preventDefault(); run('', 'PUT', { contactPhone: phone, contactEmail: email }, 'Contact enregistré'); }}><h3>Son contact pour le reste</h3>
+            <form onSubmit={(e) => { e.preventDefault(); run('', 'PUT', { contactPhone: phone, contactEmail: email }, 'Contact enregistré'); }}><h3 aria-level={2}>Son contact pour le reste</h3>
               <label className="fl"><span>Téléphone</span><input className="in" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
               <label className="fl"><span>E-mail</span><input className="in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               {dirty && <button className="btn pri sm2" disabled={busy}>Enregistrer</button>}
-              {v.closures.length > 0 && <div className="inf-cls"><h3>Fermetures prévues par le client</h3>
+              {v.closures.length > 0 && <div className="inf-cls"><h3 aria-level={2}>Fermetures prévues par le client</h3>
                 {v.closures.map((c) => <div key={c.id} className="vor"><span><b>{c.label}</b><small>{c.fromDay === c.toDay ? day(c.fromDay) : `${day(c.fromDay)} au ${day(c.toDay)}`}</small></span>
                   <button type="button" className="ico" aria-label={`Supprimer ${c.label}`} disabled={busy} onClick={() => run(`/closures/${c.id}`, 'DELETE', undefined, 'Fermeture supprimée')}><Trash2 size={16} /></button></div>)}</div>}</form>
           </div>

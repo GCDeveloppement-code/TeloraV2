@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Building2, ChevronRight, Loader2, Pencil, Plus, Radio, Search, SlidersHorizontal, Users } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { prefetch, useApi } from '@/lib/cache';
-import { Toast } from '@/components/AppRoot';
+import { useTitle } from '@/lib/title';
+import { Toast, useToast } from '@/components/AppRoot';
 import { useMe, type Partner } from '@/components/Shell';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { UserBlock } from '@/components/RailParts';
@@ -24,12 +25,11 @@ function Espace() {
   const setScope = useCallback((id: string | null) => { window.history.replaceState(null, '', id ? `/?p=${encodeURIComponent(id)}` : '/'); }, []);
   const [q, setQ] = useState(() => params.get('q') ?? '');
   const [form, setForm] = useState<null | 'partner' | 'editPartner' | 'client'>(null);
-  const [toast, setToast] = useState('');
+  const [toast, say] = useToast();
   const router = useRouter();
   const [pal, setPal] = useState(false);
   const openPal = useCallback(() => setPal(true), []);
   useCmdK(openPal);
-  const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
   const { data: partners = [], reload: loadPartners } = useApi<Partner[]>(me ? '/partners' : null);
   const { data: clients, error: err } = useApi<ClientRow[]>(me ? '/clients' : null, { every: 15000 });
   // Survol ou focus d'un client : sa fiche est lue d'avance, elle s'ouvre déjà remplie.
@@ -44,11 +44,14 @@ function Espace() {
   const alerts = scoped.filter((c) => c.off + c.fail > 0 || !c.wazoOk);
   const reg = scoped.reduce((s, c) => s + c.reg, 0);
 
+  useTitle(partners.find((p) => p.id === scope)?.name ?? 'Clients');
   if (!me) return null;
   const sp = partners.find((p) => p.id === scope);
   const total = partners.reduce((s, p) => s + p._count.clients, 0);
   const gc = me.kind === 'GC';
   const palItems: CmdItem[] = [
+    ...(gc && partners.length ? [{ kind: 'Action', t: 'Nouveau client', go: () => setForm('client') }] : []),
+    ...(gc ? [{ kind: 'Action', t: 'Nouveau partenaire', go: () => setForm('partner') }] : []),
     ...(clients ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}${c.mainNumber ? ` · ${c.mainNumber}` : ''}`, go: () => router.push(`/clients/${c.id}`) })),
     ...partners.map((p) => ({ kind: 'Partenaire', t: p.name, s: `${p._count.clients} clients`, go: () => setScope(p.id) })),
     { kind: 'Page', t: 'Parc', s: 'Postes en panne chez tous les clients', go: () => router.push('/parc') },
@@ -60,7 +63,7 @@ function Espace() {
       <aside className="side">
         <div className="sbl"><Lockup /></div>
         <CmdButton onClick={openPal} />
-        <div className="sw"><h3>Espace</h3>
+        <div className="sw"><h3 aria-level={2}>Espace</h3>
           {me.kind === 'GC' && <button className={`sp ${!scope ? 'on' : ''}`} onClick={() => setScope(null)}><span className="mg gc">GC</span>GC Développement<span className="n">{total}</span></button>}
           {partners.map((p) => (
             <button key={p.id} className={`sp ${scope === p.id ? 'on' : ''}`} onClick={() => setScope(scope === p.id ? null : p.id)}>
@@ -96,7 +99,7 @@ function Espace() {
               <Link key={c.id} href={`/clients/${c.id}`} className="crow" onMouseEnter={() => warm(c.id)} onFocus={() => warm(c.id)}>
                 <span><b>{c.name}</b><small>{c.city} · {c.partner.name}</small></span>
                 <span className="num mute">{c.reg} / {c.total} postes</span>
-                <span className="st" style={{ fontSize: 12.5 }}><span className={`dot ${!c.wazoOk ? 'fail' : c.off ? 'off' : c.fail ? 'fail' : 'ok'}`} />{!c.wazoOk ? 'Wazo injoignable' : c.off ? `${c.off} poste${c.off > 1 ? 's' : ''} hors ligne` : c.fail ? `${c.fail} à provisionner` : 'Tout est enregistré'}</span>
+                <span className="st" style={{ fontSize: 12.5 }}><span className={`dot ${!c.wazoOk ? 'fail' : c.off ? 'off' : c.fail ? 'fail' : c.reg ? 'ok' : ''}`} />{!c.wazoOk ? 'Wazo injoignable' : c.off ? `${c.off} poste${c.off > 1 ? 's' : ''} hors ligne` : c.fail ? `${c.fail} à provisionner` : c.reg ? 'Tout est enregistré' : 'Aucun poste installé'}</span>
                 <span className="chv"><ChevronRight size={16} /></span>
               </Link>))}</div>
           </section>

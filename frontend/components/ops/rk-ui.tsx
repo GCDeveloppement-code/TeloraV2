@@ -6,6 +6,8 @@ import { createPortal } from 'react-dom';
 import './features.css';
 import { X } from '@/components/icons';
 import { Help } from '@/components/Help';
+import { askLeave } from '@/components/Ask';
+import { useFocusIn } from '@/lib/focus';
 
 export type Tr = any;
 export function Q({ t }: { t: string }) { return <Help text={t} size={13} />; }
@@ -34,19 +36,23 @@ export function Ed({ icon, title, sub, close, children, foot, wide }: { icon: Re
   // Volet latéral par-dessus la page : rien ne se déplie dans le contenu.
   const mark = useRef<HTMLSpanElement>(null);
   const [root, setRoot] = useState<HTMLElement | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusIn(box, !!root);
+  const dirty = useRef(false), shut = useRef(close); shut.current = close;
+  const leave = async () => { if (!dirty.current || await askLeave()) shut.current(); };
   useEffect(() => {
     setRoot((mark.current?.closest('.app') as HTMLElement | null) ?? document.body);
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); leave(); } };
     window.addEventListener('keydown', k);
     const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (<><span ref={mark} hidden />{root && createPortal(
-    <div className={`edw rk-edw rk-dr ${wide ? 'rk-wide' : ''}`} role="dialog" aria-label={title}>
-      <div className="edbg" onClick={close} />
+    <div className={`edw rk-edw rk-dr ${wide ? 'rk-wide' : ''}`} ref={box} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="edbg" onClick={leave} />
       <div className="edp">
-        <div className="edh"><span className="ni big">{icon}</span><div className="edtt"><h2>{title}</h2>{sub}</div><button className="ib" onClick={close} aria-label="Fermer"><X size={16} /></button></div>
-        <div className="edb">{children}</div>
+        <div className="edh"><span className="ni big">{icon}</span><div className="edtt"><h2>{title}</h2>{sub}</div><button className="ib" onClick={leave} aria-label="Fermer"><X size={16} /></button></div>
+        <div className="edb" onInput={() => { dirty.current = true; }}>{children}</div>
         <div className="edf"><div className="edfr">{foot}</div></div>
       </div>
     </div>, root)}</>);

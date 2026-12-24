@@ -84,3 +84,5 @@
 @media (min-width:761px){.app.app.app .sx-side .sx-days{display:flex;flex-wrap:nowrap}.app.app.app .sx-side .sx-days button{flex:1 1 auto;min-width:0;padding:0 5px}}
 /* Info : toute la largeur, comme les autres pages. */
 .app.app .inf{max-width:none}
+/* Plan des locaux : la carte et ses réglages descendent jusqu'en bas de l'écran. */
+@media (min-width:1101px){.app.app .lxm{height:calc(100vh / var(--z,1) - var(--stk,130px) - 112px)}.app.app .lxs{max-height:max(460px,calc(100vh / var(--z,1) - var(--stk,130px) - 112px))}.app.app .cb2:has(.lx){padding-bottom:18px}}

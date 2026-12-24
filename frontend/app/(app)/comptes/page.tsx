@@ -1,13 +1,15 @@
 'use client';
 // Comptes Telora (équipes GC seulement) : ajouter un compte GC ou partenaire,
 // renvoyer un lien d'accès, désactiver. Chaque action est tracée côté serveur.
+import { ask } from '@/components/Ask';
+import { useTitle } from '@/lib/title';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building2, Check, Copy, KeyRound, Loader2, Plus, Search, ShieldCheck, UserPlus, X } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/cache';
-import { Toast } from '@/components/AppRoot';
+import { Toast, useToast } from '@/components/AppRoot';
 import { CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { adminCmd, AdminSide } from '@/components/admin/AdminSide';
 import { hueOf, initials, useMe, type Partner } from '@/components/Shell';
@@ -27,8 +29,7 @@ function Comptes() {
   const [busy, setBusy] = useState('');
   const [link, setLink] = useState<{ who: string; url: string; until: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const [toast, setToast] = useState('');
-  const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
+  const [toast, say] = useToast();
 
   const acc = useApi<Account[]>(me ? '/accounts' : null);
   const rows = acc.data ?? null, load = acc.reload;
@@ -54,7 +55,7 @@ function Comptes() {
     setBusy('');
   }
   async function relink(a: Account) {
-    if (!a.pending && !window.confirm(`Nouveau lien pour ${a.name} : son mot de passe et sa double authentification seront réinitialisés, et il sera déconnecté. Continuer ?`)) return;
+    if (!a.pending && !await ask({ title: `Nouveau lien pour ${a.name} ?`, text: 'Son mot de passe et sa double authentification seront réinitialisés, et ce compte sera déconnecté.', ok: 'Créer le lien' })) return;
     setBusy(a.id);
     try { showLink(a.name, await api(`/accounts/${a.id}/link`, { method: 'POST', body: {} })); load(); } catch (e: any) { say(e.message); }
     setBusy('');
@@ -70,6 +71,7 @@ function Comptes() {
     setCopied(true); setTimeout(() => setCopied(false), 2000);
   }
 
+  useTitle('Comptes');
   if (!me) return null;
   const palItems: CmdItem[] = [
     { kind: 'Page', t: 'Tous les clients', go: () => router.push('/') },
