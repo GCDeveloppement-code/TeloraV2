@@ -56,6 +56,18 @@ const admin = new AdminService(FADM.fakeAdminDb({ clients: [{ id: 'c1', name: 'C
 const wadmin = new WazoAdminService(WG.wazo, fullAudit, admin);
 // Notes de version : les fichiers de test, jamais le vrai site de Wazo.
 const wupd = new WazoUpdateService(FADM.fakeAdminDb(), WG.wazo); wupd.fetchReleases = () => FADM.fakeReleases();
+// Bouton « Mettre à jour » : un faux hôte prend la demande et avance d'une étape toutes les 2 s.
+const { WazoUpgradeService } = require(path.join(B, 'dist/settings/wazo-upgrade.service.js'));
+const fs = require('node:fs'); const MAJ = process.env.TELORA_MAJ_DIR = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'maj-')); fs.mkdirSync(path.join(MAJ, 'demande')); fs.mkdirSync(path.join(MAJ, 'etat'));
+const wupg = new WazoUpgradeService(FADM.fakeAdminDb(), fullAudit, { confirmCode: async (_u, code) => { if (code !== '123456') throw Object.assign(new Error('Code incorrect'), { getStatus: () => 403 }); } }, wupd);
+let majE = {}; const majStep = ['telechargement', 'sauvegarde', 'installation', 'controle'];
+const majTour = () => {
+  const now = new Date().toISOString(), f = path.join(MAJ, 'demande', 'demande.json');
+  if (majE.phase === 'encours') { const s = majStep[majStep.indexOf(majE.etape) + 1]; majE = s ? { ...majE, etape: s } : { ...majE, phase: 'fini', resultat: 'ok', message: '', fin: now }; }
+  else if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); if (d.quand <= now) { fs.rmSync(f); majE = { id: d.id, vers: d.vers, de: '25.17', debut: now, phase: 'encours', etape: majStep[0] }; } }
+  fs.writeFileSync(path.join(MAJ, 'etat', 'etat.json'), JSON.stringify({ ...majE, vu: now }));
+};
+majTour(); setInterval(majTour, 2000);
 function adminRoute(req, res, [, a, x], b) {
   const put = req.method === 'PUT', ip = '127.0.0.1';
   if (a === 'settings') return wrap(res, put ? admin.save(ME, b.values, b.seen ?? {}, b.code, ip) : admin.read(ME));
@@ -63,6 +75,7 @@ function adminRoute(req, res, [, a, x], b) {
   if (a === 'test') return wrap(res, admin.test(ME, b.what));
   if (a === 'state') return wrap(res, admin.state(ME));
   if (a === 'update') return wrap(res, req.method === 'POST' ? wupd.checkNow(ME) : wupd.view(ME));
+  if (a === 'upgrade') return wrap(res, req.method === 'POST' ? wupg.plan(ME, b, ip) : req.method === 'DELETE' ? wupg.cancel(ME, ip) : wupg.view(ME));
   if (a === 'codes') return wrap(res, put ? wadmin.setCode(ME, x, b, ip) : wadmin.codes(ME));
   return wrap(res, put ? wadmin.setSection(ME, x, b.set, b.del, ip) : wadmin.server(ME));
 }
@@ -252,7 +265,7 @@ http.createServer((req, res) => {
     if (u === '/auth/invitation/check') return wrap(res, authS.checkInvitation(b.token));
     if (u === '/auth/invitation/accept') return wrap(res, authS.acceptInvitation(b.token, b.password, '127.0.0.1', '').then((r) => ({ next: r.next })));
     if (u === '/auth/totp/setup') return send(res, 200, { qr: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', secret: 'JBSWY3DPEHPK3PXP' });
-    let ad; if ((ad = u.match(/^\/admin\/(settings|synapse-key|test|state|update|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
+    let ad; if ((ad = u.match(/^\/admin\/(settings|synapse-key|test|state|update|upgrade|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
     if (u.startsWith('/audit/all')) { const q = new URL('http://x' + u).searchParams, w = (q.get('q') ?? '').toLowerCase(); return send(res, 200, { rows: audit.filter((a) => (!w || `${a.actorName} ${a.action} ${a.target}`.toLowerCase().includes(w)) && (!q.get('failed') || !a.ok)), more: false }); }
     if (u.startsWith('/audit')) return send(res, 200, audit);
     if (u === `/clients/${client.id}`) return send(res, 200, client);
