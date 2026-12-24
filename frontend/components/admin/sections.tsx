@@ -12,9 +12,9 @@ import { NumField, numErr, Row, type Setting, SettingRow, when } from './fields'
 
 export type Draft = Record<string, any>;
 export type SetFn = (k: string, v: any) => void;
-const valueOf = (s: Setting, d: Draft) => (s.k in d ? (d[s.k] === null ? s.base : d[s.k]) : s.value);
-type P = { s: Setting; draft: Draft; set: SetFn; hit?: string | null };
-const resetOf = ({ s, draft, set }: P) => (s.source === 'admin' && draft[s.k] !== null ? () => set(s.k, null) : undefined);
+export const valueOf = (s: Setting, d: Draft) => (s.k in d ? (d[s.k] === null ? s.base : d[s.k]) : s.value);
+export type P = { s: Setting; draft: Draft; set: SetFn; hit?: string | null };
+export const resetOf = ({ s, draft, set }: P) => (s.source === 'admin' && draft[s.k] !== null ? () => set(s.k, null) : undefined);
 
 // ---------- numérotation des nouveaux clients ----------
 export function Numbering({ labels, ...p }: P & { labels: Record<string, string> }) {
@@ -28,9 +28,9 @@ export function Numbering({ labels, ...p }: P & { labels: Record<string, string>
 
 // ---------- semaine type ----------
 type Hours = { days: number[]; bands: [number, number][] };
-const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-const hh = (n: number) => `${String(Math.floor(n)).padStart(2, '0')}:${String(Math.round((n % 1) * 60)).padStart(2, '0')}`;
-const TIMES = Array.from({ length: 97 }, (_, i) => i / 4);
+export const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+export const hh = (n: number) => `${String(Math.floor(n)).padStart(2, '0')}:${String(Math.round((n % 1) * 60)).padStart(2, '0')}`;
+export const TIMES = Array.from({ length: 97 }, (_, i) => i / 4);
 export function WeekHours(p: P) {
   const v = valueOf(p.s, p.draft) as Hours;
   const band = (i: number, j: 0 | 1, x: number) => p.set(p.s.k, { ...v, bands: v.bands.map((b, n) => (n === i ? (j ? [b[0], x] : [x, b[1]]) : b)) });

@@ -5,13 +5,14 @@ import { checkEffective, checkRaw, checkValues, DEFAULT_SET } from '../devices/p
 import { isEmergency } from '../common/emergency';
 import { DEFAULT_NUMBERING, contextRanges, type Numbering } from '../config/wazo-ranges';
 import { ALL_HOLIDAYS, checkHours, DEFAULT_HOURS, GROUP_STRATS, HOLIDAYS, OVER, QUEUE_STRATS } from '../config/call-defaults';
+import { checkTemplates, DEFAULT_TEMPLATES } from '../config/templates';
 import { ALERT_KEYS, DEFAULT_ALERTS } from '../ops/ops.service';
 import { PRESETS, SAFE_PRESETS } from '../ops/raccordement.rules';
 import { BASE_CODECS, CODECS, HOST_RE, MODELS, type ModelDef } from '../ops/trunk.rules';
 import { DEF, type NumKey } from './store';
 import { type Room, WEBHOOK_RE } from '../alerts/discord';
 
-export type SecKey = 'clients' | 'appels' | 'operateurs' | 'postes' | 'alertes' | 'securite' | 'liaisons';
+export type SecKey = 'clients' | 'modeles' | 'appels' | 'operateurs' | 'postes' | 'alertes' | 'securite' | 'liaisons';
 export type SettingT = 'int' | 'bool' | 'text' | 'choice' | 'list' | 'secret' | 'json';
 export interface SettingDef {
   k: string; sec: SecKey; l: string; t: SettingT; unit?: string; min?: number; max?: number; o?: [string, string][]; q?: string; ph?: string;
@@ -95,6 +96,7 @@ export const SETTINGS: SettingDef[] = [
   { k: 'clients.numbering', sec: 'clients', l: 'Numéros internes', t: 'json', def: DEFAULT_NUMBERING, check: checkNumbering, q: 'Pour les clients créés ensuite. Les numéros d’urgence sont retirés tout seuls des plages.' },
   { k: 'clients.outgoing', sec: 'clients', l: 'Appels sortants autorisés', t: 'list', o: PRESETS.filter((p) => SAFE_PRESETS.includes(p.k)).map((p) => [p.k, p.l]), def: SAFE_PRESETS, check: listOf('Appels sortants', SAFE_PRESETS, 0),
     q: 'Pour les clients créés ensuite. Les urgences sont toujours ouvertes. Les surtaxés et le hors Europe s’ouvrent client par client, dans Trunk.' },
+  { k: 'clients.templates', sec: 'modeles', l: 'Modèles d’installation', t: 'json', def: DEFAULT_TEMPLATES, check: checkTemplates, q: 'Proposés à la création d’un client. Un client déjà créé ne change pas.' },
   choice('calls.groupStrat', 'Sonnerie d’un groupe', GROUP_STRATS, 'all'),
   int('calls.groupRing', 'appels', 'Durée de sonnerie d’un groupe', 5, 120, 's'),
   choice('calls.queueStrat', 'Répartition d’une file', QUEUE_STRATS, 'long'),
