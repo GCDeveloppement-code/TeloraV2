@@ -27,7 +27,7 @@ function fakePortal({ clients, published }) {
       delete: async ({ where }) => { T[t] = T[t].filter((r) => !match(r, where)); },
     };
   };
-  const db = { T, $transaction: async (ops) => Promise.all(ops), client: { findUnique: async ({ where }) => clients.find((c) => c.id === where.id) ?? null } };
+  const db = { T, $transaction: async (ops) => (typeof ops === 'function' ? ops(db) : Promise.all(ops)), client: { findUnique: async ({ where }) => clients.find((c) => c.id === where.id) ?? null } };
   for (const t of Object.keys(T)) db[t] = table(t);
   // Messages vocaux et fermeture : mêmes signatures que ConfigService.
   const boxes = { 7: [], 8: [{ id: 'm1', folder: '1', from: '0241556677', at: new Date(Date.now() - 3600_000).toISOString(), duration: 24 }, { id: 'm2', folder: '1', from: 'M. Durand 0612345678', at: new Date(Date.now() - 90_000_000).toISOString(), duration: 61 }] };

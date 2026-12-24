@@ -49,7 +49,7 @@ export class PortalAccessService {
     const n = await this.prisma.clientAccess.updateMany({ where: { id: a.id, passwordHash: null, tokenHash: a.tokenHash }, data: { passwordHash: await AuthService.hashPassword(password) } });
     if (n.count !== 1) throw new NotFoundException('Lien invalide');
     await this.audit.log({ actorName: portalActor(a.client.name), action: 'Mot de passe de l’espace client choisi', clientId: a.clientId, ip, alert: 'ESPACE CLIENT' });
-    return { session: await this.openSession(a.id), next: 'setup' as const };
+    return { session: await this.openSession(a), next: 'setup' as const };
   }
 
   async login(token: string, password: string, ip: string) {
@@ -63,7 +63,7 @@ export class PortalAccessService {
     }
     // L'essai réussi est rendu, sans effacer les erreurs : seul le code remet le compteur à zéro.
     await this.prisma.clientAccess.updateMany({ where: { id: a.id, failedLogins: { gt: 0 } }, data: { failedLogins: { decrement: 1 }, ...(free.lock ? { lockedUntil: null } : {}) } });
-    return { session: await this.openSession(a.id), next: a.totpEnabled ? 'code' as const : 'setup' as const };
+    return { session: await this.openSession(a), next: a.totpEnabled ? 'code' as const : 'setup' as const };
   }
 
   // L'essai est compté, et le blocage posé, avant la vérification : des essais simultanés ne passent pas sous le seuil.
@@ -80,12 +80,16 @@ export class PortalAccessService {
     if (lock) await this.prisma.clientAccessSession.deleteMany({ where: { accessId: a.id, mfaPassed: false } });
     await this.audit.log({ actorName: portalActor(a.client.name), action, clientId: a.clientId, ip, ok: false, alert: lock ? 'ESPACE CLIENT BLOQUÉ' : undefined });
   }
-  private async openSession(accessId: string) {
+  // La ligne de l'accès est verrouillée et relue : un lien refait ou coupé pendant la connexion
+  // ne laisse pas passer une session ouverte avec l'ancien.
+  private async openSession(a: { id: string; tokenHash: string }) {
     const session = randomBytes(32).toString('base64url');
-    await this.prisma.$transaction([
-      this.prisma.clientAccessSession.deleteMany({ where: { accessId, expiresAt: { lt: new Date() } } }),
-      this.prisma.clientAccessSession.create({ data: { accessId, tokenHash: sha(session), expiresAt: new Date(Date.now() + PRE_MFA) } }),
-    ]);
+    await this.prisma.$transaction(async (tx) => {
+      const n = await tx.clientAccess.updateMany({ where: { id: a.id, tokenHash: a.tokenHash, enabled: true }, data: { enabled: true } });
+      if (n.count !== 1) throw new UnauthorizedException('Lien ou mot de passe incorrect');
+      await tx.clientAccessSession.deleteMany({ where: { accessId: a.id, expiresAt: { lt: new Date() } } });
+      await tx.clientAccessSession.create({ data: { accessId: a.id, tokenHash: sha(session), expiresAt: new Date(Date.now() + PRE_MFA) } });
+    });
     return session;
   }
 

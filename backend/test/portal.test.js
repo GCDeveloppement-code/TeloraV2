@@ -88,6 +88,12 @@ test('essais répétés : blocage, durée doublée, alerte, bon mot de passe ref
   assert.equal(min(), 30);
 });
 
+test('lien refait pendant une connexion : l’ancienne connexion n’aboutit pas', async () => {
+  const x = setup(), { token } = await enter(x), T = x.db.T, wait = x.access.login(token, PWD, '');
+  T.clientAccess[0].tokenHash = 'nouveau'; T.clientAccessSession = [];
+  await assert.rejects(wait, status(401)); assert.equal(T.clientAccessSession.length, 0);
+});
+
 test('connaître le mot de passe ne donne pas des essais de code illimités', async () => {
   const x = setup(), { token } = await enter(x); let n = 0;
   for (; n < 30; n++) {
