@@ -9,7 +9,7 @@ client se configure seul sur un Wazo hébergé sur internet.
    l'option DHCP 66 du réseau du client, le service de redirection du fabricant
    (Yealink RPS, Grandstream GDMS, Fanvil FDPS) où l'adresse MAC est enregistrée,
    ou la page Auto Provision du poste. L'adresse est affichée dans Telora, onglet
-   Postes : « Lien de provisioning ». Elle passe en HTTPS et contient **la clé
+   Info du client : « Lien de provisioning ». Elle passe en HTTPS et contient **la clé
    du client** : `https://prov.appgcd.fr/<clé>/`.
 2. **La clé dit à quel client il appartient.** Sans clé valable, le serveur ne
    donne rien (404), donc aucun mot de passe SIP. Avec la clé, le poste arrive

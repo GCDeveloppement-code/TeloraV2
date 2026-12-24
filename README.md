@@ -15,6 +15,7 @@ Interface de gestion de la téléphonie Wazo pour GC Développement (marque blan
 - Cloisonnement partenaire : un client hors périmètre répond 404, jamais 403.
 - Historique en ajout seul, protégé par un déclencheur PostgreSQL.
 - Wazo n'est joignable que sur le réseau interne du serveur, certificat épinglé.
+- Espace du client final (`/espace`) : session à part, lien, mot de passe et TOTP, voir `docs/espace-client.md`.
 - Conteneurs en lecture seule, sans privilèges, ports liés à 127.0.0.1.
 
 Secrets : uniquement dans `.env` sur le serveur (jamais commité), voir `.env.example`.

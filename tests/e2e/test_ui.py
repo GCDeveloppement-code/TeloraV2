@@ -1,7 +1,8 @@
 # Parcours de l'interface dans un vrai navigateur (CI). Prérequis : Next sur 3000,
 # tests/e2e/mock.js lancé (API 3001, mandataire 3002). Code de sortie 1 si un contrôle échoue.
 # Usage : python3 tests/e2e/test_ui.py [dossier_captures]
-import os, re, sys
+import base64, hmac, os, re, struct, sys, time
+from datetime import date, timedelta
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get('TELORA_URL', 'http://localhost:3002')
@@ -13,6 +14,70 @@ errs, fails = [], []
 def check(cond, what):
     print(('OK     ' if cond else 'ÉCHEC  ') + what)
     if not cond: fails.append(what)
+
+def totp(secret, step=0):
+    k = base64.b32decode(secret + '=' * (-len(secret) % 8)); h = hmac.new(k, struct.pack('>Q', int(time.time()) // 30 + step), 'sha1').digest(); o = h[-1] & 15
+    return str((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 10**6).zfill(6)
+
+# Le vrai parcours : GC crée le lien, le client active son accès puis gère sa téléphonie.
+def info_et_espace(b, pg, sub, shot):
+    sub('Info'); pg.wait_for_selector('.pvl'); pg.wait_for_timeout(500)
+    pvt = pg.locator('.pvl', has_text='Lien de provisioning').inner_text()
+    check(re.search(r'http://51\.210\.247\.63:8667/[A-Za-z0-9_-]{32}/', pvt) is not None, 'lien de provisioning avec la clé du client')
+    check('Clé du client' in pvt, 'avertissement sur la clé affiché')
+    pg.get_by_role('button', name='Créer le lien du client').click(); pg.wait_for_selector('.inf-link')
+    link = pg.locator('.inf-link code').inner_text()
+    check(re.fullmatch(re.escape(BASE) + r'/espace#[A-Za-z0-9_-]{43}', link) is not None, 'lien unique de l’espace client')
+    check('À activer par le client' in pg.locator('.inf-st').inner_text(), 'accès en attente du client')
+    pg.get_by_label('Téléphone', exact=True).fill('02 41 00 00 00'); pg.get_by_label('E-mail', exact=True).fill('support@vip.test'); pg.get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(500)
+    shot('info')
+
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}, color_scheme='light', locale='fr-FR'); e = ctx.new_page()
+    e.on('pageerror', lambda x: errs.append('espace: ' + str(x))); e.on('console', lambda m: errs.append('espace console: ' + m.text) if m.type == 'error' and 'Failed to load' not in m.text else None)
+    snap = lambda n: e.screenshot(path=os.path.join(SHOTS, n + '.png'), full_page=True)
+    wide = lambda: e.evaluate('document.documentElement.scrollWidth - innerWidth') <= 1
+    e.goto(link); e.get_by_role('heading', name='Choisissez votre mot de passe').wait_for()
+    check('Arcades' not in e.inner_text('body') and 'Telora' not in e.inner_text('body') + e.title(), 'avant la connexion : ni le client, ni Telora')
+    pwd = 'un long mot de passe'
+    e.get_by_label('Mot de passe (12').fill('trop court'); e.get_by_label('Le même').fill('trop court'); e.get_by_role('button', name='Continuer').click()
+    check('12 caractères' in e.locator('.esp-err').inner_text(), 'mot de passe trop court refusé'); snap('espace_mot_de_passe')
+    e.get_by_label('Mot de passe (12').fill(pwd); e.get_by_label('Le même').fill(pwd); e.get_by_role('button', name='Continuer').click()
+    e.wait_for_selector('.esp-qr'); secret = e.locator('.esp-sec code').inner_text().replace(' ', ''); snap('espace_qr')
+    e.get_by_label('Code à 6 chiffres').fill('000000'); e.get_by_role('button', name='Activer').click(); e.wait_for_selector('.esp-err'); check('Code incorrect' in e.locator('.esp-err').inner_text(), 'mauvais code refusé')
+    e.get_by_label('Code à 6 chiffres').fill(totp(secret, -1)); e.get_by_role('button', name='Activer').click(); e.wait_for_selector('.esp-st'); e.wait_for_selector('.esp-row select'); e.wait_for_selector('audio'); e.wait_for_timeout(400)
+    body = e.inner_text('body')
+    check('Cabinet médical des Arcades' in body and all(t in body for t in ('Renvois', 'Messages', 'Fermetures prévues', 'Appels manqués')), 'espace client ouvert avec ses blocs')
+    check(not re.search(r'Telora|Wazo|GC Dév', body), 'ni Telora, ni Wazo, ni GC à l’écran'); snap('espace')
+
+    row = lambda who: e.locator('.esp-l > li', has=e.get_by_label('Appels de ' + who))
+    row('Secrétariat').locator('select').select_option('fwd'); row('Secrétariat').locator('input').fill('0899123456'); row('Secrétariat').get_by_role('button', name='Renvoyer').click(); e.wait_for_selector('.esp-err')
+    check('ne peut pas recevoir' in e.locator('.esp-err').inner_text(), 'numéro surtaxé refusé'); snap('espace_renvoi')
+    row('Secrétariat').locator('input').fill('06 39 98 00 00'); row('Secrétariat').get_by_role('button', name='Renvoyer').click(); e.locator('.esp-to', has_text='06 39 98 00 00').wait_for()
+    row('Secrétariat').locator('select').select_option('ok'); e.wait_for_timeout(700); check(e.locator('.esp-to', has_text='06 39 98 00 00').count() == 0, 'renvoi posé puis retiré')
+    e.get_by_role('button', name='Ajouter').click(); e.get_by_label('Motif').fill('Congés'); y = date.today() + timedelta(days=10); z = y + timedelta(days=4)
+    e.get_by_label('Premier jour').fill(y.isoformat()); e.get_by_label('Dernier jour').fill(z.isoformat()); e.locator('.esp-ed').get_by_role('button', name='Ajouter').click(); e.get_by_role('button', name='Supprimer Congés').wait_for()
+    check(True, 'fermeture prévue'); n = e.locator('audio').count()
+    e.get_by_role('button', name='Supprimer le message de').first.click(); e.wait_for_timeout(300); snap('espace_confirmation'); e.locator('dialog[open]').get_by_role('button', name='Supprimer').click(); e.wait_for_timeout(700)
+    check(e.locator('audio').count() == n - 1, 'message supprimé après confirmation')
+    close = e.get_by_role('button', name='Fermer jusqu’à demain')
+    close.click(); e.locator('dialog[open]').get_by_role('button', name='Fermer').click(); e.get_by_role('button', name='Rouvrir maintenant').wait_for(); snap('espace_ferme')
+    e.get_by_role('button', name='Rouvrir maintenant').click(); close.wait_for(); check(True, 'fermer puis rouvrir')
+    e.get_by_role('button', name='Passer en mode nuit').click(); e.wait_for_timeout(700); snap('espace_nuit')
+    e.set_viewport_size({'width': 360, 'height': 780}); e.wait_for_timeout(400); check(wide(), 'espace client sur téléphone : rien ne dépasse'); snap('espace_mobile')
+    e.get_by_role('button', name='Affichage et accessibilité').click(); e.get_by_role('button', name='Très grand').click(); e.get_by_role('switch', name='Contraste renforcé').click(); e.wait_for_timeout(300); check(e.evaluate("(() => { const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect(); return d.scrollWidth <= d.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth + 1 })()"), 'panneau d’accessibilité entier en très grand sur téléphone'); e.screenshot(path=os.path.join(SHOTS, 'espace_affichage.png')); e.keyboard.press('Escape'); e.wait_for_timeout(300)
+    check(wide(), 'espace client en très grand sur téléphone : rien ne dépasse'); snap('espace_mobile_grand')
+    e.reload(); e.wait_for_selector('.esp-row select'); check(True, 'la session survit au rechargement')
+
+    # GC retire une permission, puis coupe l'accès : effet immédiat.
+    pg.reload(); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600); sub('Info'); pg.wait_for_selector('.inf-link')
+    check('Actif' in pg.locator('.inf-st').inner_text() and 'Congés' in pg.locator('.inf-cls').inner_text(), 'Info : accès actif et fermeture du client visibles'); shot('info_actif')
+    pg.get_by_role('switch', name='Écouter les messages partagés').click(); pg.wait_for_timeout(600); e.reload(); e.wait_for_selector('.esp-row select')
+    check(e.get_by_role('heading', name='Messages').count() == 0, 'permission retirée : le bloc disparaît')
+    e.get_by_role('button', name='Se déconnecter').click(); e.get_by_label('Mot de passe').fill(pwd); e.get_by_role('button', name='Continuer').click(); e.get_by_label('Code à 6 chiffres').fill(totp(secret, 1)); e.get_by_role('button', name='Se connecter').click(); e.wait_for_selector('.esp-row select'); check(True, 'reconnexion par mot de passe et code')
+    pg.get_by_role('switch', name='Espace client ouvert').click(); pg.wait_for_timeout(600); e.reload(); e.locator('.esp-in [role=alert]').wait_for(); check('plus valable' in e.locator('.esp-in').inner_text(), 'accès coupé : le client n’entre plus'); snap('espace_coupe')
+    pg.get_by_role('switch', name='Espace client ouvert').click(); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name='Nouveau lien').click(); pg.wait_for_selector('.inf-ask'); pg.wait_for_timeout(400); shot('info_nouveau_lien'); pg.get_by_role('button', name='Remplacer').click(); pg.wait_for_timeout(700)
+    check(pg.locator('.inf-link code').inner_text() != link and 'À activer' in pg.locator('.inf-st').inner_text(), 'nouveau lien : l’accès repart de zéro'); ctx.close()
 
 with sync_playwright() as p:
     # WebGL logiciel pour la carte des locaux (pas de carte graphique sur la CI).
@@ -91,7 +156,7 @@ with sync_playwright() as p:
         return [t.replace('BETA', '').strip() for t in pg.locator('.sbn button').all_inner_texts()]
     check(subs('Postes') == ['Postes', 'À attribuer', 'Touches de fonction', 'Lignes SIP', 'Plan des locaux'], 'les lignes SIP et le plan des locaux sont rangés dans Postes')
     check(subs('Utilisateurs') == ['Utilisateurs', 'Présence et renvois', 'Filtrage d’appels'], 'le filtrage d’appels est rangé dans Utilisateurs')
-    check([x.strip() for x in pg.locator('.rail .mi').all_inner_texts()] == ['Vue d’ensemble', 'Utilisateurs', 'Postes', 'Plan d’appel', 'Sons et messageries', 'Services', 'Opérateur et sécurité', 'Suivi'], 'menu : 8 entrées')
+    check([x.strip() for x in pg.locator('.rail .mi').all_inner_texts()] == ['Vue d’ensemble', 'Utilisateurs', 'Postes', 'Info', 'Plan d’appel', 'Sons et messageries', 'Services', 'Opérateur et sécurité', 'Suivi'], 'menu : 9 entrées')
     check(pg.locator('.sbn .mode.m-d').count() == 1 and pg.locator('.sbn .mode.m-i').count() == 2, 'badges brouillon et immédiat sur les sous-parties')
 
     # ===== Plan d'appel en schéma : palette, lien glissé, liste, simulation =====
@@ -413,13 +478,14 @@ with sync_playwright() as p:
     check(pg.locator('.rk-res.ok').count() == 1, 'raccordement : prêt à appeler')
     shot('trunks-ok')
 
-    # ===== Postes : lien de provisioning, préparation depuis le stock, accès au poste =====
+    # ===== Info : lien de provisioning et espace du client =====
+    info_et_espace(b, pg, sub, shot)
+
+    # ===== Postes : préparation depuis le stock, accès au poste =====
     pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600)
     sub('Postes', 'Arborescence') if pg.locator('.sbn button', has_text='Arborescence').count() else sub('Postes')
     pg.wait_for_selector('.pvl'); pg.wait_for_timeout(500)
-    pvt = pg.locator('.pvl', has_text='Lien de provisioning').inner_text()
-    check(re.search(r'http://51\.210\.247\.63:8667/[A-Za-z0-9_-]{32}/', pvt) is not None, 'lien de provisioning avec la clé du client')
-    check('Clé du client' in pvt, 'avertissement sur la clé affiché')
+    check(pg.locator('.pvl', has_text='Lien de provisioning').count() == 0, 'le lien de provisioning n’est plus dans Postes')
     pg.get_by_role('button', name='Préparer un poste').click()
     pg.get_by_label('Adresse MAC').fill('80-5E-C0-AA-BB-CC'); pg.get_by_label('Numéro de série (facultatif)').fill('SN1234')
     pg.locator('.pvf').get_by_role('button', name='Préparer').click(); pg.wait_for_timeout(900)

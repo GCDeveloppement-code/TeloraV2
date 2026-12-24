@@ -92,6 +92,7 @@ export const Headset = mk(L.Headset, 'headset');
 export const History = mk(L.History, 'history');
 export const Home = mk(L.Home, 'house');
 export const ImagePlus = mk(L.ImagePlus, 'image-plus');
+export const Info = mk(L.Info, 'info');
 export const KeyRound = mk(L.KeyRound, 'key-round');
 export const Languages = mk(L.Languages, 'languages');
 export const Layers = mk(L.Layers, 'layers');

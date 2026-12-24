@@ -20,8 +20,8 @@ function useCopy() {
 const TILES = ['W70B', 'W60B', 'W75DM', 'W80DM', 'W90 DM', 'DP750', 'DP752'];
 type Form = { mac: string; sn: string; kind: string; model: string; lineId: string; hs: HRow[]; bs: BRow[] };
 
-// Lien de provisioning du client, et bouton qui ouvre la préparation d'un poste dans le panneau de droite.
-export function ProvisioningCard({ id, isGc, onPrepare }: { id: string; isGc: boolean; onPrepare: () => void }) {
+// Lien de provisioning du client (onglet Info). Avec le RPS, les postes neufs le reçoivent seuls.
+export function ProvisioningCard({ id }: { id: string }) {
   const [prov, setProv] = useState<{ url: string; ready: boolean; keyed?: boolean; strict?: boolean } | null>(null);
   const { k, copy } = useCopy();
   useEffect(() => { api<{ url: string; ready: boolean; keyed: boolean; strict: boolean }>(`/clients/${id}/devices/provisioning`).then(setProv).catch(() => setProv({ url: '', ready: false })); }, [id]);
@@ -33,7 +33,6 @@ export function ProvisioningCard({ id, isGc, onPrepare }: { id: string; isGc: bo
           {prov?.ready ? <span className="pst-prov"><code className="mono" title={prov.url}>{prov.url}</code>
             <button className={`btn sm2 ${k === 'url' ? 'ok2' : ''}`} onClick={() => copy(prov.url, 'url')}>{k === 'url' ? <><Check size={14} />Copié</> : <><Copy size={14} />Copier</>}</button></span>
             : <small className="err">{prov ? 'Adresse publique du serveur non réglée dans Wazo' : 'Lecture…'}</small>}</div>
-        {isGc && <button className="btn pri sm2" onClick={onPrepare}><PackagePlus size={14} />Préparer un poste</button>}
       </div>
     </div>
   );
