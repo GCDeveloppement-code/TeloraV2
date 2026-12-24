@@ -1,12 +1,13 @@
 import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { IsArray, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsArray, IsBoolean, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
 import { ConfigService } from './config.service';
 
 class DraftDto { @IsObject() data: any; }
 class PublishDto { @IsOptional() @IsArray() changes?: { s: string; l: string }[]; }
+class RestoreDto { @IsOptional() @IsBoolean() undo?: boolean; }
 class CloseDto { @Matches(/^(1h|14|dem|man|m:\d{1,5}|at:\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/) until: string; @IsOptional() @IsString() @MaxLength(200) sound?: string; @IsOptional() @IsObject() dest?: any; }
 
 // Configuration d'un client : lecture (publiée et brouillon), brouillon,
@@ -19,7 +20,7 @@ export class ConfigController {
   @Put('draft') draft(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: DraftDto) { return this.cfg.saveDraft(u, id, b.data); }
   @Delete('draft') discard(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() r: Request) { return this.cfg.discard(u, id, r.ip ?? ''); }
   @Post('publish') @HttpCode(200) publish(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: PublishDto, @Req() r: Request) { return this.cfg.publish(u, id, b.changes ?? [], r.ip ?? ''); }
-  @Post('versions/:vid/restore') @HttpCode(200) restore(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('vid', ParseUUIDPipe) vid: string, @Req() r: Request) { return this.cfg.restore(u, id, vid, r.ip ?? ''); }
+  @Post('versions/:vid/restore') @HttpCode(200) restore(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('vid', ParseUUIDPipe) vid: string, @Body() b: RestoreDto, @Req() r: Request) { return this.cfg.restore(u, id, vid, b.undo === true, r.ip ?? ''); }
   @Post('closure') @HttpCode(200) close(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: CloseDto, @Req() r: Request) { return this.cfg.close(u, id, b.until, b.sound ?? null, r.ip ?? '', b.dest ?? null); }
   @Delete('closure') reopen(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() r: Request) { return this.cfg.reopen(u, id, r.ip ?? ''); }
 
