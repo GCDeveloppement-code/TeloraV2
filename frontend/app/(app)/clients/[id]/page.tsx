@@ -47,7 +47,7 @@ const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
-interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[]; interrupted?: boolean; undo?: boolean }[]; draftNotes?: string[]; closure: any | null; defaults: any }
+interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[]; interrupted?: boolean; undo?: boolean }[]; draftNotes?: string[]; extra?: string[]; closure: any | null; defaults: any }
 type Ic = React.ComponentType<{ size?: number }>;
 
 // Navigation : 9 entrées, rangées par ce que l'on configure. Chaque sous-partie dit si elle part
@@ -174,13 +174,13 @@ function ClientView({ id }: { id: string }) {
       see: () => { const p = postes?.find((x) => x.ext === u.ext); if (p) { setState({ tab: 'postes' }); setSel(p); } } }));
     const persist = (d: any) => {
       if (saveT.current) clearTimeout(saveT.current);
-      saveT.current = setTimeout(() => { saveT.current = null; api(`/clients/${id}/draft`, { method: 'PUT', body: { data: d } }).catch((e) => say(`Brouillon non enregistré : ${e.message}`)); }, 600);
+      saveT.current = setTimeout(() => { saveT.current = null; api(`/clients/${id}/draft`, { method: 'PUT', body: { data: d, seen: cfg.draftAt } }).catch((e) => { say(`Brouillon non enregistré : ${e.message}`); if (e.status === 409) loadCfg(); }); }, 600);
     };
     const publish = async (changes: { s: string; l: string }[]) => {
       if (saveT.current) { clearTimeout(saveT.current); saveT.current = null; }
       setState({ pubing: 1, pubErr: '' });
       try {
-        await api(`/clients/${id}/draft`, { method: 'PUT', body: { data: s.draft } });
+        await api(`/clients/${id}/draft`, { method: 'PUT', body: { data: s.draft, seen: cfg.draftAt } });
         setTimeout(() => setState((st: any) => (st.pubing === 1 ? { pubing: 2 } : null)), 700);
         const r = await api<{ ok: boolean; error?: string; failed?: string }>(`/clients/${id}/publish`, { method: 'POST', body: { changes } });
         if (!r.ok) { setState({ pubing: 0, pubErr: `${r.failed} (${r.error})` }); await loadCfg(); loadLogs(); return; }
@@ -189,12 +189,12 @@ function ClientView({ id }: { id: string }) {
         setState({ pubing: 4, draft: null, undo: null });
         setTimeout(() => setState({ pubing: 0, pubOk: Date.now() }), 1100);
         setTimeout(() => setState((st: any) => (st.pubOk && Date.now() - st.pubOk > 3900 ? { pubOk: 0 } : null)), 5200);
-      } catch (e: any) { setState({ pubing: 0, pubErr: e.message }); }
+      } catch (e: any) { setState({ pubing: 0, pubErr: e.message }); if (e.status === 409) loadCfg(); }
     };
     return {
       cv: { id, name: c.name, num: c.mainNumber ?? '' }, U, wz: { q: { agents: [], calls: [] } }, PUBC,
       versions: cfg.versions.map((v) => ({ id: v.id, t: new Date(v.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), n: v.changes.length, diff: v.changes, who: v.actorName, cut: !!v.interrupted, undo: !!v.undo })),
-      closure: cfg.closure, defaults: cfg.defaults, persist, publish, say, log: () => undefined,
+      closure: cfg.closure, defaults: cfg.defaults, extra: cfg.extra ?? [], persist, publish, say, log: () => undefined,
       discard: () => api(`/clients/${id}/draft`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Brouillon abandonné, retour à la version publiée'); }).catch((e) => say(e.message)),
       restore: async (vid: string, undo: boolean) => {
         // Un enregistrement en attente écraserait la version remise dans le brouillon.
@@ -339,7 +339,7 @@ function ClientView({ id }: { id: string }) {
         </div>
         {edit && c && <Sheet title="Modifier le client" onClose={() => setEdit(null)}><ClientForm partners={edit} initial={{ id: c.id, name: c.name, city: c.city, partnerId: c.partner.id, mainNumber: c.mainNumber ?? '', internalNote: c.internalNote ?? '', synapseId: c.synapseId ?? '' }}
           onCancel={() => setEdit(null)} onDone={(_, m) => { setEdit(null); say(m); loadC(); loadLogs(); }} /></Sheet>}
-        {c?.synapseImport && c.synapseImport.warnings?.length > 0 && cfg?.draftBy === 'Synapse' && (
+        {c?.synapseImport && c.synapseImport.warnings?.length > 0 && cfg?.draft && (
           <details className="syni"><summary><ExternalLink size={15} /><b>Importé de Synapse</b>{c.synapseImport.warnings.length} point{c.synapseImport.warnings.length > 1 ? 's' : ''} à reprendre avant de publier<ChevronRight size={14} className="chv2" /></summary>
             <ul>{c.synapseImport.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>)}
         {tpl && c && D && <Sheet title={tpl.k === 'apply' ? 'Partir d’un modèle' : 'Enregistrer comme modèle'} width={680} onClose={() => setTpl(null)}>

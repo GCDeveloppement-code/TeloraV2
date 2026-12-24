@@ -38,7 +38,7 @@ export interface Meta {
   exc?: Record<string, string>; vmOwners?: Record<string, string[]>; grpVm?: Record<string, string>; vmGreet?: Record<string, string>;
   // Import Synapse : téléphones connus par leur MAC, créés à la publication ;
   // sites du client et site de chaque utilisateur (clé = utilisateur).
-  devices?: Record<string, { mac: string; model: string }>;
+  devices?: Record<string, { mac: string; model: string; sn?: string; pos?: number; handset?: string; ipui?: string }>;
   sites?: { id: string; name: string }[];
   userSite?: Record<string, string>;
   // Dernier import Synapse : date et points à reprendre à la main.
