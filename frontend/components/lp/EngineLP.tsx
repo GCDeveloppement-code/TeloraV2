@@ -4,6 +4,7 @@
 // actions viennent du moteur des services (V.sx), rien n'est dupliqué.
 import { useEffect, useState } from 'react';
 import { CalendarClock, Hash, ListOrdered, Music, Play, Plus, Search, Square, Users, Voicemail, Workflow } from '@/components/icons';
+import { Person, pmode, ptabOf } from '@/components/services/Person';
 import { HorView, InspectorView, NumsView } from '@/components/services/views';
 import { LHead, LP, LRow } from './ListPanel';
 import './lp.css';
@@ -97,6 +98,7 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
   }, [tab, mine, rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = ADD[tab];
   const steps = stepsFor(tab, sel, ed);
+  const path = steps.length > 0 && <div className="lpar"><Parcours steps={steps} title="Parcours d’un appel" /></div>;
   return (
     <div className="lp">
       <div className="ltool">
@@ -128,10 +130,9 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
               <header className="lph">
                 {sel?.ini ? <span className={`av big ${sel.hue}`}>{sel.ini}</span> : <span className="lic big"><Icon size={21} /></span>}
                 <span className="ltx"><span className="pk">{ed.kind}</span><b className="lpt">{ed.title}</b></span>
-                <span className={`edst ${ed.stateCls}`}><i />{ed.stateL}</span>
+                {(tab !== 'users' || pmode(ptabOf(V.s)) === 'd') && <span className={`edst ${ed.stateCls}`}><i />{ed.stateL}</span>}
               </header>
-              {steps.length > 0 && <div className="lpar"><Parcours steps={steps} title="Parcours d’un appel" /></div>}
-              <InspectorView V={V} inline />
+              {tab === 'users' && V.person ? <Person V={V} path={path} /> : <>{path}<InspectorView V={V} inline /></>}
             </div>
           ) : <p className="mute lnone">Choisis un élément dans la liste.</p>}
         </div>

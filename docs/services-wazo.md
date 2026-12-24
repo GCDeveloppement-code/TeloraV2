@@ -104,6 +104,26 @@ faut d'abord définir qui en a le droit), envoi automatique des alertes par
 e-mail ou SMS, modification des filtrages, des interceptions et des interphones
 depuis Telora.
 
+## Fiche unique d'une personne (Utilisateurs)
+
+Tout ce qui concerne une personne tient dans six onglets. Le badge à droite des
+onglets dit si la modification part tout de suite (Immédiat) ou attend la
+publication (Brouillon).
+
+| Onglet | Contenu | Envoi |
+|---|---|---|
+| Appels | identité, destination sans réponse, groupes, numéro présenté | Brouillon |
+| Poste | état, configuration et actions de ses postes | Immédiat |
+| Touches | ses touches programmables | Immédiat |
+| Renvois | Ne pas déranger et les trois renvois ; point sur l'onglet si l'un est actif | Immédiat |
+| Messagerie | boîte personnelle, réglages, messages reçus, boîtes partagées | Brouillon |
+| Droits | ce que la personne peut appeler, et la règle qui décide | Immédiat |
+
+Droits : `GET …/pres/:user/rights` et `PUT …/pres/:user/rights/:perm` `{ enabled }`.
+Telora suit l'ordre de Wazo : la personne d'abord, puis ses groupes, puis la
+sortie. Au même niveau une autorisation l'emporte sur un blocage, et sans règle
+l'appel passe. Appliquer ou retirer une règle qui autorise est réservé à GC.
+
 ## Présence et renvois (Utilisateurs > Présence et renvois)
 
 Quatre colonnes (Disponible, Ne pas déranger, Renvoyé, Renvoi conditionnel). On

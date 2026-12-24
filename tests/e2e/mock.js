@@ -139,6 +139,8 @@ const fws = new ForwardsService({ client: { update: async ({ data }) => { cmeta 
 async function presRoute(m, parts, b, ip) {
   if (m === 'GET' && parts[1] === 'board') return fws.board(ME, 'x');
   if (m === 'POST' && parts[2] === 'check') return fws.preview(ME, 'x', parts[1], b.destination);
+  if (m === 'GET' && parts[2] === 'rights') return fws.rights(ME, 'x', parts[1]);
+  if (m === 'PUT' && parts[2] === 'rights') return fws.setRight(ME, 'x', parts[1], Number(parts[3]), b.enabled, ip);
   if (m === 'PUT' && parts[2] === 'state') return fws.setState(ME, 'x', parts[1], b.state, ip);
   if (m === 'PUT' && parts[2] === 'forwards') return parts[3] ? fws.setOne(ME, 'x', parts[1], parts[3], b, ip) : fws.setAll(ME, 'x', parts[1], b, ip);
   return undefined;
@@ -220,6 +222,7 @@ http.createServer((req, res) => {
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;
     if ((rk = u.match(/^\/clients\/[\w-]+\/features\/(choices|fax|pick|conf|park|page|filt|sb|perm)(?:\/([\w-]+))?$/))) return featRoute(req, res, rk, b);
+    if (/^\/clients\/[\w-]+\/voicemails\/\d+\/messages$/.test(u)) return send(res, 200, { messages: [{ id: 'm1', folder: 'new', folderName: 'Nouveaux', from: '06 12 34 56 78', at: new Date().toISOString(), duration: 42 }] });
     if ((rk = u.match(/^\/clients\/[\w-]+\/funckeys(?:\?(.*))?(?:\/([\w-]+)\/(\w+))?$/))) return keysRoute(req, res, rk, b);
     if ((rk = u.match(/^\/clients\/[\w-]+\/raccordement(?:\/(trunks|sorties|autorisations|test|reparer)(?:\/(\w+))?(?:\/(trunks))?)?$/))) return raccRoute(req, res, rk, b);
     let dv;

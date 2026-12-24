@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { WazoService } from '../wazo/wazo.service';
 import { AuditService } from '../audit/audit.service';
 import { ClientsService, type Poste } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import { FRAUD_RULES, NO_EXIT, checkExternal, matchPattern, pickRoute, type NumberCheck, type OutRoute, type RouteCheck } from './forward-rules';
+import { canCall, inGroups, isDirect } from './rights-rules';
 
 // Présence et renvois d'un client, en direct dans Wazo :
 // - Ne pas déranger : PUT /users/{uuid}/services/dnd
@@ -254,5 +255,32 @@ export class ForwardsService {
       await this.wazo.put(`/confd/1.1/users/${uuid}/forwards`, body, x.t);
     }, { nePasDeranger: !!sv?.dnd?.enabled, ...Object.fromEntries(KINDS.map((k) => [k, !!cur?.[k]?.enabled])) }, { nePasDeranger: false, renvois: 'tous coupés' });
     return this.boardOf(x, E);
+  }
+
+  // ===== Droits d'appel d'une personne (fiche unique) =====
+  private async rightsOf(x: Ctx, uuid: string) {
+    const [E, u] = await Promise.all([this.env(x), this.wazo.get<any>(`/confd/1.1/users/${uuid}`, x.t)]);
+    this.who(E, uuid);
+    const mine = (u?.groups ?? []) as any[];
+    return {
+      gc: x.user.kind === 'GC',
+      can: canCall(E.perms, uuid, mine, E.routes, this.reach(E, E.me.get(uuid)!.ctx)),
+      rules: E.perms.map((p) => ({ id: p.id, name: p.name, allow: p.mode === 'allow', on: p.enabled !== false, patterns: p.extensions ?? [], direct: isDirect(p, uuid),
+        groups: inGroups(p, mine).map((g: any) => E.groups.find((v) => v.id === g.id)?.name ?? g.label ?? g.name ?? 'Groupe'),
+        routes: (p.outcalls ?? []).map((o: any) => E.routes.find((r) => r.id === o.id)?.name ?? o.label ?? o.name ?? `Sortie ${o.id}`) })),
+    };
+  }
+  async rights(user: AuthUser, id: string, uuid: string) { return this.rightsOf(await this.ctx(user, id), uuid); }
+
+  // Applique une règle à la personne, ou la lui retire. Ses groupes et les sorties ne bougent pas.
+  async setRight(user: AuthUser, id: string, uuid: string, permId: number, on: boolean, ip: string) {
+    const x = await this.ctx(user, id, ip);
+    // Listes lues avec l'en-tête du client : une personne ou une règle d'un autre client est introuvable.
+    const E = await this.env(x); const who = this.who(E, uuid);
+    const p = E.perms.find((v) => v.id === permId); if (!p) throw new NotFoundException();
+    if (p.mode === 'allow' && user.kind !== 'GC') throw new ForbiddenException('Seules les équipes GC peuvent toucher à un droit qui autorise');
+    if (isDirect(p, uuid) !== on) await this.trace(x, on ? 'Droit d’appel appliqué' : 'Droit d’appel retiré', `${p.name} : ${who}`,
+      () => (on ? this.wazo.put(`/confd/1.1/users/${uuid}/callpermissions/${permId}`, {}, x.t) : this.wazo.call('DELETE', `/confd/1.1/users/${uuid}/callpermissions/${permId}`, { tenant: x.t })), { applique: !on }, { applique: on });
+    return this.rightsOf(x, uuid);
   }
 }

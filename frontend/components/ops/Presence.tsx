@@ -20,7 +20,7 @@ type Col = 'ok' | 'dnd' | 'fwd' | 'cond';
 type Dest = { type: 'user' | 'group' | 'vm' | 'ext'; label: string; uuid?: string; id?: number; number?: string };
 type Fw = { enabled: boolean; raw: string; dest: Dest | null; warn: string | null };
 type Person = { uuid: string; who: string; ext: string; st: string; dnd: boolean; col: Col; fwd: Record<Kind, Fw>; hasVm: boolean; warn: string | null };
-type Board = { people: Person[]; colleagues: { uuid: string; who: string; ext: string; st: string }[]; groups: { id: number; name: string; ext: string }[]; recent: { n: string }[];
+export type Board = { people: Person[]; colleagues: { uuid: string; who: string; ext: string; st: string }[]; groups: { id: number; name: string; ext: string }[]; recent: { n: string }[];
   rules: string[]; vm: boolean; gc: boolean; out: { ok: boolean; msg: string | null; canLink: boolean } };
 type Sel = { type: 'user'; user: string; label: string } | { type: 'group'; group: number; label: string } | { type: 'vm'; label: string } | { type: 'ext'; number: string; label: string };
 type Row = { on: boolean; sel: Sel | null; confirm: boolean };
@@ -73,7 +73,7 @@ function useCheck(base: string, uuid: string, number: string) {
 }
 
 type Fallback = (ext: string) => { l: string; go: () => void } | null;
-export function Presence({ id, say, focusExt, fallback }: { id: string; say: (t: string) => void; focusExt?: string | null; fallback?: Fallback }) {
+export function Presence({ id, say, fallback }: { id: string; say: (t: string) => void; fallback?: Fallback }) {
   const base = `/clients/${id}/ops/pres`;
   const [b, setB] = useState<Board | null>(null);
   const [err, setErr] = useState('');
@@ -91,14 +91,6 @@ export function Presence({ id, say, focusExt, fallback }: { id: string; say: (t:
 
   const load = useCallback(() => api<Board>(`${base}/board`).then((r) => { setB(r); setErr(''); }).catch((e) => setErr(e.message)), [base]);
   useEffect(() => { load(); }, [load]);
-  // Arrivée depuis la fiche d'un utilisateur : son panneau s'ouvre tout de suite.
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!b || !focusExt || focused.current) return;
-    focused.current = true;
-    const p = b.people.find((x) => String(x.ext) === String(focusExt));
-    if (p) setInsp({ uuid: p.uuid, focus: null, n: Date.now() });
-  }, [b, focusExt]);
   // Après un dépôt au clavier, la carte change de colonne : on lui rend le focus.
   useEffect(() => {
     if (!landed || (document.activeElement && document.activeElement !== document.body)) return;
@@ -229,7 +221,7 @@ function Bar({ onReload, rules }: { onReload: () => void; rules?: string[] }) {
 }
 
 // ===== Inspecteur : Ne pas déranger et les trois renvois =====
-function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { base: string; p: Person; b: Board; focus: Kind | 'cond' | null; say: (t: string) => void; fb: { l: string; go: () => void } | null; onClose: () => void; onSaved: (b: Board) => void }) {
+export function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { base: string; p: Person; b: Board; focus: Kind | 'cond' | null; say: (t: string) => void; fb: { l: string; go: () => void } | null; onClose?: () => void; onSaved: (b: Board) => void }) {
   const init = (): Draft => {
     const d = draftOf(p);
     if (focus === 'unconditional') { d.dnd = false; d.f.unconditional.on = true; }
@@ -243,6 +235,7 @@ function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { base: str
   const [err, setErr] = useState('');
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus(); }, []);
+  // Sans onClose, le panneau est posé dans la fiche de la personne, qui a déjà son titre.
 
   const base0 = draftOf(p);
   const dirty = JSON.stringify(d) !== JSON.stringify(base0);
@@ -260,9 +253,9 @@ function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { base: str
   }
 
   return (
-    <aside className="pz-insp" aria-labelledby="pz-h" onKeyDown={(e) => { if (e.key === 'Escape' && !pick) { e.stopPropagation(); onClose(); } }}>
-      <header className="pz-ih"><Av who={p.who} /><div><h3 id="pz-h" tabIndex={-1} ref={head}>{p.who}</h3><small>{p.ext ? <>Poste <span className="mono">{p.ext}</span> · </> : null}{colL(p.col)}</small></div>
-        <button className="ico" onClick={onClose} aria-label="Fermer le panneau"><X size={16} /></button></header>
+    <aside className="pz-insp" {...(onClose ? { 'aria-labelledby': 'pz-h' } : { 'aria-label': `Renvois de ${p.who}` })} onKeyDown={(e) => { if (onClose && e.key === 'Escape' && !pick) { e.stopPropagation(); onClose(); } }}>
+      {onClose && <header className="pz-ih"><Av who={p.who} /><div><h3 id="pz-h" tabIndex={-1} ref={head}>{p.who}</h3><small>{p.ext ? <>Poste <span className="mono">{p.ext}</span> · </> : null}{colL(p.col)}</small></div>
+        <button className="ico" onClick={onClose} aria-label="Fermer le panneau"><X size={16} /></button></header>}
 
       <div className={`pz-row ${d.dnd ? 'on' : ''}`}>
         <Switch on={d.dnd} onChange={(v) => setD({ ...d, dnd: v })} label="Ne pas déranger" />
@@ -280,7 +273,7 @@ function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { base: str
         </div>)}
       {err && <p className="hint err" role="alert">{err}</p>}
       <footer className="pz-if">
-        <button className="btn ghost sm2" onClick={onClose}>Fermer</button>
+        {onClose && <button className="btn ghost sm2" onClick={onClose}>Fermer</button>}
         <button className="btn pri sm2" disabled={!dirty || !!missing || !!blocked || saving} onClick={save}>{saving ? <Loader2 size={14} className="spin" /> : <Check size={14} />}Enregistrer</button>
       </footer>
     </aside>
