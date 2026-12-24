@@ -99,15 +99,32 @@ async function wrap(res, p) { try { send(res, 200, (await p) ?? { ok: true }); }
 
 const U = [['u1', 'Accueil', '101'], ['u2', 'Dr Lefèvre', '102'], ['u3', 'Dr Morin', '103'], ['u4', 'Dr Caillaud', '104'], ['u5', 'Secrétariat', '105']]
   .map(([key, who, ext]) => ({ key, who, ext, model: 'Yealink T54W', st: 'ok', email: '' }));
+// Sons : le vrai SoundsService sur un faux Wazo. « fermeture » y est rangée en stéréo 44,1 kHz, comme avant la conversion.
+const { SoundsService } = require(path.join(B, 'dist/config/sounds.service.js'));
+const FSN = require(path.join(B, 'test/fake-sounds.js')).createSounds({ tenant: 'T1' });
+const bip = (rate, ch, sec) => { const n = rate * sec * ch, b = Buffer.alloc(44 + n * 2); b.write('RIFF'); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(ch, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * ch * 2, 28); b.writeUInt16LE(ch * 2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(8000 * Math.sin((Math.floor(i / ch) * 2 * Math.PI * 440) / rate)), 44 + i * 2); return b; };
+const MOH1 = 'm:00000000-0000-4000-8000-0000000000a1';
+FSN.moh.set(MOH1.slice(2), { uuid: MOH1.slice(2), label: 'Classique doux', files: new Map([['classique.wav', bip(8000, 1, 12)]]) });
+FSN.cats.set('telora', new Map([['bienvenue.wav', bip(8000, 1, 6)], ['fermeture.wav', bip(44100, 2, 4)]]));
+const sounds = new SoundsService(FSN.wazo, auditLog, { get: async () => ({ id: 'c1', wazoTenantUuid: 'T1' }) });
+function soundRoute(req, res, [, sid0, act, qs], raw) {
+  const M = req.method, ip = '127.0.0.1', q = new URLSearchParams(qs ?? ''), sid = decodeURIComponent(sid0 ?? ''), f = q.get('f') ?? '';
+  const then = (p) => wrap(res, p.then((r) => { published.snd = FSN.list(); return r; }));
+  if (!sid) return then(sounds.add(ME, 'x', q.get('kind'), q.get('name') ?? '', raw, ip));
+  if (act === 'info') return wrap(res, sounds.info(ME, 'x', sid));
+  if (act === 'convert') return then(sounds.convert(ME, 'x', sid, ip));
+  if (act === 'audio') return sounds.audio(ME, 'x', sid, f).then((b) => { res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': b.length }); res.end(b); }).catch((e) => send(res, e.getStatus?.() ?? 500, { message: e.message }));
+  return then(M === 'DELETE' ? sounds.remove(ME, 'x', sid, ip) : sounds.replace(ME, 'x', sid, f, raw, ip));
+}
 let published = {
-  grp: [{ id: 'g1', name: 'Accueil', ext: '600', strat: 'all', ring: 20, members: ['u1', 'u2'], vm: '', moh: 'm:moh1', over: { t: 'files', id: 'q1' } },
+  grp: [{ id: 'g1', name: 'Accueil', ext: '600', strat: 'all', ring: 20, members: ['u1', 'u2'], vm: '', moh: MOH1, over: { t: 'files', id: 'q1' } },
         { id: 'g2', name: 'Équipe', ext: '601', strat: 'rr', ring: 15, members: ['u3', 'u4', 'u5'], vm: '', moh: '', over: { t: 'vm', id: 'v8' } }],
-  files: [{ id: 'q1', name: 'Accueil', ext: '650', strat: 'long', max: 2, pos: true, moh: 'm:moh1', agents: ['u1', 'u2', 'u3'], over: { t: 'vm', id: 'v7' } }],
+  files: [{ id: 'q1', name: 'Accueil', ext: '650', strat: 'long', max: 2, pos: true, moh: MOH1, agents: ['u1', 'u2', 'u3'], over: { t: 'vm', id: 'v7' } }],
   svi: [{ id: 'i1', name: 'Menu principal', ext: '', greet: 's:telora/bienvenue', keys: [{ k: '1', d: { t: 'grp', id: 'g1' } }, { k: '2', d: { t: 'user', id: 'u3' } }], timeout: { t: 'grp', id: 'g1' }, invalid: { t: 'vm', id: 'v8' } }],
   vm: [{ id: 'v1', name: 'Accueil', kind: 'perso', ext: '101', owners: ['u1'], mail: false, email: '', greet: '' },
        { id: 'v7', name: 'Messagerie Accueil', kind: 'grp', ext: '8600', owners: ['u1', 'u2'], mail: true, email: 'accueil@arcades.fr', greet: '' },
        { id: 'v8', name: 'Messagerie générale', kind: 'grp', ext: '8000', owners: ['u1'], mail: true, email: 'contact@arcades.fr', greet: '' }],
-  snd: [{ id: 'm:moh1', name: 'Classique doux', kind: 'moh', dur: '1 fichier' }, { id: 's:telora/bienvenue', name: 'bienvenue', kind: 'ann', dur: '' }, { id: 's:telora/fermeture', name: 'fermeture', kind: 'ann', dur: '' }],
+  snd: FSN.list(),
   nums: [{ id: 'n1', num: '02 41 87 30 12', type: 'Principal', d: { t: 'plan' }, sch: { hor: 'h1', closed: { t: 'vm', id: 'v8' } } }, { id: 'n2', num: '02 41 87 30 13', type: 'Ligne directe', d: { t: 'user', id: 'u2' } }, { id: 'n3', num: '02 41 87 30 21', type: 'Ligne directe', d: { t: 'svi', id: 'i1' } }],
   plan: { open: { t: 'grp', id: 'g1' }, closed: { t: 'vm', id: 'v8' }, hor: 'h1' },
   hor: [{ id: 'h1', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? [[9, 12.5], [14, 17.5]] : [])), hol: ['01/01', '01/05', '08/05', '14/07', '15/08', '01/11', '11/11', '25/12'], exc: [{ id: 'x02/01', d: '02/01', l: 'Inventaire', mode: 'closed' }],
@@ -270,6 +287,7 @@ http.createServer((req, res) => {
     const raw = Buffer.concat(chunks); const body = raw.toString('utf8');
     const u = req.url.replace(/^\/api/, ''); const b = body && req.headers['content-type']?.includes('json') ? JSON.parse(body) : {};
     let lm; if ((lm = u.match(/^\/clients\/[\w-]+\/locaux(?:\/([\w-]+))?(?:\/plans\/(\d+))?(?:\?(.*))?$/))) return locauxRoute(req, res, lm, b, raw);
+    let sm; if ((sm = u.match(/^\/clients\/[\w-]+\/sounds(?:\/([^/?]+))?(?:\/(info|audio|convert))?(?:\?(.*))?$/))) return soundRoute(req, res, sm, raw);
     if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true, display });
     if (u === '/auth/display' && req.method === 'PUT') { display = b; return send(res, 200, b); }
     if (u === '/portal' || u.startsWith('/portal/')) return portalRoute(req, res, u.slice(8), b);

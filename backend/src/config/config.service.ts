@@ -8,7 +8,6 @@ import type { AuthUser } from '../auth/auth.types';
 import type { Config, Dest, Meta } from './config.types';
 import { emergencyExtens } from '../common/emergency';
 import { callDefaults } from './call-defaults';
-import { toAsteriskWav } from './audio';
 import { userFieldErrors } from './user-fields';
 import { restoreDraft } from './restore';
 import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds, settleDraft } from './wazo-config';
@@ -255,23 +254,6 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     return out;
   }
 
-  // ---------- sons : envoi direct (un fichier n'a pas de sens en brouillon) ----------
-  async upload(user: AuthUser, id: string, kind: 'moh' | 'ann', name: string, file: Buffer, ip: string) {
-    const c = await this.clients.get(user, id);
-    const clean = name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'son';
-    if (!file?.length) throw new BadRequestException('Fichier vide');
-    file = await toAsteriskWav(file);
-    if (kind === 'moh') {
-      const m = await this.wazo.post<any>('/confd/1.1/moh', { label: name.slice(0, 120), mode: 'files' }, c.wazoTenantUuid);
-      await this.wazo.raw('PUT', `/confd/1.1/moh/${m.uuid}/files/${clean}.wav`, file, c.wazoTenantUuid);
-    } else {
-      await this.wazo.post('/confd/1.1/sounds', { name: 'telora' }, c.wazoTenantUuid).catch(() => null);
-      await this.wazo.raw('PUT', `/confd/1.1/sounds/telora/files/${clean}.wav`, file, c.wazoTenantUuid);
-    }
-    await this.audit.log({ actorId: user.id, actorName: user.name, action: `Son ajouté : ${name}`, clientId: c.id, ip });
-    return { ok: true };
-  }
-
   // ---------- messages des boîtes vocales (personnelles et de groupe), via wazo-calld ----------
   private async vmGuard(user: AuthUser, id: string, vm: number) {
     const c = await this.clients.get(user, id);
@@ -320,15 +302,6 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     const { c } = await this.vmGuard(user, id, vm);
     await this.wazo.call('DELETE', `/calld/1.0/voicemails/${vm}/messages/${encodeURIComponent(msg)}`, { tenant: c.wazoTenantUuid });
     await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Message de boîte vocale supprimé', target: String(vm), clientId: c.id, ip });
-    return { ok: true };
-  }
-
-  async removeSound(user: AuthUser, id: string, sndId: string, ip: string) {
-    const c = await this.clients.get(user, id);
-    if (sndId.startsWith('m:')) await this.wazo.call('DELETE', `/confd/1.1/moh/${sndId.slice(2)}`, { tenant: c.wazoTenantUuid });
-    else if (sndId.startsWith('s:')) { const [cat, f] = sndId.slice(2).split('/'); await this.wazo.call('DELETE', `/confd/1.1/sounds/${encodeURIComponent(cat)}/files/${encodeURIComponent(f)}`, { tenant: c.wazoTenantUuid }); }
-    else throw new BadRequestException('Son inconnu');
-    await this.audit.log({ actorId: user.id, actorName: user.name, action: `Son supprimé`, target: sndId, clientId: c.id, ip });
     return { ok: true };
   }
 }
