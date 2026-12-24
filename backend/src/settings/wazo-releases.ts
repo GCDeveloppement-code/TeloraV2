@@ -1,8 +1,20 @@
 // Notes de version de Wazo, lues dans le dépôt public du site wazo-platform.org (fichiers Markdown).
 // Ce fichier ne fait que lire du texte : il ressort en texte simple, jamais en HTML.
 
-export interface Note { k: string; t: string } // k : service concerné, vide si non précisé
+import { FR } from './wazo-fr';
+
+export interface Note { k: string; t: string; fr?: boolean } // k : ce qui est touché, vide si inconnu ; fr : texte traduit
 export interface Release { v: string; date: string; before: Note[]; parts: { l: string; items: Note[] }[] }
+
+// Ce qui est touché, dit comme dans Telora. Le premier motif trouvé l'emporte.
+const THEMES: [RegExp, string][] = [
+  [/provision|snom|yealink|\bdevices?\b/i, 'Postes'], [/record/i, 'Enregistrement'], [/call logs?|call-logd|\bcdr/i, 'Journal d’appels'], [/voicemail/i, 'Messagerie'],
+  [/director|\bdird\b/i, 'Annuaires'], [/webhook|plugin/i, 'Webhooks et extensions'], [/chat|messaging|multi-channel|presence/i, 'Messagerie instantanée'], [/webrtc|mobile/i, 'Mobile et navigateur'],
+  [/group|switchboard|agent|queue|contact center/i, 'Groupes et files'], [/trunk|caller id|\bsip\b/i, 'Lignes et trunks'], [/\bauth|user auth/i, 'Connexion'], [/upgrade/i, 'Mise à jour'],
+  [/calld|call|diversion|agid|dialplan/i, 'Appels'], [/asterisk|telephony/i, 'Asterisk'], [/confd|config/i, 'Configuration'],
+];
+const service = (s: string) => s.match(/\bwazo-[a-z-]+/)?.[0] ?? '';
+const theme = (k: string) => THEMES.find(([re]) => re.test(k))?.[1] ?? (k ? 'Serveur' : '');
 
 const V = /^\d{2}\.\d{2}$/;
 const rank = (v: string) => (V.test(v) ? Number(v.replace('.', '')) : NaN);
@@ -20,7 +32,11 @@ export function bullets(md: string): Note[] {
     else if (open && /^\s+\S/.test(line)) out[out.length - 1] += ` ${line.trim()}`;
     else open = false;
   }
-  return out.map((s) => { const m = s.match(/^\*\*([^*]{1,60})\*\*\s*:\s*(.+)$/); return m ? { k: plain(m[1]), t: plain(m[2]) } : { k: '', t: plain(s) }; }).filter((n) => n.t);
+  return out.map((s) => {
+    const m = s.match(/^\*\*([^*]{1,60})\*\*\s*:\s*(.+)$/); const t = plain(m ? m[2] : s).replace(/ See the wazo-\S+ changelog\.$/, '');
+    const k = theme(m ? plain(m[1]) : service(t) || (/^wazo directory/.test(t) ? 'dird' : ''));
+    return FR[t] ? { k, t: FR[t], fr: true } : { k, t };
+  }).filter((n) => n.t);
 }
 
 // Titre « ## … » puis son contenu, dans l'ordre du fichier.

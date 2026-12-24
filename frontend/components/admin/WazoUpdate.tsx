@@ -1,51 +1,57 @@
 'use client';
-// Admin > Mise à jour Wazo : version installée, dernière publiée, et ce que change chaque version.
+// Admin > Mise à jour Wazo : d'où on part, où on va, et ce que change chaque version.
 import { useState } from 'react';
-import { Check, Copy, ExternalLink, Loader2, RefreshCw, TriangleAlert } from '@/components/icons';
+import { Check, ChevronRight, Copy, ExternalLink, Loader2, RefreshCw, ShieldCheck, TriangleAlert } from '@/components/icons';
 import { api } from '@/lib/api';
 import { setData, useApi } from '@/lib/cache';
-import { Row, when } from './fields';
+import { LGroup, LHead, LP, LRow } from '@/components/lp/ListPanel';
+import { when } from './fields';
 import { Wait } from './sections';
 
-interface Note { k: string; t: string }
+interface Note { k: string; t: string; fr?: boolean }
 interface Release { v: string; date: string; before: Note[]; parts: { l: string; items: Note[] }[] }
-export interface Update { installed: string | null; latest: string | null; checkedAt: string | null; error: string | null; state: 'inconnu' | 'version' | 'retard' | 'ajour'; releases: Release[]; partial: boolean }
+export interface Update { installed: string | null; latest: string | null; checkedAt: string | null; error: string | null; state: 'inconnu' | 'version' | 'retard' | 'ajour'; releases: Release[]; todo: string[]; partial: boolean }
 export const UPDATE = '/admin/update';
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const DOC = 'https://wazo-platform.org/uc-doc/upgrade/';
+const SECU = 'Sécurité';
 
-// Les notes restent dans la langue de Wazo : lang="en" pour les lecteurs d'écran.
-const Notes = ({ l, items, warn }: { l: string; items: Note[]; warn?: boolean }) => (
-  <div className={`adup ${warn ? 'w' : ''}`}><h4>{warn && <TriangleAlert size={15} />}{l}</h4><ul lang="en">{items.map((n, i) => <li key={i}>{n.k && <b>{n.k}</b>}{n.t}</li>)}</ul></div>);
-
-function Cmd({ l, q, c }: { l: string; q?: string; c: string }) {
+function Cmd({ l, c }: { l: string; c: string }) {
   const [ok, setOk] = useState(false);
-  return <Row k={c} l={l} q={q}><code className="adv">{c}</code><button className={`btn sm2 ${ok ? 'ok2' : ''}`} aria-label={`Copier ${c}`} onClick={async () => { if (!(await navigator.clipboard.writeText(c).then(() => true, () => false))) return; setOk(true); setTimeout(() => setOk(false), 2000); }}>{ok ? <Check size={14} /> : <Copy size={14} />}{ok ? 'Copié' : 'Copier'}</button></Row>;
+  return <div className="muc"><span>{l}</span><code>{c}</code><button className={`btn sm2 ${ok ? 'ok2' : ''}`} aria-label={`Copier ${c}`} onClick={async () => { if (!(await navigator.clipboard.writeText(c).then(() => true, () => false))) return; setOk(true); setTimeout(() => setOk(false), 2000); }}>{ok ? <Check size={14} /> : <Copy size={14} />}{ok ? 'Copié' : 'Copier'}</button></div>;
+}
+
+function Detail({ r }: { r: Release }) {
+  const tabs = [...(r.before.length ? [{ l: 'À lire avant', items: r.before }] : []), ...r.parts];
+  const [at, setAt] = useState(tabs[0]?.l); const cur = tabs.find((t) => t.l === at);
+  return <>
+    <LHead big={null} kind={day(r.date)} title={`Wazo ${r.v}`} state={<a className="btn sm2 mua" href={`https://beta.wazo-platform.org/release-notes/release-review-${r.v.replace('.', '')}`} target="_blank" rel="noreferrer"><ExternalLink size={14} />Notes de Wazo</a>} />
+    {tabs.length > 0 && <div className="much" role="group" aria-label="Type de changement">{tabs.map((t) => <button key={t.l} type="button" className={`chip pick ${t.l === at ? 'on' : ''}`} aria-pressed={t.l === at} onClick={() => setAt(t.l)}>{t.l === 'À lire avant' ? <TriangleAlert size={14} /> : t.l === SECU ? <ShieldCheck size={14} /> : null}{t.l}<b className="num">{t.items.length}</b></button>)}</div>}
+    {cur ? <ul className="muo" key={cur.l}>{cur.items.map((n, i) => <li key={i}><b>{n.k !== cur.items[i - 1]?.k && n.k}</b><span lang={n.fr ? undefined : 'en'}>{n.t}</span></li>)}</ul> : <p className="mute mun">Aucun détail publié</p>}
+  </>;
 }
 
 export function WazoUpdate({ say }: { say: (t: string) => void }) {
-  const { data: d, error } = useApi<Update>(UPDATE, { fresh: 10000 }); const [busy, setBusy] = useState(false);
+  const { data: d, error } = useApi<Update>(UPDATE, { fresh: 10000 }); const [busy, setBusy] = useState(false); const [how, setHow] = useState(false); const [sel, setSel] = useState<string | null>(null);
   if (!d) return error ? <p className="err">{error}</p> : <Wait />;
   const check = async () => { setBusy(true); try { const r = await api<Update>(UPDATE, { method: 'POST' }); setData(UPDATE, r); if (!r.error) say('Vérification faite'); } catch (x: any) { say(x.message); } setBusy(false); };
-  const n = d.releases.length;
-  const pill = d.state === 'retard' ? ['warn', `${d.partial ? 'Au moins ' : ''}${n} version${n > 1 ? 's' : ''} de retard`] : d.state === 'ajour' ? ['ok', 'À jour'] : d.state === 'version' ? ['bad', 'Version installée inconnue'] : ['warn', 'Pas encore vérifié'];
+  const late = d.state === 'retard', n = d.todo.length; const r = d.releases.find((x) => x.v === sel) ?? d.releases[0];
+  const [tone, txt] = late ? ['warn', `${d.partial ? 'Au moins ' : ''}${n} version${n > 1 ? 's' : ''} de retard`] : d.state === 'ajour' ? ['ok', 'À jour'] : d.state === 'version' ? ['bad', 'Wazo injoignable, version installée inconnue'] : ['warn', 'Pas encore vérifié'];
+  const row = (x: Release, i: number) => <LRow key={x.v} i={i} on={x.v === r?.v} onClick={() => setSel(x.v)} icon={x.parts.some((p) => p.l === SECU) ? <ShieldCheck size={16} aria-label="Correctifs de sécurité" /> : <RefreshCw size={16} />} title={x.v} sub={day(x.date)} />;
+  const old = d.releases.filter((x) => !d.todo.includes(x.v)).slice(0, 3);
   return <>
-    <div className="adst">
-      <div className="adsc"><small>Version installée</small><b>{d.installed ?? 'Wazo injoignable'}</b><small><span className={`pill ${pill[0]}`}>{pill[1]}</span></small></div>
-      <div className="adsc"><small>Dernière version publiée</small><b>{d.latest ?? '?'}</b>{d.latest && d.releases[0] && <small>{day(d.releases[0].date)}</small>}</div>
-      <div className="adsc"><small>Dernière vérification</small><b>{d.checkedAt ? when(d.checkedAt) : 'Aucune'}</b><small>Le 2 de chaque mois à 9 h</small></div>
-    </div>
-    <div className="adupb"><button className="btn" onClick={check} disabled={busy}>{busy ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}Vérifier maintenant</button>
-      {d.error && <span className="ade" role="alert">{d.error}</span>}</div>
-    {d.state === 'retard' && <section className="adb"><header className="adbh"><h3>Sur le serveur Wazo</h3><span className="pill warn">Coupe la téléphonie de tous les clients</span><a className="btn sm2" href={DOC} target="_blank" rel="noreferrer"><ExternalLink size={14} />Guide de Wazo</a></header>
-      <Cmd l="Télécharger à l’avance" q="Sans coupure" c="wazo-upgrade -d" /><Cmd l="Mettre à jour" q="Un soir, après une sauvegarde" c="wazo-upgrade" /></section>}
-    {d.releases.map((r, i) => (
-      <details key={r.v} className="adb adrel" open={i === 0}>
-        <summary><h3>Wazo {r.v}</h3><small>{day(r.date)}</small>{r.parts.some((p) => p.l === 'Sécurité') && <span className="pill bad">Sécurité</span>}{r.before.length > 0 && <span className="pill warn">À lire avant</span>}</summary>
-        {r.before.length > 0 && <Notes l="À lire avant de mettre à jour" items={r.before} warn />}
-        {r.parts.map((p) => <Notes key={p.l} l={p.l} items={p.items} />)}
-        {!r.before.length && !r.parts.length && <p className="mute">Pas de détail publié</p>}
-        <a className="btn sm2 adgen" href={`https://beta.wazo-platform.org/release-notes/release-review-${r.v.replace('.', '')}`} target="_blank" rel="noreferrer"><ExternalLink size={14} />Notes complètes</a>
-      </details>))}
+    <section className="adb muh">
+      <div className="mut">
+        <span><small>Installée</small><b>{d.installed ?? '?'}</b></span>
+        {(late || d.state === 'version') && <><ChevronRight size={26} /><span className="to"><small>Disponible</small><b>{d.latest}</b></span></>}
+      </div>
+      <div className="mus"><span className={`pill ${tone}`}>{txt}</span><small>{d.checkedAt ? `Vérifié le ${when(d.checkedAt).replace(' ', ' à ')}, puis le 2 du mois à 9 h` : 'Le 2 du mois à 9 h'}</small>{d.error && <small className="ade" role="alert">{d.error}</small>}</div>
+      <div className="mub"><button className="btn" onClick={check} disabled={busy}>{busy ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}Vérifier maintenant</button>
+        {late && <button className="btn pri" aria-expanded={how} aria-controls="maj-cmd" onClick={() => setHow(!how)}>Comment mettre à jour</button>}</div>
+      {late && how && <div className="mux" id="maj-cmd"><p className="adw"><TriangleAlert size={15} />Coupe la téléphonie de tous les clients. À lancer sur le serveur Wazo, un soir, après une sauvegarde.</p>
+        <Cmd l="Télécharger, sans coupure" c="wazo-upgrade -d" /><Cmd l="Installer" c="wazo-upgrade" /><a className="btn sm2" href={DOC} target="_blank" rel="noreferrer"><ExternalLink size={14} />Guide de Wazo</a></div>}
+    </section>
+    {r && <LP narrow panelKey={r.v} panel={<Detail key={r.v} r={r} />}
+      list={<>{n > 0 && <LGroup label="À installer" n={n} />}{d.releases.filter((x) => d.todo.includes(x.v)).map(row)}{old.length > 0 && <LGroup label={d.state === 'version' ? 'Versions publiées' : 'Déjà installées'} />}{old.map(row)}</>} />}
   </>;
 }

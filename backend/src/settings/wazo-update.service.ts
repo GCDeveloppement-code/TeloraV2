@@ -66,8 +66,7 @@ export class WazoUpdateService implements OnModuleInit, OnModuleDestroy {
     return {
       installed, latest, checkedAt: s?.at ?? null, error: this.failed?.msg ?? null,
       state: !latest ? 'inconnu' : !known ? 'version' : todo.length ? 'retard' : 'ajour',
-      // À jour, ou version installée inconnue : les notes de la dernière version restent lisibles.
-      releases: todo.length ? todo : all.slice(0, 1),
+      releases: all, todo: todo.map((r) => r.v),
       partial: todo.length > 0 && todo.length === all.length, // d'autres versions, plus anciennes, ne sont pas listées
     };
   }

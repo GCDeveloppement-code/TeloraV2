@@ -39,7 +39,8 @@ Réglages communs à tous les clients, réservés aux équipes GC (`/admin`, lie
 Telora vérifie le 2 de chaque mois à 9 h (heure de Paris), ou avec « Vérifier maintenant ». Un contrôle
 manqué est rattrapé dans l'heure. Les notes viennent du dépôt public `wazo-platform/wazo-platform.org`
 (`raw.githubusercontent.com`, à autoriser en sortie du serveur) et sont gardées dans `Setting`, clé
-`wazo.releases`. Elles restent en anglais, comme Wazo les publie.
+`wazo.releases`. Les traductions sont dans `backend/src/settings/wazo-fr.ts` ; sans traduction, le texte
+reste en anglais. Une traduction ajoutée s’applique à la vérification suivante.
 
 Telora ne lance jamais `wazo-upgrade` : la téléphonie de tous les clients est coupée pendant l'opération.
 

@@ -18,9 +18,12 @@ test('mise à jour Wazo : notes de version lues dans l’ordre, en texte simple'
   assert.deepEqual(r.map((x) => x.v), ['26.12', '26.11', '26.10']);
   assert.equal(r[0].date, '2026-12-14'); assert.equal(r[0].before.length, 2);
   assert.deepEqual(r[0].parts.map((p) => [p.l, p.items.length]), [['Sécurité', 3], ['Corrections', 3], ['Performances', 4]]);
-  assert.equal(r[0].parts[0].items[0].k, 'wazo-webhookd');
+  assert.deepEqual(r[0].before.map((n) => n.k), ['Webhooks et extensions', 'Annuaires']);
+  assert.deepEqual(r[0].parts[1].items.map((n) => n.k), ['Enregistrement', 'Enregistrement', 'Appels']);
+  assert.ok([r[0].before, ...r[0].parts.map((p) => p.items)].flat().every((n) => n.fr), '26.12 entièrement traduite');
+  assert.ok(!r[1].parts[0].items[0].fr, 'sans traduction, le texte de Wazo reste');
   assert.ok(!/[`*]|\]\(/.test(JSON.stringify(r.map((x) => [x.before, x.parts]))), 'plus de Markdown');
-  assert.deepEqual(bullets('- **a**: voir [ici](/x)\n  suite `b`\n\nparagraphe\n- c'), [{ k: 'a', t: 'voir ici suite b' }, { k: '', t: 'c' }]);
+  assert.deepEqual(bullets('- **a**: voir [ici](/x)\n  suite `b`\n\nparagraphe\n- c'), [{ k: 'Serveur', t: 'voir ici suite b' }, { k: '', t: 'c' }]);
 });
 
 test('mise à jour Wazo : une version pas encore annoncée n’est pas proposée', async () => {
@@ -47,9 +50,9 @@ test('mise à jour Wazo : un contrôle par mois, rattrapé après un échec', as
 });
 
 test('mise à jour Wazo : état selon la version installée', async () => {
-  const see = async (v) => { const x = make(v); await x.s.checkNow(GC); const r = await x.s.view(GC); return [r.state, r.releases.map((y) => y.v), r.partial]; };
+  const see = async (v) => { const x = make(v); await x.s.checkNow(GC); const r = await x.s.view(GC); return [r.state, r.todo, r.partial]; };
   assert.deepEqual(await see('26.11'), ['retard', ['26.12'], false]);
-  assert.deepEqual(await see('26.12'), ['ajour', ['26.12'], false]);
+  assert.deepEqual(await see('26.12'), ['ajour', [], false]);
   assert.deepEqual(await see('26.01'), ['retard', ['26.12', '26.11', '26.10'], true]);
   const x = make('26.11'); assert.equal((await x.s.view(GC)).state, 'inconnu');
   await x.s.checkNow(GC); x.s.wazo = { get: async () => { throw new Error('x'); } }; assert.equal((await x.s.view(GC)).state, 'version');
