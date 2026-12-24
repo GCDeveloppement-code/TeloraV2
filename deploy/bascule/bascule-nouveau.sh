@@ -286,7 +286,7 @@ dns)
   1. ouvrir https://$TELORA et se connecter
   2. ici :  sudo bash $APP/deploy/setup-cicd.sh $IP_NOUVEAU $PORT_SSH
             sudo usermod -aG ssh-users telora-deploy
-            puis, dans GitHub, environnement « production » : remplacer les 4 secrets
+            puis, depuis le PC :  bash deploy/nouvelle-cle.sh
   3. ici :  sudo python3 $APP/deploy/verifier-serveur.py $IP_NOUVEAU
   4. brancher un poste, tester un appel entrant et un appel sortant
  Problème grave : ici « sudo bash $0 retour », puis « retour » sur l'ancien.
