@@ -189,7 +189,7 @@ function Palette({ g, q, setQ, selOut, nodes, onItem }: { g: any; q: string; set
                     style={it.t === 'hang' ? { ['--tc' as string]: FAM.stop.c } : it.t === 'ext' || it.t === 'dir' ? { ['--tc' as string]: FAM.out.c } : undefined}
                     onDragStart={(e) => { const d: Drag = { t: it.t, id: it.id, nw: it.nw, l: it.l }; dragNow.d = d; e.dataTransfer.setData(DND, JSON.stringify(d)); e.dataTransfer.effectAllowed = 'copyLink'; }}
                     onDragEnd={() => { dragNow.d = null; }}
-                    onClick={() => onItem({ t: it.t, id: it.id, nw: it.nw, l: it.l })} title={off ? 'Pas possible pour cette sortie' : it.nw ? `Créer : ${it.l.toLowerCase()}` : 'Glisse sur une sortie, ou clique pour relier la sortie choisie'}>
+                    onClick={() => onItem({ t: it.t, id: it.id, nw: it.nw, l: it.l })} title={off ? 'Pas possible pour cette sortie' : it.nw ? NEWT[it.t] ?? `Créer : ${it.l.toLowerCase()}` : 'Glisse sur une sortie, ou clique pour relier la sortie choisie'}>
                     {it.who ? <span className={`av ${hueOf(it.who)}`}>{iniOf(it.who)}</span> : <span className="sx-ic">{it.nw ? <Plus size={13} /> : <I size={13} />}</span>}
                     <span className="sx-il"><b>{it.l}</b>{it.sub && <small>{it.sub}</small>}</span>
                   </button>);
@@ -200,6 +200,11 @@ function Palette({ g, q, setQ, selOut, nodes, onItem }: { g: any; q: string; set
     </aside>
   );
 }
+
+const NEWT: Record<string, string> = {
+  grp: 'Groupe : plusieurs postes sonnent. Sans réponse, l’appel part ailleurs.',
+  files: 'File d’attente : l’appelant patiente en musique jusqu’à ce qu’un agent se libère.',
+};
 
 // ===== Panneau de droite : numéro, horaires, fin =====
 function SidePanel({ g, sx, nodes, sel, set, onClose, onLead }: { g: any; sx: any; nodes: any[]; sel: string; set: (u: any) => void; onClose: () => void; onLead: (id: string) => void }) {

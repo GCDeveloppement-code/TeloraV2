@@ -1,9 +1,11 @@
 'use client';
 // Panneau « Fermer maintenant » : raccourcis, durée libre, date et heure de fin,
 // destination des appels et annonce jouée. S'applique tout de suite, hors brouillon.
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Lock, Volume2 } from '@/components/icons';
 import { Help } from '@/components/Help';
+import { useShown } from '@/components/Shown';
+import { useFocusIn } from '@/lib/focus';
 import './close-panel.css';
 
 export type CloseVM = {
@@ -37,8 +39,12 @@ export function ClosePanel({ c }: { c: CloseVM }) {
   const groups = Array.from(new Set(c.dests.map((d) => d.g)));
   const pickDest = (): { t: string; id: string } | null => { if (!dest) return null; const [t, id] = dest.split(':'); return { t, id: id ?? '' }; };
 
+  const box = useRef<HTMLDivElement>(null);
+  useShown(box);
+  useFocusIn(box, true, false);
+
   return (
-    <div className="clp cp2" role="group" aria-label="Fermer maintenant">
+    <div ref={box} className="clp cp2" role="group" aria-label="Fermer maintenant">
       <div className="cp2h">
         <span className="cli"><Lock size={16} aria-hidden="true" /></span>
         <b>Fermer maintenant</b>

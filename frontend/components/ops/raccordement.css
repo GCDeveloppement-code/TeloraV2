@@ -34,7 +34,6 @@
 .rk-l:first-of-type{border-top:0}
 .rk-l>svg{flex:none}.rk-l.ok>svg{color:var(--ok)}.rk-l.warn>svg{color:var(--warn)}.rk-l.bad>svg{color:var(--bad)}
 .rk-l span{flex:1}
-.rk-q{display:inline-grid;place-items:center;color:var(--mute);cursor:help;vertical-align:middle;margin-left:4px}
 .rk-q:hover{color:var(--acc)}
 .rk-ta{height:auto!important;min-height:74px;padding:10px 12px!important;font-family:var(--fm);font-size:12.5px!important;resize:vertical;line-height:1.5}
 .rk-row{display:flex;gap:8px;align-items:center}

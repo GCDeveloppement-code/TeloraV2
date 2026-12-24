@@ -77,12 +77,6 @@ body.pz-grabbing,body.pz-grabbing *{cursor:grabbing!important}
 .pz-numl{display:flex;gap:8px;align-items:center;min-width:0}.pz-numl .in{flex:1;min-width:0;width:auto}
 
 /* Aide à la demande */
-.pz-help{position:relative;display:inline-flex}
-.pz-help>button{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--mute);display:grid;place-items:center;flex:none}
-.pz-help>button:hover,.pz-help>button:focus-visible{border-color:var(--acc);color:var(--ink)}
-.pz-help [role=tooltip]{position:absolute;left:0;top:calc(100% + 8px);z-index:40;width:300px;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:12px;line-height:1.4;opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .18s,transform .18s,visibility .18s;box-shadow:0 14px 30px -12px rgba(0,0,0,.4)}
-.pz-numl .pz-help [role=tooltip]{left:auto;right:0}
-.pz-help:hover [role=tooltip],.pz-help:focus-within [role=tooltip]{opacity:1;visibility:visible;transform:none}
 
 @media (max-width:1100px){.pz-main.open{grid-template-columns:minmax(0,1fr)}.pz-insp{position:relative;top:0;max-height:none}}
 @media (prefers-reduced-motion:reduce){.pz-col,.pz-col.over,.pz-card.landed,.pz-ghost .pu,.pz-insp,.pz-pick,.pz-chk,.pz-out{animation:none!important;transition:none!important}.pz-col.over{transform:none}}

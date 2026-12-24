@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, Hash, ListOrdered, Music, Play, Plus, Search, Square, Users, Voicemail, Workflow } from '@/components/icons';
 import { Person, pmode, ptabOf } from '@/components/services/Person';
 import { HorView, InspectorView, NumsView } from '@/components/services/views';
+import { GrpOrFile } from '@/components/Help';
 import { LHead, LList, LP, LRow } from './ListPanel';
 import './lp.css';
 
@@ -129,7 +130,7 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
             <div key={selId} className="lpanin">
               <header className="lph">
                 {sel?.ini ? <span className={`av big ${sel.hue}`}>{sel.ini}</span> : <span className="lic big"><Icon size={21} /></span>}
-                <span className="ltx"><span className="pk">{ed.kind}</span><b className="lpt">{ed.title}</b></span>
+                <span className="ltx"><span className="pk">{ed.kind}<GrpOrFile t={tab} /></span><b className="lpt">{ed.title}</b></span>
                 {(tab !== 'users' || pmode(ptabOf(V.s)) === 'd') && <span className={`edst ${ed.stateCls}`}><i />{ed.stateL}</span>}
               </header>
               {tab === 'users' && V.person ? <Person V={V} path={path} /> : <>{path}<InspectorView V={V} inline /></>}

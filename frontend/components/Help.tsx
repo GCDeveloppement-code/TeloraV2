@@ -10,11 +10,38 @@ import { CircleHelp } from '@/components/icons';
 import { zoomOf } from '@/lib/display';
 
 type Side = 'top' | 'bottom';
-type Pos = { top: number; left: number; side: Side; ax: number };
+export type Pos = { top: number; left: number; side: Side; ax: number };
 const GAP = 10;
 const MARGE = 8;
 // Variables du thème (jour/nuit) portées par .app : on les recopie sur la bulle du portail.
 const VARS = ['--sf', '--ink', '--line', '--acc', '--mute', '--f'];
+
+export function themeOf(e: Element) {
+  const cs = getComputedStyle(e), v: Record<string, string> = {};
+  VARS.forEach((k) => { const x = cs.getPropertyValue(k).trim(); if (x) v[k] = x; });
+  return v;
+}
+
+// Calcule la position d'après l'élément et la taille réelle de la bulle.
+export function placeTip(b: Element, t: HTMLElement, align: 'start' | 'center' | 'end', side: Side): Pos {
+  // La bulle est hors de .app : elle prend le même agrandissement, posé sur elle.
+  const z = zoomOf(b), q = b.getBoundingClientRect();
+  const r = { left: q.left / z, right: q.right / z, top: q.top / z, bottom: q.bottom / z, width: q.width / z };
+  const w = t.offsetWidth, h = t.offsetHeight;
+  const vw = window.innerWidth / z, vh = window.innerHeight / z;
+  const cx = r.left + r.width / 2;
+  // Côté préféré, puis bascule si ça ne rentre pas.
+  let s: Side = side;
+  const roomBelow = vh - r.bottom - GAP - MARGE, roomAbove = r.top - GAP - MARGE;
+  if (s === 'bottom' && h > roomBelow && roomAbove > roomBelow) s = 'top';
+  else if (s === 'top' && h > roomAbove && roomBelow > roomAbove) s = 'bottom';
+  let top = s === 'bottom' ? r.bottom + GAP : r.top - GAP - h;
+  top = Math.max(MARGE, Math.min(top, vh - h - MARGE));
+  // Alignement horizontal préféré, puis recadrage dans l'écran (bascule gauche/droite).
+  let left = align === 'start' ? r.left - 6 : align === 'end' ? r.right + 6 - w : cx - w / 2;
+  left = Math.max(MARGE, Math.min(left, vw - w - MARGE));
+  return { top, left, side: s, ax: Math.max(14, Math.min(cx - left, w - 14)) };
+}
 
 export function Help({ text, lines, label = 'Aide', align = 'center', side = 'bottom', size = 15 }: { text?: React.ReactNode; lines?: React.ReactNode[]; label?: string; align?: 'start' | 'center' | 'end'; side?: 'top' | 'bottom'; size?: number }) {
   const [pin, setPin] = useState(false);
@@ -28,37 +55,14 @@ export function Help({ text, lines, label = 'Aide', align = 'center', side = 'bo
   const shown = pin || hov || foc;
   const close = () => { setPin(false); setHov(false); setFoc(false); };
 
-  // Calcule la position d'après le bouton et la taille réelle de la bulle.
   const place = useCallback(() => {
-    const b = btn.current, t = tip.current;
-    if (!b || !t) return;
-    // La bulle est hors de .app : elle prend le même agrandissement, posé sur elle.
-    const z = zoomOf(b), q = b.getBoundingClientRect();
-    const r = { left: q.left / z, right: q.right / z, top: q.top / z, bottom: q.bottom / z, width: q.width / z };
-    const w = t.offsetWidth, h = t.offsetHeight;
-    const vw = window.innerWidth / z, vh = window.innerHeight / z;
-    const cx = r.left + r.width / 2;
-    // Côté préféré, puis bascule si ça ne rentre pas.
-    let s: Side = side;
-    const roomBelow = vh - r.bottom - GAP - MARGE, roomAbove = r.top - GAP - MARGE;
-    if (s === 'bottom' && h > roomBelow && roomAbove > roomBelow) s = 'top';
-    else if (s === 'top' && h > roomAbove && roomBelow > roomAbove) s = 'bottom';
-    let top = s === 'bottom' ? r.bottom + GAP : r.top - GAP - h;
-    top = Math.max(MARGE, Math.min(top, vh - h - MARGE));
-    // Alignement horizontal préféré, puis recadrage dans l'écran (bascule gauche/droite).
-    let left = align === 'start' ? r.left - 6 : align === 'end' ? r.right + 6 - w : cx - w / 2;
-    left = Math.max(MARGE, Math.min(left, vw - w - MARGE));
-    const ax = Math.max(14, Math.min(cx - left, w - 14));
-    setPos({ top, left, side: s, ax });
+    if (btn.current && tip.current) setPos(placeTip(btn.current, tip.current, align, side));
   }, [align, side]);
 
   useLayoutEffect(() => {
     if (!shown) { setPos(null); return; }
     if (btn.current) {
-      const cs = getComputedStyle(btn.current);
-      const v: Record<string, string> = {};
-      VARS.forEach((k) => { const x = cs.getPropertyValue(k).trim(); if (x) v[k] = x; });
-      setTheme(v);
+      setTheme(themeOf(btn.current));
     }
     place();
   }, [shown, place, text, lines]);
@@ -85,6 +89,7 @@ export function Help({ text, lines, label = 'Aide', align = 'center', side = 'bo
 
   const body = lines && lines.length ? lines.map((l, i) => <span key={i} className="hlpl">{l}</span>) : text;
 
+  if (!body) return null; // jamais de « ? » qui n'affiche rien
   return (
     <span className="hlp" onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}>
       <button ref={btn} type="button" className={`hlpb ${shown ? 'on' : ''}`} aria-label={label} aria-expanded={shown} aria-describedby={shown ? id : undefined}
@@ -99,4 +104,13 @@ export function Help({ text, lines, label = 'Aide', align = 'center', side = 'bo
         document.body)}
     </span>
   );
+}
+
+// Groupe d'appel et file d'attente se ressemblent : la même explication partout où on choisit.
+const GRP = <span key="g"><b>Groupe</b> : fait sonner plusieurs postes. Si personne ne répond pendant la durée de sonnerie, l’appel part ailleurs.</span>;
+const FILE = <span key="f"><b>File d’attente</b> : l’appelant patiente en musique, plusieurs minutes, jusqu’à ce qu’un agent se libère. Un agent peut se mettre en pause.</span>;
+const WHICH = <span key="w"><b>Lequel choisir</b> : un groupe si quelqu’un décroche presque toujours, une file si plusieurs appelants attendent souvent en même temps.</span>;
+const BOTH: Record<string, React.ReactNode[]> = { grp: [GRP, FILE, WHICH], files: [FILE, GRP, WHICH] };
+export function GrpOrFile({ t }: { t: string }) {
+  return BOTH[t] ? <Help size={13} align="start" label="Groupe ou file d’attente ?" lines={BOTH[t]} /> : null;
 }

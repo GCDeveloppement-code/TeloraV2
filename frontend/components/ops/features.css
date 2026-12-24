@@ -4,7 +4,7 @@
 .ied{margin:0 0 22px;transform-origin:top;animation:iedin .45s cubic-bezier(.2,.9,.25,1) both}
 @keyframes iedin{from{opacity:0;transform:translateY(-12px) scale(.985)}to{opacity:1;transform:none}}
 .ied>.edw{position:relative;inset:auto;width:auto;z-index:1;display:block;box-shadow:none}
-.ied>.edw .edp{width:100%;height:auto;max-height:none;border:1px solid var(--line);border-radius:20px;overflow:hidden;animation:none;box-shadow:0 24px 60px -34px rgba(0,0,0,.45)}
+.ied>.edw .edp{width:100%;height:auto;max-height:none;border:1px solid var(--line);border-radius:20px;overflow:hidden;overflow:clip;animation:none;box-shadow:0 24px 60px -34px rgba(0,0,0,.45)}
 .ied>.edw .edb{overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:6px 26px;align-items:start;padding:8px 24px 24px}
 .ied>.edw .edb>.hint,.ied>.edw .edb>.loading{grid-column:1/-1}
 .ied>.edw .edf{position:sticky;bottom:0;z-index:2}
