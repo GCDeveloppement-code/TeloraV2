@@ -5,7 +5,8 @@ const T = 'tenant-arcades';
 function createWazo() {
 const users = [
   ['u1', 1, 'Accueil', '', '101', 'u1-uuid'], ['u2', 2, 'Dr', 'Lefèvre', '102'], ['u3', 3, 'Dr', 'Morin', '103'], ['u4', 4, 'Dr', 'Caillaud', '104'], ['u5', 5, 'Secrétariat', '', '105'],
-].map(([k, id, f, l, ext]) => ({ id, uuid: `0000000${id}-aaaa-4aaa-8aaa-00000000000${id}`, firstname: f, lastname: l, ext, call_record_incoming_external_enabled: id <= 2, call_record_outgoing_external_enabled: false }));
+].map(([k, id, f, l, ext]) => ({ id, uuid: `0000000${id}-aaaa-4aaa-8aaa-00000000000${id}`, firstname: f, lastname: l, ext, call_record_incoming_external_enabled: id <= 2, call_record_outgoing_external_enabled: false,
+  groups: id === 1 || id === 5 ? [{ id: 1, uuid: 'grp-1', name: 'grp1', label: 'Accueil' }] : [] }));
 const U = (i) => users[i - 1];
 const lines = users.map((u, i) => ({ id: 10 + i, context: 'arcades-internal', device_id: i < 4 ? 'd'.repeat(31) + i : null, endpoint_sip: { uuid: `e${i}`, name: `sip${i}`, label: '' },
   extensions: [{ exten: u.ext }], users: [{ uuid: u.uuid, firstname: u.firstname, lastname: u.lastname }] }));

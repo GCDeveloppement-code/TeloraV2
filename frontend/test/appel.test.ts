@@ -132,3 +132,7 @@ test('avant / après : reste rapide avec beaucoup de numéros', () => {
   const P = cfg(); for (let i = 0; i < 150; i++) P.nums.push({ id: `m${i}`, num: `02 41 01 ${i}`, type: 'Direct', d: { t: i % 2 ? 'plan' : 'svi', id: i % 2 ? undefined : 'i1' } });
   const D = structuredClone(P); D.plan.closed = { t: 'hang' }; const t = Date.now(); const r = impacts(P, D); assert.ok(r.length >= 1); assert.ok(Date.now() - t < 1500);
 });
+test('avant / après : les touches qui changent pareil tiennent sur une ligne', () => {
+  const P = cfg(); P.nums = [{ ...P.nums[1], d: { t: 'svi', id: 'i1' } }]; const D = structuredClone(P); D.grp[0].members = ['a'];
+  const r = impacts(P, D, '2026-12-14'); assert.equal(r.length, 1); assert.equal(r[0].keys, 'rien tapé, touche 1');
+});

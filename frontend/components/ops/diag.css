@@ -29,7 +29,7 @@
 .app .dg-nums small{font-size:12.5px;color:var(--mute);flex:1;min-width:140px}
 .app .dg-nums .dot.bad{background:var(--bad)}
 .app .imp{grid-column:1/-1;min-width:0}
-.app .imp-l{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto}
+.app .imp-l{display:flex;flex-direction:column;gap:8px}
 .app .imp-i{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;background:var(--sf)}
 .app .imp-i header{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline;margin-bottom:6px}
 .app .imp-i header b{font-weight:600}.app .imp-i header span{color:var(--mute);font-size:12.5px}

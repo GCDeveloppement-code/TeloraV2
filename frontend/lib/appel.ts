@@ -382,24 +382,28 @@ export function impacts(P: Config, D: Config, today = nowParis().date): Impact[]
   const used = (C: Config, pub: Config | null) => C.nums.map((n) => schOf(C, n, pub)?.hor);
   const keep = new Set([...used(P, null), ...used(D, P)]);
   const all = slots(hs.filter((h) => keep.has(h.id)), today);
-  const found = new Map<string, { nums: string[]; sl: Slot[]; keys: string; before: string[]; after: string[] }>();
+  const found = new Map<string, { nums: string[]; sl: Slot[]; keys: string[]; before: string[]; after: string[] }>();
   const ids = [...new Set([...P.nums, ...D.nums].map((n) => n.id))];
   const NONE = Symbol('absent');
   for (const id of ids) {
     const a = P.nums.find((n) => n.id === id), b = D.nums.find((n) => n.id === id), num = (b ?? a)!.num;
-    const mine = new Map<string, { sl: Slot[]; keys: string; before: string[]; after: string[] }>();
+    const mine = new Map<string, { sl: Slot[]; keys: string; menu: boolean; before: string[]; after: string[] }>();
     for (const s of all) {
       const at = moment(s.date, timeOf(Math.floor((s.from + s.to) / 2)));
       const x = a ? entryOf(P, a, at).d : NONE, y = b ? entryOf(D, b, at, P).d : NONE;
       const kx = x === NONE ? [] : [...outcomes(P, 'P', x as Dest).keys()], ky = y === NONE ? [] : [...outcomes(D, 'D', y as Dest).keys()];
-      for (const keys of new Set(['', ...kx, ...ky])) {
+      const choices = new Set(['', ...kx, ...ky]);
+      for (const keys of choices) {
         const w1 = x === NONE ? null : one(P, 'P', x as Dest, keys), w2 = y === NONE ? null : one(D, 'D', y as Dest, keys);
         if (w1?.sig === w2?.sig && w1 && w2) continue;
         const before = w1 ? w1.short : ['numéro absent'], after = w2 ? w2.short : ['numéro retiré'];
-        const k = stable([keys, w1?.sig ?? '-', w2?.sig ?? '-']); const e = mine.get(k) ?? { sl: [], keys, before, after }; e.sl.push(s); mine.set(k, e);
+        const k = stable([keys, w1?.sig ?? '-', w2?.sig ?? '-']); const e = mine.get(k) ?? { sl: [], keys, menu: choices.size > 1, before, after }; e.sl.push(s); mine.set(k, e);
       }
     }
-    for (const [k, e] of mine) { const kk = k + stable(e.sl.map((s) => s.date + s.from)); const f = found.get(kk); if (f) f.nums.push(num); else found.set(kk, { nums: [num], ...e }); }
+    // Les touches d'un SVI qui changent de la même façon tiennent sur une seule ligne.
+    const rows = new Map<string, { sl: Slot[]; keys: string[]; before: string[]; after: string[] }>();
+    for (const { keys, menu, ...e } of mine.values()) { const l = keys || !menu ? keysL(keys) : 'rien tapé', k = stable([e.before, e.after, e.sl.map((s) => s.date + s.from)]); const r = rows.get(k); if (r) r.keys.push(l); else rows.set(k, { ...e, keys: [l] }); }
+    for (const [k, e] of rows) { const kk = k + stable(e.keys), f = found.get(kk); if (f) f.nums.push(num); else found.set(kk, { nums: [num], ...e }); }
   }
-  return [...found.values()].sort((x, y) => y.nums.length * y.sl.length - x.nums.length * x.sl.length).map((f) => ({ nums: f.nums, when: whenL(f.sl, all), keys: keysL(f.keys), before: f.before, after: f.after }));
+  return [...found.values()].sort((x, y) => y.nums.length * y.sl.length - x.nums.length * x.sl.length).map((f) => ({ nums: f.nums, when: whenL(f.sl, all), keys: f.keys.filter(Boolean).join(', '), before: f.before, after: f.after }));
 }

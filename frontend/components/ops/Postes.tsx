@@ -17,16 +17,16 @@ import { DeskPhone, Handset } from './Tel';
 
 export interface Poste { lineId: number; deviceId: string | null; fam: 'fixe' | 'sansfil' | null; ext: string; who: string; userUuid: string | null; model: string; mac: string; ip: string | null; version?: string | null; st: 'ok' | 'off' | 'fail' | 'none'; detail: string; borne?: { pos: number | null; used: number; max: number }; sync?: Sync }
 
-interface Props { id: string; postes: Poste[]; sel: Poste | null; onSel: (p: Poste | null) => void; prep: React.ReactNode; isGc: boolean; say: (t: string) => void; onDone: () => void; onKey: (uuid: string, pos: number) => void; diag?: (ext: string) => React.ReactNode }
+interface Props { id: string; postes: Poste[]; sel: Poste | null; onSel: (p: Poste | null) => void; prep: React.ReactNode; isGc: boolean; say: (t: string) => void; onDone: () => void; onKey: (uuid: string, pos: number) => void; borne?: string | null; diag?: (ext: string) => React.ReactNode }
 type Item = { k: string; ps: Poste[]; borne: boolean };
 
 const down = (p: Poste) => p.st === 'off' || p.st === 'fail';
 const s = (n: number) => (n > 1 ? 's' : '');
 const byExt = (a: Poste, b: Poste) => (a.borne?.pos ?? 0) - (b.borne?.pos ?? 0) || a.ext.localeCompare(b.ext, 'fr', { numeric: true });
 
-export function Postes({ id, postes, sel, onSel, prep, isGc, say, onDone, onKey, diag }: Props) {
-  // Borne ouverte ; sinon c'est la ligne choisie (sel).
-  const [bsel, setBsel] = useState<string | null>(null);
+export function Postes({ id, postes, sel, onSel, prep, isGc, say, onDone, onKey, borne, diag }: Props) {
+  // Borne ouverte (borne : celle demandée depuis la fiche d'une personne) ; sinon c'est la ligne choisie (sel).
+  const [bsel, setBsel] = useState<string | null>(borne ?? null);
   useEffect(() => { if (sel) setBsel(null); }, [sel]);
 
   // Une borne et ses combinés restent ensemble, tout le reste est une ligne par poste.
@@ -73,14 +73,21 @@ const State = ({ p, sync }: { p: Poste; sync?: boolean }) => <span className="cf
 // « Pourquoi ça ne sonne pas ? » : rien si la ligne n'a pas d'utilisateur publié.
 const DiagSec = ({ node }: { node: React.ReactNode }) => (node ? <LSec wide>{node}</LSec> : null);
 
-function NoPhone({ p, diag }: { p: Poste; diag?: Props['diag'] }) {
-  return <><LHead big={<span className="lic big"><PhoneOff size={21} /></span>} kind={`Ligne ${p.ext}`} title={p.who} />
+function NoPhone({ p, bare, diag }: { p: Poste; bare?: boolean; diag?: Props['diag'] }) {
+  return <>{!bare && <LHead big={<span className="lic big"><PhoneOff size={21} /></span>} kind={`Ligne ${p.ext}`} title={p.who} />}
     <div className="lbody"><LSec wide><p className="mute">Aucun poste physique n’est associé à cette ligne.</p></LSec><DiagSec node={diag?.(p.ext)} /></div></>;
 }
 
-function DeskPanel({ p, onKey, ...t }: Tools & { p: Poste; onKey: Props['onKey'] }) {
+// Le même poste dans la fiche de la personne, qui porte déjà son nom : l'état seul remplace l'en-tête.
+export function PosteFiche({ p, desk, onBorne, onKey, ...t }: Tools & { p: Poste; desk: boolean; onBorne: () => void; onKey: Props['onKey'] }) {
+  if (!p.deviceId) return <NoPhone p={p} diag={t.diag} bare />;
+  return p.fam === 'sansfil' ? <HandsetPanel {...t} p={p} desk={desk} onBorne={onBorne} bare /> : <DeskPanel {...t} p={p} onKey={onKey} bare />;
+}
+const Bare = ({ children }: { children: React.ReactNode }) => <div className="pf-st">{children}</div>;
+
+function DeskPanel({ p, onKey, bare, ...t }: Tools & { p: Poste; onKey: Props['onKey']; bare?: boolean }) {
   return <>
-    <LHead big={<span className="lic big"><Phone size={21} /></span>} kind={`Téléphone fixe ${p.ext} · ${p.model}`} title={p.who} state={<State p={p} sync />} />
+    {bare ? <Bare><State p={p} sync /></Bare> : <LHead big={<span className="lic big"><Phone size={21} /></span>} kind={`Téléphone fixe ${p.ext} · ${p.model}`} title={p.who} state={<State p={p} sync />} />}
     <div className="lbody">
       <DiagSec node={t.diag?.(p.ext)} />
       <LSec wide><DeskPhone id={t.id} uuid={p.userUuid} ext={p.ext} who={p.who} st={p.st} detail={p.detail} onKey={(pos) => p.userUuid && onKey(p.userUuid, pos)} /></LSec>
@@ -90,7 +97,7 @@ function DeskPanel({ p, onKey, ...t }: Tools & { p: Poste; onKey: Props['onKey']
   </>;
 }
 
-function HandsetPanel({ p, desk, onBorne, ...t }: Tools & { p: Poste; desk: boolean; onBorne: () => void }) {
+function HandsetPanel({ p, desk, onBorne, bare, ...t }: Tools & { p: Poste; desk: boolean; onBorne: () => void; bare?: boolean }) {
   const { data: b } = useApi<BorneView>(p.borne && t.isGc ? `/clients/${t.id}/devices/${p.deviceId}/borne` : null);
   const hs = b?.handsets.find((h) => h.lineId === p.lineId);
   const [busy, setBusy] = useState(false);
@@ -102,7 +109,7 @@ function HandsetPanel({ p, desk, onBorne, ...t }: Tools & { p: Poste; desk: bool
     setBusy(false);
   }
   return <>
-    <LHead big={<span className="lic big"><Smartphone size={21} /></span>} kind={`Combiné sans fil ${p.ext}${hs?.model ? ` · ${hs.model}` : p.borne ? '' : ` · ${p.model}`}`} title={p.who} state={<State p={p} sync={!p.borne} />} />
+    {bare ? <Bare><State p={p} sync={!p.borne} /></Bare> : <LHead big={<span className="lic big"><Smartphone size={21} /></span>} kind={`Combiné sans fil ${p.ext}${hs?.model ? ` · ${hs.model}` : p.borne ? '' : ` · ${p.model}`}`} title={p.who} state={<State p={p} sync={!p.borne} />} />}
     <div className="lbody">
       <DiagSec node={t.diag?.(p.ext)} />
       <LSec wide><div className="phd"><Handset ext={p.ext} who={p.who} st={p.st} detail={p.detail} />
