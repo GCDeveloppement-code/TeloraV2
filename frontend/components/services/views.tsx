@@ -21,7 +21,6 @@ function Slot({ children, inline = false }: { children: React.ReactNode; inline?
     if (inline) return;
     const e = document.getElementById('ied-slot');
     setEl(e);
-    if (e) e.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, []);
   // Liste + panneau : la fiche est posée dans le panneau de droite.
   if (inline) return <div className="ied lped">{children}</div>;

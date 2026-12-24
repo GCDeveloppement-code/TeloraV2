@@ -76,15 +76,25 @@ export function Canvas(P: CanvasProps) {
     return () => clearTimeout(t);
   }, [lay, P.fit, rf]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Bloc choisi : il reste visible à côté de ses réglages, sans changer le zoom.
+  useEffect(() => {
+    if (!P.sel || !lay || P.path) return;
+    const t = setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-sx="${P.store}"]`), n = rf.getNode(P.sel!); if (!el || !n) return;
+      const v = rf.getViewport(), m = 24, w = (n.measured?.width ?? 220) * v.zoom, h = (n.measured?.height ?? 120) * v.zoom, x = n.position.x * v.zoom + v.x, y = n.position.y * v.zoom + v.y;
+      const slide = (p: number, len: number, room: number) => (p < m ? m - p : p + len > room - m ? Math.max(m - p, room - m - p - len) : 0);
+      const dx = slide(x, w, el.clientWidth), dy = slide(y, h, el.clientHeight);
+      if (dx || dy) rf.setViewport({ x: v.x + dx, y: v.y + dy, zoom: v.zoom }, { duration: 260 });
+    }, 90);
+    return () => clearTimeout(t);
+  }, [P.sel, lay, rf]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Simulation : le canevas suit le trajet de l'appel.
   useEffect(() => {
     if (!P.path || !lay) return;
     const ids = [...P.path.nodes].map((id) => ({ id }));
     const t = setTimeout(() => {
-      // Le volet de simulation recouvre la droite du schéma : le trajet se cale dans la place restante.
-      const c = document.querySelector(`[data-sx="${P.store}"]`)?.getBoundingClientRect(), v = document.querySelector<HTMLElement>('.sx-side .edp')?.offsetWidth;
-      const left = innerWidth - (v ?? 0), hid = c && v && left > c.left + 300 ? Math.max(0, c.right - left) : 0;
-      rf.fitView({ nodes: ids, padding: { x: '40px', y: '40px', right: `${Math.round(hid + 40)}px` }, maxZoom: 1, minZoom: 0.45, duration: 500 });
+      rf.fitView({ nodes: ids, padding: 0.1, maxZoom: 1, minZoom: 0.45, duration: 500 });
     }, 80);
     return () => clearTimeout(t);
   }, [P.path, lay, rf]);

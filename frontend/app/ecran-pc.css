@@ -86,3 +86,24 @@
 .app.app .inf{max-width:none}
 /* Plan des locaux : la carte et ses réglages descendent jusqu'en bas de l'écran. */
 @media (min-width:1101px){.app.app .lxm{height:calc(100vh / var(--z,1) - var(--stk,130px) - 112px)}.app.app .lxs{max-height:max(460px,calc(100vh / var(--z,1) - var(--stk,130px) - 112px))}.app.app .cb2:has(.lx){padding-bottom:18px}}
+
+/* Schéma : les réglages du bloc choisi sont à droite, à la hauteur du schéma, avec leur propre défilement. */
+.app.app .sx-dock:empty{display:none}
+.app.app .sx-dock{min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--sf)}
+.app.app .sx-main.sch.open{grid-template-columns:232px minmax(0,1fr) clamp(400px,30vw,520px)}
+.app.app .sx-main.sim.open{grid-template-columns:minmax(0,1fr) clamp(400px,30vw,520px)}
+.app.app .sx-main.list{display:block;border:0;background:none;box-shadow:none;overflow:visible}
+.app.app .sx-main.list.open{display:grid;grid-template-columns:minmax(0,1fr) clamp(400px,34vw,560px);gap:16px;align-items:start}
+.app.app .sx-main.list.open>.sx-list{grid-template-columns:minmax(0,1fr)}
+.app.app .sx-main.list .sx-dock{border:1px solid var(--line);border-radius:var(--sxr);overflow:hidden;position:sticky;top:calc(var(--stk,120px) + 12px);height:calc(100vh / var(--z,1) - var(--stk,120px) - 32px)}
+.app.app .sx-lr.cur{outline:2px solid var(--acc);outline-offset:-2px}
+.app.app.app .sx-dock .ied{margin:0;flex:1;min-height:0;display:flex;animation:none}
+.app.app.app .sx-dock .edw{position:static;width:auto;flex:1;min-width:0;min-height:0;display:flex}
+.app.app.app .sx-dock .edp{width:100%;height:auto;max-height:none;min-height:0;flex:1;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none;background:none;animation:none}
+.app.app.app .sx-dock .edh{flex:none;padding:14px 16px;gap:12px}
+.app.app.app .sx-dock .edb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:block;columns:auto;padding:4px 16px 18px}
+.app.app.app .sx-dock .edf{flex:none;position:static;padding:12px 16px}
+.app.app.app .sx-dock .eds{padding:14px 0}
+@media (min-width:761px) and (max-width:1500px){.app.app .sx-main.sch.open{grid-template-columns:minmax(0,1fr) clamp(400px,34vw,480px)}.app.app .sx-main.sch.open>.sx-pal{display:none}}
+@media (max-width:760px){.app.app .sx-main:is(.sch,.sim,.list).open{display:block}.app.app.app .sx-main:not(.sim) .sx-dock:not(:empty){position:fixed;inset:0;height:auto;z-index:65;border:0;border-radius:0}.app.app .sx-main.sim.open{height:auto!important}.app.app .sx-main.sim .sx-cv{height:420px}}
+.app.app .sx-dock .dph :is(.pk,b){display:none}

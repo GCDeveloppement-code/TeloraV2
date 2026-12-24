@@ -4,7 +4,6 @@
 // canevas avec rangement automatique, inspecteur fixe à droite, vue liste et
 // simulation d'un appel. Tout part dans le brouillon, publié par « Publier ».
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import {
   AlertTriangle, CheckCircle2, ChevronRight, Clock, Crosshair, LayoutGrid, List, Lock, PhoneCall, Play, Plus, RefreshCw, Search, Workflow, X,
@@ -17,6 +16,7 @@ import { zoomOf } from '@/lib/display';
 import { Canvas } from './Canvas';
 import { dragNow } from './Bloc';
 import { DestPicker } from './DestPicker';
+import { useFocusIn } from '@/lib/focus';
 import { ICON, accepts, allowOf, buildPlan, curOut, destOf, keyOf, setOut, simulate, type Dest, type Scenario, type Sim } from './plan';
 import { DND, FAM, type Drag, type Fam } from './types';
 
@@ -108,6 +108,10 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
   }, [s.psel, set]);
   useEffect(() => () => set({ psel: null }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const open = view === 'sim' ? !!sim : !!(ed || s.psel);
+  const dock = useRef<HTMLDivElement>(null);
+  useFocusIn(dock, open && view !== 'sim', false);
+
   const errs = sx.pb.probs.filter((p: any) => p.isErr).length; const warns = sx.pb.probs.length - errs;
   const setView = (v: string) => set({ pv: v, psel: null, ed: null });
 
@@ -128,8 +132,8 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
           : <button className="btn sm2" onClick={sx.cl.reopen}><RefreshCw size={14} />Rouvrir maintenant<Mode k="i" short /></button>}
       </div>
 
-      {view === 'list' ? <PlanList g={g} sx={sx} nodes={nodes} pickOut={pickOut} pick={pick} selOut={selOut} /> : (
-        <div className={`sx-main ${view === 'sim' ? 'sim' : ''}`} ref={box} style={{ height: h }}>
+      <div className={`sx-main ${view} ${open ? 'open' : ''}`} ref={box} style={view === 'list' ? undefined : { height: h }}>
+        {view === 'list' ? <PlanList g={g} sx={sx} nodes={nodes} pickOut={pickOut} pick={pick} selOut={selOut} selNode={selNode} /> : <>
           {view !== 'sim' && <Palette g={g} q={q} setQ={setQ} selOut={selOut} nodes={nodes} onItem={clickItem} />}
           <div className="sx-cv">
             <ReactFlowProvider>
@@ -138,28 +142,15 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
                 onSel={pick} onOut={pickOut} onLink={(id, o, to) => link(id, o, to ? destOf(to) : null)} onDrop={onDrop}
                 accept={(id, o, d) => accepts(g, id, d)} />
             </ReactFlowProvider>
-            {selOut && !ed && view === 'sch' && <p className="sx-hint" role="status"><ChevronRight size={13} />Clique un élément de la palette ou choisis à droite</p>}
-          </div>
-        </div>)}
-      {/* Fiche d'un groupe, d'une file, d'un SVI... : dépliée sous le schéma, plus de volet latéral */}
-      {view !== 'sim' && <div id="ied-slot">{s.psel && <PlanSlot><SidePanel g={g} sx={sx} nodes={nodes} sel={s.psel} set={set} onClose={() => set({ psel: null })} onLead={(id) => { ping(id); pick(id); }} /></PlanSlot>}</div>}
-
-      {view === 'sim' && sim && <Side><SimPanel g={g} sc={sc} setSc={setSc} sim={sim} onStep={(n) => ping(n)} /></Side>}
+          </div></>}
+        {/* Réglages du bloc choisi, à côté du schéma : le bloc et ses réglages restent visibles ensemble. */}
+        <div id="ied-slot" className="sx-dock" ref={dock}>
+          {view === 'sim' ? sim && <SimPanel g={g} sc={sc} setSc={setSc} sim={sim} onStep={(n) => ping(n)} />
+            : s.psel && <div className="ied" key={String(s.psel).split('::')[0]}><SidePanel g={g} sx={sx} nodes={nodes} sel={s.psel} set={set} onClose={() => set({ psel: null })} onLead={(id) => { ping(id); pick(id); }} /></div>}
+        </div>
+      </div>
     </div>
   );
-}
-
-// Panneau fixe à droite, comme l'inspecteur des fiches : hors des blocs animés
-// (une transformation ferait suivre la page à un élément en position fixe).
-function PlanSlot({ children }: { children: React.ReactNode }) {
-  const r = useRef<HTMLDivElement>(null);
-  useEffect(() => { r.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, []);
-  return <div className="ied" ref={r}>{children}</div>;
-}
-function Side({ children }: { children: React.ReactNode }) {
-  const [el, setEl] = useState<Element | null>(null);
-  useEffect(() => setEl(document.querySelector('.app') ?? document.body), []);
-  return el ? createPortal(children, el) : null;
 }
 
 // ===== Palette (à gauche) =====
@@ -281,7 +272,7 @@ function SimPanel({ g, sc, setSc, sim, onStep }: { g: any; sc: Scenario; setSc: 
 }
 
 // ===== Vue liste (comme la vue « À configurer » de Synapse) =====
-function PlanList({ g, sx, nodes, pick, pickOut, selOut }: { g: any; sx: any; nodes: any[]; pick: (id: string) => void; pickOut: (id: string, o: string) => void; selOut: string | null }) {
+function PlanList({ g, sx, nodes, pick, pickOut, selOut, selNode }: { g: any; sx: any; nodes: any[]; pick: (id: string) => void; pickOut: (id: string, o: string) => void; selOut: string | null; selNode: string | null }) {
   const by = new Map(nodes.map((n) => [n.id, n]));
   const groups: [string, string[]][] = [
     ['Numéros entrants', ['n']], ['Horaires', ['plan']], ['Groupes', ['grp']], ['Files d’attente', ['files']], ['SVI', ['svi']], ['Utilisateurs', ['user']], ['Fins', ['vm', 'snd', 'ext', 'dir', 'hang', 'raw']],
@@ -294,7 +285,7 @@ function PlanList({ g, sx, nodes, pick, pickOut, selOut }: { g: any; sx: any; no
         return (
           <section key={l} className="sx-ls"><header><h3 aria-level={2}>{l}</h3><span className="num">{ns.length}</span></header>
             {ns.map((n) => { const I = n.icon; return (
-              <div key={n.id} className={`sx-lr ${n.chg ? 'chg' : ''}`} style={{ ['--tc' as string]: FAM[n.fam as Fam].c }}>
+              <div key={n.id} className={`sx-lr ${n.chg ? 'chg' : ''} ${selNode === n.id ? 'cur' : ''}`} style={{ ['--tc' as string]: FAM[n.fam as Fam].c }}>
                 {n.who ? <span className={`av ${hueOf(n.who)}`}>{iniOf(n.who)}</span> : <span className="sx-ic"><I size={14} /></span>}
                 <div className="sx-lb">
                   <button className="lname" onClick={() => pick(n.id)}><b className={tOf(n.id) === 'n' ? 'mono' : ''}>{n.title}</b></button><small>{n.type}{n.sum ? ` · ${n.sum}` : ''}</small>
