@@ -11,6 +11,7 @@ import { callDefaults } from './call-defaults';
 import { toAsteriskWav } from './audio';
 import { userFieldErrors } from './user-fields';
 import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds, settleDraft } from './wazo-config';
+import { type ClosureNow, withoutAdded } from './periods';
 
 // Accès typé aux tables ajoutées par la migration 0002 (le client Prisma est
 // régénéré à la construction de l'image).
@@ -32,7 +33,9 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
   private async published(user: AuthUser, id: string) {
     const c = await this.clients.get(user, id);
     const postes = await this.clients.postes(user, id).catch(() => []);
-    return { c, ...(await readConfig(this.wazo, c as any, postes)) };
+    const open = await this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null } });
+    const closure: ClosureNow | null = open ? { scheduleId: open.scheduleId, added: (open.previous as any)?.added ?? [] } : null;
+    return { c, closure, ...(await readConfig(this.wazo, c as any, postes, closure)) };
   }
 
   async get(user: AuthUser, id: string) {
@@ -64,7 +67,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
   // on les applique dans l'ordre. Chaque opération est tracée ; à la première
   // erreur on s'arrête et le brouillon garde ce qui reste à publier.
   async publish(user: AuthUser, id: string, changes: { s: string; l: string }[], ip: string) {
-    const { c, cfg: P, ctx } = await this.published(user, id);
+    const { c, cfg: P, ctx, closure } = await this.published(user, id);
     if (this.running.has(c.id)) throw new ConflictException('Une publication est déjà en cours pour ce client');
     const draft = await this.db.configDraft.findUnique({ where: { clientId: c.id } });
     if (!draft) throw new BadRequestException('Rien à publier');
@@ -73,9 +76,9 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     if (sos.length) throw new BadRequestException(`Numéro interne ${sos.join(', ')} : numéro d’urgence, à changer`);
     const bad = userFieldErrors(D);
     if (bad.length) throw new BadRequestException(bad.slice(0, 3).join(' ; '));
-    const open = await this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null } });
-    const extra = (open?.previous as any)?.added ?? [];
-    const { steps, ids, meta } = planSteps(this.wazo, P, D, ctx, (c as any).meta ?? {}, extra);
+    // La fermeture immédiate est posée sur les horaires suivis : en changer rouvrirait le client.
+    if (closure && D.plan.hor !== P.plan.hor) throw new ConflictException('Client fermé exceptionnellement : rouvre-le avant de changer les horaires suivis');
+    const { steps, ids, meta } = planSteps(this.wazo, P, D, ctx, (c as any).meta ?? {}, closure);
     this.running.add(c.id);
     const done: string[] = [];
     try {
@@ -141,8 +144,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     if (!cl) return { ok: true };
     const prev = cl.previous as any;
     const sch = await this.wazo.get<any>(`/confd/1.1/schedules/${cl.scheduleId}`, c.wazoTenantUuid);
-    const addedKeys = new Set((prev.added ?? []).map((p: any) => JSON.stringify([p.hours_start, p.hours_end, p.month_days, p.months])));
-    const keep = (sch.exceptional_periods ?? []).filter((p: any) => !addedKeys.has(JSON.stringify([p.hours_start, p.hours_end, p.month_days, p.months])));
+    const keep = withoutAdded(sch.exceptional_periods, prev.added);
     await this.wazo.put(`/confd/1.1/schedules/${cl.scheduleId}`, { ...sch, exceptional_periods: keep }, c.wazoTenantUuid);
     for (const [n, g] of Object.entries(prev.greetings ?? {})) { const inc = await this.wazo.get<any>(`/confd/1.1/incalls/${n}`, c.wazoTenantUuid); await this.wazo.put(`/confd/1.1/incalls/${n}`, { ...inc, greeting_sound: g }, c.wazoTenantUuid); }
     await this.db.closure.update({ where: { id: cl.id }, data: { endedAt: new Date() } });

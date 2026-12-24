@@ -44,16 +44,16 @@
 
 /* ---------- Ambiances (.sk-amb) ----------
    Une seule feuille de style pour Braise et toutes les ambiances d'ambiances.css : chacune n'apporte que ses couleurs.
-   --g1 à --g3 dégradé vif, --p1 --p2 dégradé des boutons (texte blanc dessus), --l1 à --l3 lueurs du fond, --r1 --r2 menu. */
+   --g1 à --g3 dégradé vif, --p1 --p2 dégradé des boutons (texte blanc dessus), --l1 à --l3 lueurs du fond, --rm1 --rm2 menu. */
 .app.app.sk-amb{--grad:linear-gradient(115deg,var(--g1),var(--g2) 52%,var(--g3));--grad2:linear-gradient(110deg,var(--p1),var(--p2))}
 .app.app.sk-amb [data-h]{--h1:var(--m1);--h2:var(--m2)}
-.app.app.sk-braise{--h1:#ff5a4c;--h2:#ffb184;--g1:#8d1546;--g2:#dd3340;--g3:#ff8a54;--p1:#8d1546;--p2:#d5313e;--m1:#ff6b5c;--m2:#ffc09a;--r1:#5f1240;--r2:#2a0a26;--r3:#14060f;--rl:rgba(255,150,120,.18);--glo:rgba(255,90,70,.85);--on2:#ffd8c4}
+.app.app.sk-braise{--h1:#ff5a4c;--h2:#ffb184;--g1:#8d1546;--g2:#dd3340;--g3:#ff8a54;--p1:#8d1546;--p2:#d5313e;--m1:#ff6b5c;--m2:#ffc09a;--rm1:#5f1240;--rm2:#2a0a26;--rm3:#14060f;--rl:rgba(255,150,120,.18);--glo:rgba(255,90,70,.85);--on2:#ffd8c4}
 .app.app.night.sk-braise{--bg:#14060f;--sf:#251020;--ink:#fff4ee;--mute:#d6b3b6;--line:#4c2438;--hov:#3a182d;--acc:#ff7a62;--lp-accp:#561a35;--lp-acct:#ffb99a;--l1:rgba(255,106,62,.5);--l2:rgba(196,32,84,.52);--l3:rgba(108,20,92,.6)}
 .app.app.sk-braise:not(.night){--bg:#ffefe8;--sf:#fffaf7;--line:#f3cfc2;--hov:#ffe3d8;--mute:#6f434b;--lp-accp:#ffd9ca;--lp-acct:#a01846;--acc:#b8263b;--h1:#c22a3f;--h2:#ff9a6a;--l1:rgba(255,138,84,.55);--l2:rgba(255,104,122,.3)}
 .app.app.night.sk-amb .cm,.app.app.night.sk-amb .main{background:radial-gradient(900px 620px at 100% 0,var(--l1),transparent 68%),radial-gradient(1000px 760px at 72% 108%,var(--l2),transparent 70%),radial-gradient(700px 600px at 0 60%,var(--l3),transparent 70%),var(--bg);background-attachment:fixed}
 .app.app.sk-amb:not(.night) .cm,.app.app.sk-amb:not(.night) .main{background:radial-gradient(900px 620px at 100% 0,var(--l1),transparent 68%),radial-gradient(900px 700px at 60% 110%,var(--l2),transparent 70%),var(--bg);background-attachment:fixed}
 .app.app.sk-amb .chd,.app.app.sk-amb .hdr{background:transparent!important;border:0;backdrop-filter:blur(18px)}
-.app.app.sk-amb .rail,.app.app.sk-amb .side{background:linear-gradient(185deg,var(--r1),var(--r2) 48%,var(--r3))!important;border-color:var(--rl)!important}.app.app.sk-amb .rail .mi>svg{color:var(--h1)}
+.app.app.sk-amb .rail,.app.app.sk-amb .side{background:linear-gradient(185deg,var(--rm1),var(--rm2) 48%,var(--rm3))!important;border-color:var(--rl)!important}.app.app.sk-amb .rail .mi>svg{color:var(--h1)}
 .app.app.sk-amb .rail .mi.on,.app.app.sk-amb .side .sp.on{background:var(--grad2)!important;box-shadow:0 10px 26px -10px var(--glo)}.app.app.sk-amb .rail .mi.on>svg,.app.app.sk-amb .side .sp.on>svg{color:#fff!important;--i2:var(--on2)}
 .app.app.sk-amb .lrow.on{background:var(--grad2)!important;color:#fff;box-shadow:0 12px 28px -14px var(--glo)}.app.app.sk-amb .lrow.on *{color:#fff}.app.app.sk-amb .lrow.on::before{display:none}.app.app.sk-amb .lrow.on .lic,.app.app.sk-amb .lrow.on .av{background:rgba(255,255,255,.2)}.app.app.sk-amb .lrow.on .dot{box-shadow:0 0 0 2px #fff}
 .app.app.sk-amb .lic,.app.app.sk-amb .btn:not(.pri) .so,.app.app.sk-amb .mut .so{color:var(--h1)}

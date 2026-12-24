@@ -40,6 +40,7 @@ Utilisateurs, Numéros, Plan d'appel et Horaires envoient à Wazo (wazo-confd 1.
 | Horaires | `schedules` : open_periods (une période par plage et par groupe de jours) |
 | Jours fériés | exceptional_periods (journée entière, vers « Fermé ») |
 | Fermeture exceptionnelle | exceptional_periods ; « matin seulement » ferme à partir de 12 h. Le motif est gardé par Telora |
+| Périodes réglées dans Wazo (plusieurs jours, saison, autre destination, autres heures) | affichées « Réglé dans Wazo », gardées telles quelles à la publication, retirables |
 | Fermer maintenant | exceptional_periods du jour (de maintenant à l'heure de fin) + annonce d'accueil des numéros ; le serveur rouvre seul à l'heure prévue |
 
 Destinations : groupe, file, SVI, utilisateur, boîte vocale, annonce (son),

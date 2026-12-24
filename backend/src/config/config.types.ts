@@ -12,7 +12,10 @@ export interface Vm { id: string; name: string; kind: 'perso' | 'grp'; ext: stri
 export interface Snd { id: string; name: string; kind: 'moh' | 'ann'; dur: string }
 export interface Num { id: string; num: string; type: string; d: Dest | null }
 export interface Exc { id: string; d: string; l: string; mode: 'closed' | 'am' }
-export interface Hor { id: string; name: string; days: number[][][]; hol: string[]; exc: Exc[] }
+// Période réglée dans Wazo sous une forme que Telora n'édite pas (plusieurs jours, saison, autre destination…).
+export interface WazoPeriod { k: string; open: boolean; l: string; from: string; to: string; wd: number[]; md: number[]; m: number[]; d?: Dest }
+// wz : périodes réglées dans Wazo, gardées à la publication ; wzx : celles à retirer.
+export interface Hor { id: string; name: string; days: number[][][]; hol: string[]; exc: Exc[]; wz?: WazoPeriod[]; wzx?: string[] }
 export interface UserBase { key: string; who: string; ext: string; model: string; st: string; email: string }
 
 export interface Config {
