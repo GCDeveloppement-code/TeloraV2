@@ -52,7 +52,7 @@
 /* Cartes côte à côte : même départ, même hauteur. */
 .app.app.app .lbody>.lsec2:empty{display:none}
 .app.app.app .lbody>.lsec2.wide:has(>.dacc){margin-top:18px}
-.app.app .pcards{align-items:stretch}.app.app .pcards>.pvc{display:grid}
+.app.app .pcards{align-items:stretch}.app.app .pcards>.pvc{display:grid;grid-template-columns:minmax(0,1fr)}
 .app.app .rk-cols>section>.node.wide,.app.app .rk-cols .rk-risk{max-width:none}
 .app.app .maxfree{padding-right:9px}
 /* Annuaire vide : la consigne est dans une carte, comme le reste. */
