@@ -11,14 +11,16 @@ import {
 } from '@/components/icons';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Mode } from '@/components/Mode';
+import { Chain } from '@/components/ops/Impacts';
+import { addDays, moment, nowParis, timeOf } from '@/lib/appel';
 import { zoomOf } from '@/lib/display';
 import { Canvas } from './Canvas';
 import { dragNow } from './Bloc';
 import { DestPicker } from './DestPicker';
-import { ICON, accepts, allowOf, buildPlan, curOut, destOf, keyOf, setOut, simulate, type Dest, type Scenario } from './plan';
+import { ICON, accepts, allowOf, buildPlan, curOut, destOf, keyOf, setOut, simulate, type Dest, type Scenario, type Sim } from './plan';
 import { DND, FAM, type Drag, type Fam } from './types';
 
-const DAYS = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.', 'Férié'];
+const DAYS = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'];
 const NEWL: Record<string, string> = { grp: 'Nouveau groupe', files: 'Nouvelle file', svi: 'Nouveau SVI', vm: 'Nouvelle boîte', user: 'Nouvel utilisateur' };
 const FICHE = ['grp', 'files', 'svi', 'user', 'vm', 'snd'];
 const tOf = (node: string) => (node === 'plan' ? 'plan' : node.includes(':') ? node.slice(0, node.indexOf(':')) : node);
@@ -33,10 +35,10 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
   const [fit, setFit] = useState(0);
   const [flash, setFlash] = useState<string | null>(null);
   const [sc, setSc] = useState<Scenario>(() => {
-    const d = new Date(); const di = (d.getDay() + 6) % 7;
-    return { num: g.SV.nums[0]?.id ?? '', day: di, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, answer: false, keys: '' };
+    const now = nowParis();
+    return { num: g.SV.nums[0]?.id ?? '', date: now.date, time: timeOf(now.min), answer: false, keys: '' };
   });
-  const sim = useMemo(() => (view === 'sim' && sc.num ? simulate(g, nodes, sc) : null), [view, sc, g, nodes]);
+  const sim = useMemo(() => (view === 'sim' && sc.num ? simulate(g, sc) : null), [view, sc, g]);
 
   // Hauteur : tout l'écran sous l'en-tête, comme dans Synapse.
   const box = useRef<HTMLDivElement>(null);
@@ -243,9 +245,13 @@ function SidePanel({ g, sx, nodes, sel, set, onClose, onLead }: { g: any; sx: an
 }
 
 // ===== Simulation =====
-function SimPanel({ g, sc, setSc, sim, onStep }: { g: any; sc: Scenario; setSc: (s: Scenario) => void; sim: ReturnType<typeof simulate>; onStep: (n: string) => void }) {
+function SimPanel({ g, sc, setSc, sim, onStep }: { g: any; sc: Scenario; setSc: (s: Scenario) => void; sim: Sim; onStep: (n: string) => void }) {
   const viaSvi = [...sim.path.nodes].some((n) => n.startsWith('svi:'));
   const last = sim.steps[sim.steps.length - 1];
+  const today = nowParis().date, at = moment(sc.date, sc.time);
+  // Prochain jour de ce nom, ou prochain jour férié des horaires du plan.
+  const next = (ok: (a: ReturnType<typeof moment>) => boolean) => { for (let i = 0; i < 366; i++) { const d = addDays(today, i); if (ok(moment(d, '00:00'))) return d; } return today; };
+  const hol: string[] = g.HPLAN?.hol ?? [], ferie = hol.includes(at.dd);
   return (
     <div className="edw sx-side"><aside className="edp" aria-labelledby="sxs">
       <header className="edh"><span className="ni big"><PhoneCall size={20} /></span>
@@ -254,12 +260,15 @@ function SimPanel({ g, sc, setSc, sim, onStep }: { g: any; sc: Scenario; setSc: 
         <section className="eds sx-sc">
           <label className="fl"><span>Numéro appelé</span><select className="in" value={sc.num} onChange={(e) => setSc({ ...sc, num: e.target.value })}>
             {g.SV.nums.map((n: any) => <option key={n.id} value={n.id}>{n.num} · {n.type}</option>)}</select></label>
-          <div className="fl"><span>Jour</span><span className="seg sx-days">{DAYS.map((d, i) => <button key={d} className={sc.day === i ? 'on' : ''} aria-pressed={sc.day === i} onClick={() => setSc({ ...sc, day: i })}>{d}</button>)}</span></div>
-          <label className="fl"><span>Heure</span><input className="in mono" type="time" value={sc.time} onChange={(e) => setSc({ ...sc, time: e.target.value })} /></label>
+          <div className="fl"><span>Jour</span><span className="seg sx-days">{DAYS.map((d, i) => { const on = !ferie && at.wd === i; return <button key={d} className={on ? 'on' : ''} aria-pressed={on} onClick={() => setSc({ ...sc, date: next((a) => a.wd === i && !hol.includes(a.dd)) })}>{d}</button>; })}
+            {hol.length > 0 && <button className={ferie ? 'on' : ''} aria-pressed={ferie} onClick={() => setSc({ ...sc, date: next((a) => hol.includes(a.dd)) })}>Férié</button>}</span></div>
+          <label className="fl"><span>Date</span><input className="in mono" type="date" value={sc.date} onChange={(e) => { if (e.target.value) setSc({ ...sc, date: e.target.value }); }} /></label>
+          <label className="fl"><span>Heure</span><input className="in mono" type="time" value={sc.time} onChange={(e) => { if (e.target.value) setSc({ ...sc, time: e.target.value }); }} /></label>
           <div className="fl"><span>Quand ça sonne</span><span className="seg">{[[false, 'Personne ne décroche'], [true, 'Quelqu’un décroche']].map(([v, l]) => (
             <button key={String(v)} className={sc.answer === v ? 'on' : ''} aria-pressed={sc.answer === v} onClick={() => setSc({ ...sc, answer: v as boolean })}>{l as string}</button>))}</span></div>
           {viaSvi && <label className="fl"><span>Touches tapées dans le SVI</span><input className="in mono" value={sc.keys} onChange={(e) => setSc({ ...sc, keys: e.target.value })} placeholder="1" inputMode="numeric" /></label>}
         </section>
+        {sim.before && <section className="eds sx-ba"><h3><RefreshCw size={15} />Avec ce brouillon</h3><Chain before={sim.before} after={sim.after} /></section>}
         <section className="eds"><h3><Play size={15} />Parcours</h3>
           <ol className="sx-steps">{sim.steps.map((st, i) => (
             <li key={i} className={`${st.end ? 'end' : ''} ${st.bad ? 'bad' : ''}`} style={{ animationDelay: `${i * 0.07}s` }}>

@@ -26,6 +26,7 @@ export const pmode = (t: PTab): ModeK => PTABS.find((x) => x[0] === t)![3];
 
 // Ce que la page donne à la fiche : la personne telle qu'elle est dans Wazo, et les écrans voisins.
 export interface PersonCtx {
+  diag?: (ext: string) => React.ReactNode;
   id: string; isGc: boolean; key: string; ext: string | null; postes: Poste[] | null; say: (t: string) => void; onDone: () => void;
   fallback: (ext: string) => { l: string; go: () => void } | null; onBorne: (deviceId: string) => void; go: (tab: string) => void;
 }
@@ -89,7 +90,7 @@ function MesPostes({ c, ps, onKey }: { c: PersonCtx; ps: Poste[]; onKey: (pos: n
   if (!p) return <div className="lbody"><LSec wide><p className="mute">Aucune ligne pour cette personne.</p></LSec></div>;
   return <>
     {ps.length > 1 && <div className="pf-pick"><span className="seg" role="group" aria-label="Poste affiché">{ps.map((x) => <button key={x.lineId} className={x === p ? 'on' : ''} aria-pressed={x === p} onClick={() => setSel(x.lineId)}>{x.model || 'Sans poste'} {x.ext}</button>)}</span></div>}
-    <PosteFiche key={p.lineId} id={c.id} isGc={c.isGc} say={c.say} onDone={c.onDone} p={p} desk={ps.some((x) => x.fam === 'fixe')} onBorne={() => p.deviceId && c.onBorne(p.deviceId)} onKey={(_, n) => onKey(n)} />
+    <PosteFiche key={p.lineId} diag={c.diag} id={c.id} isGc={c.isGc} say={c.say} onDone={c.onDone} p={p} desk={ps.some((x) => x.fam === 'fixe')} onBorne={() => p.deviceId && c.onBorne(p.deviceId)} onKey={(_, n) => onKey(n)} />
   </>;
 }
 

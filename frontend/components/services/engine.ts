@@ -438,7 +438,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       steps:STEPS.map((l,i)=>({l:l,cls:PBING>i+1||PBING===4?'done':PBING===i+1?'cur':''})),stepL:STEPS[Math.max(0,PBING-1)],pct:Math.round(Math.min(PBING,4)/4*100),
       open:!!s.pbOpen,toggle:()=>setState({pbOpen:!s.pbOpen}),openL:s.pbOpen?'Masquer':'Voir les changements',
       items:DIFF,probs:PRB.map(p=>Object.assign({},p,{cls:p.lvl,isErr:p.lvl==='err'})),hasProbs:PRB.length>0,noProbs:!PRB.length,
-      sim:()=>setState(st=>({tab:'plan',view:'sch',sim:(st.sim||0)+1})),publish:publish,
+      sim:()=>setState(st=>({tab:'plan',view:'sch',pv:'sim',ed:null,psel:null,pbOpen:false,sim:(st.sim||0)+1})),publish:publish,
       askAll:()=>setState({pbx:1}),noAll:()=>setState({pbx:0}),confirmAll:!!s.pbx,notConfirm:!s.pbx,
       discard:()=>{setState({pbx:0,pbOpen:false,ed:null,draft:null});env.discard();}};
     const versV=VERS.map((v,i)=>({id:v.id,t:v.t,who:v.who,cut:v.cut,undo:v.undo,what:v.cut?'Publication interrompue':v.n+' changement'+(v.n>1?'s':'')+' publié'+(v.n>1?'s':''),diff:v.diff.map(d=>({s:d.s,l:d.l,cls:{'+':'add','~':'mod','-':'del'}[d.s]||''})),first:i===0,
@@ -483,7 +483,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       shared:SV.vm.filter(v=>v!==mine&&(v.owners||[]).indexOf(ED.id)>=0).map(v=>({id:v.id,name:v.name,ext:v.ext,go:()=>setState({tab:'vm',ed:{t:'vm',id:v.id,dpf:'',del:0},dpt:''})}))};}
 
     /* schémas (components/schema) : brouillon, libellés et actions du moteur */
-    SX.g={SV,UX,CL,OPEN,HPLAN,PRB,CHG,STRAT,ALLOW,dl,dty,subOf,mohL,isOpenAt,byId,uBy,openEd,PK,
+    SX.g={SV,PUB:SV0,UX,CL,OPEN,HPLAN,PRB,CHG,STRAT,ALLOW,dl,dty,subOf,mohL,isOpenAt,byId,uBy,openEd,PK,
       ed:ED?{t:ED.t,id:ED.id,f:ED.dpf||''}:null,
       setDest:(own,v,label,fk)=>setDest(own,v,label,fk),
       setFwd:(k,v)=>putU(((uBy(k)||{}).who||'Utilisateur')+', si pas de réponse : '+(v?dl(v):'aucun renvoi'),D=>{D.uo[k]=Object.assign({},D.uo[k]||{},{fwd:v});},'e:'+k),
