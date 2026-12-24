@@ -1,11 +1,13 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDefined, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayUnique, IsArray, IsBoolean, IsDefined, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import type { Request, Response } from 'express';
 import { CurrentUser, PreMfa, Public } from '../auth/decorators';
 import type { AuthUser } from '../auth/auth.types';
+import { ICOS, SKINS } from '../auth/dto';
 import { HOUR, num } from '../settings/store';
+import { BLOCKS, LOGO_MAX, type Block } from './look';
 import { PERIODS, type Kind, type Period } from './metrics';
 import { Portal, PortalGuard } from './portal.guard';
 import { PortalAccessService } from './portal-access.service';
@@ -22,7 +24,14 @@ class ClosureDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Indiquez une date' }) to: string;
 }
 class ForwardDto { @IsIn(['ok', 'fwd', 'dnd']) mode: 'ok' | 'fwd' | 'dnd'; @IsOptional() @IsString() @MaxLength(30) number?: string; }
-class PermsDto { @IsBoolean() stats: boolean; @IsBoolean() log: boolean; @IsBoolean() people: boolean; @IsBoolean() open: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; }
+class PermsDto { @IsBoolean() stats: boolean; @IsBoolean() log: boolean; @IsBoolean() people: boolean; @IsBoolean() open: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; @IsBoolean() look: boolean; }
+class LookDto {
+  @IsIn(SKINS) skin: string;
+  @IsIn(ICOS) ico: string;
+  @IsString() @MaxLength(40, { message: 'Le nom fait 40 caractères au plus' }) name: string;
+  @IsArray() @ArrayUnique() @IsIn(BLOCKS, { each: true }) home: Block[];
+}
+class LogoDto { @IsString() @MaxLength(LOGO_MAX * 1.4) png: string; }
 class PeriodDto { @IsIn(PERIODS) period: Period; }
 class LogDto extends PeriodDto {
   @IsOptional() @IsIn(['in', 'out']) dir?: 'in' | 'out';
@@ -73,6 +82,16 @@ export class PortalController {
   @PreMfa() @Throttle({ default: { limit: 5, ttl: 60_000 } }) @Post('totp/verify') @HttpCode(200)
   async verify(@Portal() p: PortalCtx, @Body() b: CodeDto, @Res({ passthrough: true }) res: Response) { setCookie(res, await this.access.verifyTotp(p, b.code)); return { ok: true }; }
   @Post('logout') @HttpCode(200) async logout(@Portal() p: PortalCtx, @Res({ passthrough: true }) res: Response) { await this.access.logout(p); res.clearCookie(PORTAL_COOKIE, cookie()); return { ok: true }; }
+  @Throttle({ default: { limit: 60, ttl: 60_000 } }) @Put('look') setLook(@Portal() p: PortalCtx, @Body() b: LookDto) { return this.portal.setLook(p, b); }
+  @Delete('look') resetLook(@Portal() p: PortalCtx) { return this.portal.resetLook(p); }
+  @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Put('logo') setLogo(@Portal() p: PortalCtx, @Body() b: LogoDto) { return this.portal.setLogo(p, b.png); }
+  @Delete('logo') removeLogo(@Portal() p: PortalCtx) { return this.portal.setLogo(p, null); }
+  // L'adresse porte l'empreinte de l'image : le navigateur de ce client peut la garder.
+  @Get('logo') async logo(@Portal() p: PortalCtx, @Res() res: Response) {
+    const data = await this.portal.logo(p);
+    res.set({ 'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400' });
+    res.send(data);
+  }
   @Post('close') @HttpCode(200) close(@Portal() p: PortalCtx) { return this.portal.close(p); }
   @Post('reopen') @HttpCode(200) reopen(@Portal() p: PortalCtx) { return this.portal.reopen(p); }
   @Post('closures') @HttpCode(200) add(@Portal() p: PortalCtx, @Body() b: ClosureDto) { return this.portal.addClosure(p, b); }

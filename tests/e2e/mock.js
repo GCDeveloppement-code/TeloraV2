@@ -189,6 +189,9 @@ async function portalRoute(req, res, path0, b) {
   if (path0 === 'logout') return wrap(res, paccess.logout(p));
   const [a, x, y, audio] = path0.split('?')[0].split('/'), run = (f) => wrap(res, (async () => f())());
   if (!a) return run(() => portal.home(p));
+  if (a === 'look') return run(() => (M === 'DELETE' ? portal.resetLook(p) : portal.setLook(p, b)));
+  if (a === 'logo' && M === 'GET') return portal.logo(p).then((d) => { res.writeHead(200, { 'Content-Type': 'image/png' }); res.end(d); }, () => send(res, 404, {}));
+  if (a === 'logo') return run(() => portal.setLogo(p, M === 'DELETE' ? null : b.png));
   if (a === 'close' || a === 'reopen') return run(() => portal[a](p));
   if (a === 'closures') return run(() => (M === 'POST' ? portal.addClosure(p, b) : portal.removeClosure(p, x)));
   if (a === 'forwards') return run(() => (x ? portal.setForward(p, x, b) : portal.forwards(p)));

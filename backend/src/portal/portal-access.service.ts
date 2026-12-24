@@ -14,6 +14,7 @@ import { HOUR, MIN, num } from '../settings/store';
 import { inviteMs } from '../accounts/accounts.service';
 import { ALL_PERMS, PERMS, portalActor, portalUser, readPerms, type Perms, type PortalCtx } from './portal.types';
 import { today } from './open-state';
+import { readLook } from './look';
 
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 const LOCK_CAP = 24 * HOUR;
@@ -123,8 +124,8 @@ export class PortalAccessService {
     const now = Date.now();
     if (!s || (!s.mfaPassed && !preMfa) || !this.live(s.access) || s.expiresAt.getTime() < now || now - s.lastSeenAt.getTime() > num('auth.idleMinutes') * MIN) return null;
     if (now - s.lastSeenAt.getTime() > MIN) await this.prisma.clientAccessSession.updateMany({ where: { id: s.id }, data: { lastSeenAt: new Date() } });
-    const { client: c, contactEmail, contactPhone, perms } = s.access;
-    return { sessionId: s.id, accessId: s.accessId, client: { id: c.id, name: c.name, wazoTenantUuid: c.wazoTenantUuid, partner: { name: c.partner.name, color: c.partner.color } }, perms: readPerms(perms), contact: { email: contactEmail, phone: contactPhone }, user: portalUser(c), ip };
+    const { client: c, contactEmail, contactPhone, perms, look } = s.access;
+    return { sessionId: s.id, accessId: s.accessId, client: { id: c.id, name: c.name, wazoTenantUuid: c.wazoTenantUuid, partner: { name: c.partner.name, color: c.partner.color } }, perms: readPerms(perms), contact: { email: contactEmail, phone: contactPhone }, look: readLook(look), user: portalUser(c), ip };
   }
   async logout(p: PortalCtx) { await this.prisma.clientAccessSession.deleteMany({ where: { id: p.sessionId } }); }
 

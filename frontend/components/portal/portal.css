@@ -98,3 +98,14 @@
 @media (max-width:640px){.esp-t small.mob{display:block!important}.esp-x .alt em{display:none}.esp-x.few .alt em{display:inline}.app.app .esp-pb .seg button{flex:1 1 30%}.esp-ht td{height:34px}}
 .app.app.app.esp-app:is(.sk-couleurs,.sk-contraste) .chd p{color:#fff}.app.app.app.esp-app.sk-contraste .ovc:is(:nth-child(2),:nth-child(3)) .ovs{color:var(--mute)}
 @media (max-width:640px){.app.app.app.esp-app .ovk{gap:6px}.app.app.app.esp-app .ovk>svg:first-child{display:none}.app.app.app.esp-app .ovk .q{margin-left:0}}
+
+/* Vue d'ensemble composée par le client, et sa page de personnalisation */
+.esp-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}.esp-g>div{grid-column:1/-1;min-width:0}.esp-g>.h{grid-column:auto}.app.app .esp-g>div>*{margin-bottom:0!important}.esp-g>div>.esp-card{height:100%;box-sizing:border-box}
+@media (max-width:1180px){.esp-g>.h{grid-column:1/-1}}
+.esp-br img{flex:none;max-width:132px;max-height:44px;padding:4px 6px;border-radius:10px;background:#fff;object-fit:contain;box-sizing:border-box}
+.esp-logo{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.esp-logo img{max-width:200px;max-height:72px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;object-fit:contain;box-sizing:border-box}
+.esp-bl{list-style:none;display:flex;flex-direction:column}.esp-bl li{display:flex;align-items:center;gap:6px;min-height:48px;border-bottom:1px solid var(--line);font-size:14.5px;cursor:grab}.esp-bl li:last-child{border:0}.esp-bl li>svg{flex:none;color:var(--mute);margin-right:4px}.esp-bl b{flex:1;min-width:0;font-weight:600}.esp-bl .off{cursor:default}.esp-bl .off b{color:var(--mute);font-weight:500}.esp-bl .up svg{transform:rotate(180deg)}.esp-bl .swo{margin-left:8px}
+.esp-bl .dg-src{opacity:.45}.esp-bl .dz-hot{box-shadow:0 -2px 0 var(--acc)}
+.esp-looks{margin-bottom:18px}.esp-looks section+section{margin-top:24px}
+.app.app .esp-looks .uh{margin-bottom:12px}.esp-looks .ucards{grid-template-columns:repeat(auto-fit,minmax(min(170px,44%),1fr))}.esp-undo{margin-top:auto;align-self:flex-start}
+.esp-br{flex-wrap:wrap}.esp-br img+b{flex:1 1 120px}

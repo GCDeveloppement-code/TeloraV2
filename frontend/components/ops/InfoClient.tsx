@@ -2,7 +2,7 @@
 // Onglet Info d'un client : le lien de son espace, ce qu'il peut y faire, qui il contacte,
 // et le lien de provisioning de ses postes. Tout s'applique tout de suite.
 import { useEffect, useState } from 'react';
-import { ArrowRightLeft, BarChart3, CalendarClock, Check, Copy, Loader2, Lock, PhoneForwarded, PhoneMissed, RefreshCw, Trash2, UserRound, Users, Voicemail } from '@/components/icons';
+import { ArrowRightLeft, BarChart3, CalendarClock, Check, Copy, Loader2, Lock, PhoneForwarded, PhoneMissed, RefreshCw, Settings2, Trash2, UserRound, Users, Voicemail } from '@/components/icons';
 import { Pop } from '@/components/Pop';
 import { api } from '@/lib/api';
 import { ProvisioningCard } from './PostesTools';
@@ -16,7 +16,7 @@ type View = { access: Access | null; closures: { id: string; label: string; from
 
 // Par groupe : ce que le client voit, puis ce qu'il fait.
 const PERMS: [string, [Perm, string, typeof Lock, string?][]][] = [['Le client voit', [['stats', 'Chiffres des appels', BarChart3], ['log', 'Journal et export des appels', ArrowRightLeft], ['miss', 'Appels à rappeler', PhoneMissed], ['people', 'Noms et chiffres par salarié', Users, 'Données personnelles des salariés : le client doit les avoir informés. Coupé, l’espace n’affiche ni nom de salarié, ni ligne directe.']]],
-  ['Le client peut', [['open', 'Fermer et rouvrir', Lock], ['exc', 'Prévoir une fermeture', CalendarClock], ['fwd', 'Régler les renvois', PhoneForwarded], ['vm', 'Écouter les messages partagés', Voicemail]]]];
+  ['Le client peut', [['open', 'Fermer et rouvrir', Lock], ['exc', 'Prévoir une fermeture', CalendarClock], ['fwd', 'Régler les renvois', PhoneForwarded], ['vm', 'Écouter les messages partagés', Voicemail], ['look', 'Personnaliser son espace', Settings2, 'Design, icônes, nom, logo et blocs de la vue d’ensemble. Coupé, l’espace reprend son apparence d’origine.']]]];
 const at = (d: string) => new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 

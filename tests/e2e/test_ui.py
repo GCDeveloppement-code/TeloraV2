@@ -66,6 +66,22 @@ def info_et_espace(b, pg, sub, shot):
     go('Numéros et files'); e.wait_for_selector('.esp-t tbody tr'); check('Accueil' in e.inner_text('main'), 'chiffres par numéro et par file'); snap('espace_numeros')
     go('À rappeler'); e.wait_for_selector('.esp-l > li'); check(e.locator('.esp-l a[href^="tel:"]').count() > 0, 'appels à rappeler, avec leur bouton'); snap('espace_rappeler')
 
+    # Personnaliser : nom et logo, blocs déplacés et masqués, design ; tout revient après rechargement.
+    go('Personnaliser'); bl = lambda t: e.locator('.esp-bl li', has_text=t)
+    e.get_by_label('Nom affiché').fill('Arcades Santé')
+    e.locator('input[type=file]').set_input_files({'name': 'logo.txt', 'mimeType': 'image/png', 'buffer': b'pas une image'}); e.locator('.toast', has_text='ne convient pas').wait_for(); check(True, 'fichier qui n’est pas une image refusé')
+    e.locator('input[type=file]').set_input_files({'name': 'logo.svg', 'mimeType': 'image/svg+xml', 'buffer': b'<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300"><rect width="900" height="300" fill="#0b7a75"/></svg>'}); e.locator('.esp-logo img').wait_for()
+    bl('À rappeler').get_by_role('switch').click(); bl('Files d’attente').get_by_role('switch').click()
+    e.evaluate('scrollTo(0, 0)'); e.wait_for_timeout(300); bl('Affluence').drag_to(bl('Chiffres clés')); e.get_by_role('button', name='Descendre Affluence').click()
+    e.get_by_role('button', name='Océan').click(); e.get_by_role('button', name='Lucide').click(); e.wait_for_timeout(1500); snap('espace_personnaliser')
+    e.reload(); e.wait_for_selector('.esp-bl li')
+    order = [t.split('\n')[0] for t in e.locator('.esp-bl li').all_inner_texts()]
+    check(order[:2] == ['Chiffres clés', 'Affluence par jour et par heure'] and order[-2:] == ['À rappeler', 'Numéros appelés'], f'blocs déplacés et masqués, gardés après rechargement : {order}')
+    check(e.locator('.app.sk-ocean.ico-lucide').count() == 1, 'design et icônes gardés')
+    check('Arcades Santé' in e.locator('.esp-br').inner_text() and e.locator('.esp-br img').evaluate('i => i.naturalWidth') == 480, 'nom et logo du client dans le menu, image réduite')
+    go('Vue d’ensemble'); e.wait_for_selector('.esp-ht'); check(e.get_by_role('heading', name='Files d’attente').count() == 1 and e.get_by_role('heading', name='À rappeler').count() == 0 and wide(), 'vue d’ensemble composée par le client'); snap('espace_personnalise')
+    go('Personnaliser'); e.get_by_role('button', name='Revenir à l’apparence').click(); e.locator('dialog[open]').get_by_role('button', name='Revenir').click(); e.locator('.app.sk-braise').wait_for(); check(e.locator('.esp-br img').count() == 0 and 'VIP Telecom' in e.locator('.esp-br').inner_text(), 'retour à l’apparence d’origine')
+
     go('Renvois'); e.wait_for_selector('.esp-row select')
     row = lambda who: e.locator('.esp-l > li', has=e.get_by_label('Appels de ' + who))
     row('Secrétariat').locator('select').select_option('fwd'); row('Secrétariat').locator('input').fill('0899123456'); row('Secrétariat').get_by_role('button', name='Renvoyer').click(); e.wait_for_selector('.esp-err')
