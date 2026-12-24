@@ -54,7 +54,7 @@
 .app.app.sk-classique.ico-relief :is(.lrow.on,.chip.on) .so,.app.app.night.sk-contraste.ico-relief .chip.on .so{filter:none!important}
 
 /* Sans icône à côté du texte. Celles qui sont seules dans un bouton restent, avec les états et les cercles d'attente. */
-.app.a-noico :is(.btn,.chip,.mi,.sp,.back,.pvt,.pvt2,.lnk,.lnk2,.cmdb,.ovk,.pbq,.dacc h4,.rk-add,.fktile):not([aria-label])>.so:not(.spin,.chv2){display:none}
+.app.a-noico :is(.btn,.chip,.mi,.sp,.back,.lnk,.lnk2,.cmdb,.ovk,.pbq,.dacc h4,.rk-add,.fktile):not([aria-label])>.so:not(.spin,.chv2){display:none}
 /* Texte agrandi : le schéma et la carte gardent leur échelle, sinon la souris viserait à côté */
 .app.a-txt :is(.react-flow,.maplibregl-map){zoom:calc(1 / var(--z))}
 /* Affichage avant la connexion */

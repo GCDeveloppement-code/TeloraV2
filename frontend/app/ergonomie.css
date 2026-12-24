@@ -21,7 +21,7 @@
   .kpis small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .kpis b{font-size:14px}
   .ringk svg{display:none}
-  .cacts .btn,.cacts .pvt2{height:34px;padding:0 11px;font-size:13px}
+  .cacts .btn{height:34px;padding:0 11px;font-size:13px}
   .sbn button{height:40px}
 }
 /* Téléphone : les bulles d'aide des touches restent dans l'écran. */
