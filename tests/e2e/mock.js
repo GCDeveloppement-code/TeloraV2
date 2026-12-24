@@ -84,7 +84,9 @@ let published = {
   snd: [{ id: 'm:moh1', name: 'Classique doux', kind: 'moh', dur: '1 fichier' }, { id: 's:telora/bienvenue', name: 'bienvenue', kind: 'ann', dur: '' }, { id: 's:telora/fermeture', name: 'fermeture', kind: 'ann', dur: '' }],
   nums: [{ id: 'n1', num: '02 41 87 30 12', type: 'Principal', d: { t: 'plan' } }, { id: 'n2', num: '02 41 87 30 13', type: 'Ligne directe', d: { t: 'user', id: 'u2' } }, { id: 'n3', num: '02 41 87 30 21', type: 'Ligne directe', d: { t: 'svi', id: 'i1' } }],
   plan: { open: { t: 'grp', id: 'g1' }, closed: { t: 'vm', id: 'v8' }, hor: 'h1' },
-  hor: [{ id: 'h1', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? [[9, 12.5], [14, 17.5]] : [])), hol: ['01/01', '25/12'], exc: [] }],
+  hor: [{ id: 'h1', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? [[9, 12.5], [14, 17.5]] : [])), hol: ['01/01', '25/12'], exc: [],
+    wz: [{ k: 'c:aout', open: false, l: '10 au 20 août', from: '00:00', to: '23:59', wd: [1, 2, 3, 4, 5, 6, 7], md: Array.from({ length: 11 }, (_, i) => i + 10), m: [8] },
+      { k: 'c:noel', open: false, l: '24 déc.', from: '16:00', to: '23:59', wd: [1, 2, 3, 4, 5, 6, 7], md: [24], m: [12], d: { t: 'grp', id: 'g1' } }] }],
   users: U, xu: [], hid: [],
   // Numéro présenté, e-mail et mobile : tels que readConfig les lit dans Wazo.
   uo: Object.fromEntries(U.map((x) => [x.key, { cid: 'default', email: x.key === 'u1' ? 'accueil@arcades.fr' : '', mob: '' }])),

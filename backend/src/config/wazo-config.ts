@@ -7,6 +7,7 @@ import { randomInt } from 'node:crypto';
 import { claimExten, ensureRange, moveExten } from './wazo-ranges';
 import { syncAllPickup } from '../ops/pickup-all';
 import { applySlot, planSlot } from '../devices/line-slots';
+import { type ClosureNow, ownExc, ownOpen, same, settlePeriods, wazoOnly, wazoPeriod, withoutAdded } from './periods';
 import { CID_DEFAULT, cidLabel, normCidValue, normEmail, normMobile, readCid } from './user-fields';
 
 // Ligne SIP complète : identifiants générés (sinon le poste ne peut pas
@@ -110,7 +111,7 @@ export function fromDest(d: Dest | null | undefined, ctx: Ctx, ids: Map<string, 
 }
 
 // ---------- lecture ----------
-export async function readConfig(w: WazoService, client: { wazoTenantUuid: string; wazoContext: string; mainNumber: string | null; meta: any }, postes: { ext: string; model: string; st: string }[]): Promise<{ cfg: Config; ctx: Ctx }> {
+export async function readConfig(w: WazoService, client: { wazoTenantUuid: string; wazoContext: string; mainNumber: string | null; meta: any }, postes: { ext: string; model: string; st: string }[], closure: ClosureNow | null = null): Promise<{ cfg: Config; ctx: Ctx }> {
   const tenant = client.wazoTenantUuid;
   const meta: Meta = (client.meta as Meta) ?? {};
   const [users, groups, queues, ivrs, vms, mohs, sounds, incalls, schedules, contexts, outcalls] = await Promise.all([
@@ -175,18 +176,21 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
     const full = s.open_periods ? s : await w.get<any>(`/confd/1.1/schedules/${s.id}`, tenant);
     ctx.raw.schedules.set(`h${s.id}`, full);
     const days: number[][][] = [[], [], [], [], [], [], []];
-    for (const p of full.open_periods ?? []) for (const wd of p.week_days ?? [1, 2, 3, 4, 5, 6, 7]) days[wd - 1].push([hnum(p.hours_start), hnum(p.hours_end)]);
+    const D = (d: any) => toDest(d, ctx), exceptional = withoutAdded(full.exceptional_periods, closure?.scheduleId === s.id ? closure!.added : []);
+    for (const p of (full.open_periods ?? []).filter(ownOpen)) for (const wd of p.week_days ?? [1, 2, 3, 4, 5, 6, 7]) days[wd - 1].push([hnum(p.hours_start), hnum(p.hours_end)]);
     days.forEach((d) => d.sort((a, b) => a[0] - b[0]));
     const hol: string[] = [], exc: Hor['exc'] = [];
-    for (const e of full.exceptional_periods ?? []) {
-      if ((e.month_days ?? []).length !== 1 || (e.months ?? []).length !== 1) continue;
+    for (const e of exceptional) {
+      if (!ownExc(e, full.closed_destination)) continue;
       const d = `${pad(e.month_days[0])}/${pad(e.months[0])}`;
       const lbl = meta.exc?.[`h${s.id}:${d}`];
       if (e.hours_start === '12:00') exc.push({ id: `x${d}`, d, l: lbl || 'Fermeture exceptionnelle', mode: 'am' });
       else if (lbl) exc.push({ id: `x${d}`, d, l: lbl, mode: 'closed' });
       else hol.push(d);
     }
-    return { id: `h${s.id}`, name: full.name || `Horaires ${s.id}`, days, hol, exc };
+    const only = wazoOnly(full, exceptional);
+    const wz = [...only.exc.map((p) => wazoPeriod(p, false, full.closed_destination, D)), ...only.open.map((p) => wazoPeriod(p, true, null, D))];
+    return { id: `h${s.id}`, name: full.name || `Horaires ${s.id}`, days, hol, exc, ...(wz.length ? { wz } : {}) };
   }));
   // Numéros entrants et plan d'appel
   const main = incalls.find((i) => DIGITS(i.extensions?.[0]?.exten ?? '').endsWith(DIGITS(client.mainNumber ?? '').slice(-9))) ?? incalls[0];
@@ -205,7 +209,6 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
 
 // ---------- écriture ----------
 export interface Step { l: string; run: () => Promise<unknown> }
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'file';
 const splitName = (who: string) => { const p = who.trim().split(/\s+/); return { firstname: p[0] ?? who, lastname: p.slice(1).join(' ') }; };
 // GET d'un utilisateur renvoie encore call_record_enabled (obsolète) à côté des
@@ -217,7 +220,7 @@ export const userBody = (cur: any, patch: Record<string, unknown>) => { const { 
 // deux fois et serait recréé à la publication suivante.
 export function settleDraft(D: Config, P: Config): Config {
   const known = new Set(P.users.map((u) => u.key));
-  return { ...D, users: P.users, xu: (D.xu ?? []).filter((x) => !known.has(x.key)) };
+  return { ...D, hor: (D.hor ?? []).map((h) => settlePeriods(h, P.hor.find((x) => x.id === h.id))), users: P.users, xu: (D.xu ?? []).filter((x) => !known.has(x.key)) };
 }
 
 function periods(h: Hor) {
@@ -231,7 +234,7 @@ function exceptions(h: Hor, closed: any) {
 }
 
 // Construit la liste ordonnée des appels à Wazo pour passer de P (publié) à D (brouillon).
-export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: Meta, closedNowExtra: any[] = []): { steps: Step[]; ids: Map<string, string>; meta: Meta } {
+export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: Meta, closure: ClosureNow | null = null): { steps: Step[]; ids: Map<string, string>; meta: Meta } {
   const t = ctx.tenant, ids = new Map<string, string>(), steps: Step[] = [];
   const F = (d: Dest | null | undefined) => fromDest(d, ctx, ids);
   const byId = <T extends { id: string }>(l: T[], id: string) => l.find((x) => x.id === id);
@@ -382,7 +385,9 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     if (o && (closedChanged || !same(o, h))) steps.push({ l: `Horaires ${h.name}`, run: async () => {
       const id = h.id.slice(1); const cur = await w.get<any>(`/confd/1.1/schedules/${id}`, t);
       const closed = h.id === planHor ? F(D.plan.closed) : cur.closed_destination;
-      await w.put(`/confd/1.1/schedules/${id}`, { ...cur, name: h.name, timezone: cur.timezone || 'Europe/Paris', closed_destination: closed, open_periods: periods(h), exceptional_periods: [...exceptions(h, closed), ...closedNowExtra], enabled: true }, t); } });
+      const added = closure && String(closure.scheduleId) === id ? closure.added : [];
+      const only = wazoOnly(cur, withoutAdded(cur.exceptional_periods, added), h.wzx);
+      await w.put(`/confd/1.1/schedules/${id}`, { ...cur, name: h.name, timezone: cur.timezone || 'Europe/Paris', closed_destination: closed, open_periods: [...periods(h), ...only.open], exceptional_periods: [...exceptions(h, closed), ...only.exc, ...added], enabled: true }, t); } });
     h.exc.forEach((x) => { newMeta.exc = { ...(newMeta.exc ?? {}), [`${h.id}:${x.d}`]: x.l }; });
   }
   const sameNum = (n: { d: Dest | null }) => n.d?.t === 'plan';
