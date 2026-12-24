@@ -597,8 +597,8 @@ export default function Locaux({ id, postes, night, say, onPoste }: { id: string
                 <small>{placedIds.has(p.lineId) ? levelShort(plan.data.spots.find((s) => s.lineId === p.lineId)!.level) : 'Non placé'}</small>
               </button>))}</span>}
           </label>
-          <span className={`lxst lxglass s-${status}`} role="status">
-            {status === 'saving' ? <><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={14} /></span>Enregistrement</> : status === 'error' ? <><TriangleAlert size={14} />Non enregistré</> : status === 'saved' ? <><Check size={14} />Enregistré</> : <span className="beta">BETA</span>}
+          <span className={`${status === 'saving' || status === 'error' || status === 'saved' ? 'lxst lxglass' : ''} s-${status}`} role="status">
+            {status === 'saving' ? <><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={14} /></span>Enregistrement</> : status === 'error' ? <><TriangleAlert size={14} />Non enregistré</> : status === 'saved' ? <><Check size={14} />Enregistré</> : null}
           </span>
         </div>
 

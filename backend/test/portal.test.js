@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { authenticator } = require('otplib');
 const { PortalAccessService } = require('../dist/portal/portal-access.service.js');
 const { PortalService } = require('../dist/portal/portal.service.js');
+const { PortalCallsService } = require('../dist/portal/portal-calls.service.js');
 const { PortalGuard } = require('../dist/portal/portal.guard.js');
 const { openState, today } = require('../dist/portal/open-state.js');
 const { ALL_PERMS } = require('../dist/portal/portal.types.js');
@@ -31,7 +32,7 @@ function setup() {
   const clients = { get: async (u, id) => { const c = [A, B].find((x) => x.id === id); assertInScope(u, c ?? null); return c; }, postes: async () => W.postes() };
   const access = new PortalAccessService(db, audit, clients);
   const prisma = { client: { update: async () => ({}) } };
-  const portal = new PortalService(db, audit, cfg, new ForwardsService(prisma, W.wazo, audit, clients), new OpsService(prisma, W.wazo, audit, clients), W.wazo);
+  const portal = new PortalService(db, audit, cfg, new ForwardsService(prisma, W.wazo, audit, clients), new OpsService(prisma, W.wazo, audit, clients), new PortalCallsService(W.wazo));
   return { db, cfg, W, logs, access, portal };
 }
 const tokenOf = (v) => v.access.url.split('#')[1];
@@ -142,7 +143,7 @@ test('cloisonnement : un client ne voit que lui', async () => {
 
 test('permissions : chacune ferme ses actions, tout de suite', async () => {
   const x = setup(), a = await enter(x), P = x.portal, off = (k) => ({ ...a.p, perms: { ...ALL_PERMS, [k]: false } });
-  for (const [k, f] of [['open', (p) => P.close(p)], ['open', (p) => P.reopen(p)], ['exc', (p) => P.addClosure(p, {})], ['exc', (p) => P.removeClosure(p, 'z')], ['fwd', (p) => P.forwards(p)], ['fwd', (p) => P.setForward(p, 'z', {})], ['vm', (p) => P.messages(p)], ['vm', (p) => P.recording(p, 8, 'm1')], ['vm', (p) => P.deleteMessage(p, 8, 'm1')], ['miss', (p) => P.missed(p)]])
+  for (const [k, f] of [['open', (p) => P.close(p)], ['open', (p) => P.reopen(p)], ['exc', (p) => P.addClosure(p, {})], ['exc', (p) => P.removeClosure(p, 'z')], ['fwd', (p) => P.forwards(p)], ['fwd', (p) => P.setForward(p, 'z', {})], ['vm', (p) => P.messages(p)], ['vm', (p) => P.recording(p, 8, 'm1')], ['vm', (p) => P.deleteMessage(p, 8, 'm1')], ['miss', (p) => P.missed(p)], ['stats', (p) => P.stats(p, '7d')], ['stats', (p) => P.live(p)], ['log', (p) => P.calls(p, '7d', {}, 0)], ['log', (p) => P.exportCalls(p, '7d', {})]])
     await assert.rejects((async () => f(off(k)))(), status(403), k);
   await x.access.save(GC, 'cA', { perms: { ...ALL_PERMS, vm: false } }, '');
   assert.equal((await x.access.session(a.cookie, '')).perms.vm, false);
@@ -217,5 +218,5 @@ test('messages : boîtes partagées seulement ; appels manqués', async () => {
   await assert.rejects(x.portal.recording(p, 1, 'm1'), status(404)); await assert.rejects(x.portal.recording(p, 7, 'm1'), status(404)); await assert.rejects(x.portal.recording(p, 99, 'm1'), status(404));
   await x.portal.recording(p, 8, 'm1'); assert.deepEqual(x.cfg.calls.at(-1), ['play', 8, '1', 'm1']);
   assert.equal((await x.portal.deleteMessage(p, 8, 'm1')).boxes[1].messages.length, 1);
-  assert.deepEqual((await x.portal.missed(p)).calls.map((c) => [c.from, c.to]), [['0611223344', 'Dr Lefèvre']]);
+  assert.deepEqual((await x.portal.missed(p)).calls.map((c) => [c.num, c.times, c.voicemail]), [['0611223344', 1, false]]);
 });

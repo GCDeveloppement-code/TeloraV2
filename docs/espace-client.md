@@ -1,8 +1,8 @@
 # Espace client
 
-La page que le client final ouvre lui-même pour gérer le strict minimum de sa
-téléphonie. Elle est à l'adresse `/espace` et ne montre ni Telora, ni GC, ni Wazo :
-seulement le nom du partenaire et celui du client.
+Le tableau de bord du client final : ses chiffres d'appels et les réglages du
+quotidien. Il est à l'adresse `/espace`, avec la même présentation que Telora, mais ne
+montre ni Telora, ni GC, ni Wazo : seulement le nom du partenaire et celui du client.
 
 ## Donner l'accès
 
@@ -23,15 +23,38 @@ c'est aussi la marche à suivre quand le client les a perdus.
 
 ## Permissions
 
-| Permission | Ce que le client peut faire |
+| Permission | Ce que le client voit ou fait |
 | --- | --- |
+| Chiffres des appels | Vue d'ensemble, Numéros et files, appels en cours |
+| Journal et export des appels | liste filtrable, export CSV (tracé dans l'historique) |
+| Appels à rappeler | appels sans réponse des 7 derniers jours, pas encore rappelés |
+| Noms et chiffres par salarié | page Équipe, noms dans le journal. **Coupée par défaut** : ce sont des données personnelles. Sans elle, les lignes directes sont regroupées |
 | Fermer et rouvrir | fermer jusqu'au lendemain, rouvrir |
-| Fermetures prévues | ajouter ou supprimer des jours de fermeture |
-| Renvois | renvoyer une ligne vers un numéro français ou un collègue |
-| Messages | écouter et supprimer ceux des boîtes **partagées**, jamais des boîtes personnelles |
-| Appels manqués | voir ceux des 7 derniers jours |
+| Prévoir une fermeture | ajouter ou supprimer des jours de fermeture |
+| Régler les renvois | renvoyer une ligne vers un numéro français ou un collègue |
+| Écouter les messages partagés | écouter et supprimer ceux des boîtes **partagées**, jamais des boîtes personnelles |
 
 Une permission retirée ou un accès coupé s'applique à la requête suivante.
+
+## Ce que disent les chiffres
+
+Ils sont calculés à partir du journal d'appels de Wazo (call-logd), à l'heure de Paris.
+
+- **Reçus** : appels venus de l'extérieur. Les appels internes et les numéros bloqués
+  n'y sont pas ; un appel transféré compte une fois.
+- **Décrochés** : une personne a répondu. **Messagerie** : le répondeur a pris l'appel.
+  **Manqués** : tout le reste.
+- **Attente** : du début de l'appel au décroché, annonces comprises.
+- **Comparaison** : même durée, arrêtée à la même heure. Aujourd'hui et hier se
+  comparent au même jour de la semaine d'avant. Rien n'est affiché si le journal ne
+  remonte pas assez loin.
+- **Files d'attente** : statistiques de Wazo, qu'il recalcule toutes les 6 heures.
+
+Ne sont pas affichés, faute de donnée fiable : les chiffres par groupe et par site, les
+appels hors horaires, la « qualité de service » de Wazo.
+
+Le journal est lu par pages de 1 000, gardé 60 secondes en mémoire par client et par
+période. Au-delà de 30 000 appels, la page demande une période plus courte.
 
 ## Protection
 
