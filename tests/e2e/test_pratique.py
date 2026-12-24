@@ -15,6 +15,8 @@ def check(cond, what):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
+    # Le parcours qui précède peut laisser le site fermé : « Fermer maintenant » n'existerait plus.
+    b.new_context().request.delete(BASE + '/api/clients/11111111-1111-4111-8111-111111111111/closure')
     for w, h in ((1920, 932), (1366, 657)):
         pg = b.new_page(viewport={'width': w, 'height': h}, locale='fr-FR', reduced_motion='reduce'); pg.set_default_timeout(12000)
         pg.on('pageerror', lambda x: errs.append(str(x)))

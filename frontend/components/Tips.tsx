@@ -16,10 +16,11 @@ export function Tips() {
   const tip = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    let el: HTMLElement | null = null, text = '', click = '', wait: ReturnType<typeof setTimeout> | undefined;
+    let el: HTMLElement | null = null, text = '', click = '', can = false, wait: ReturnType<typeof setTimeout> | undefined;
     // Le « title » est retiré le temps du survol, sinon les deux bulles se montrent.
+    const arm = () => { clearTimeout(wait); if (can) wait = setTimeout(() => { if (el?.isConnected && el.matches(':hover')) setT({ el, text }); }, 200); };
     const off = () => {
-      clearTimeout(wait);
+      clearTimeout(wait); can = false;
       if (el && !el.hasAttribute('title')) el.setAttribute('title', text);
       if (el) setT(null);
       el = null;
@@ -36,20 +37,22 @@ export function Tips() {
       n.removeAttribute('title');
       // Après un clic, ce qui s'ouvre sous une souris immobile n'appelle pas de bulle.
       if (`${e.clientX},${e.clientY}` === click) return;
-      if (show) wait = setTimeout(() => { if (el?.isConnected) setT({ el, text }); }, 200);
+      can = show; arm();
     };
     const gone = () => { if (el && !el.isConnected) off(); };
     const mo = new MutationObserver(gone);
     mo.observe(document.body, { childList: true, subtree: true });
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setT(null); };
-    const hide = () => { clearTimeout(wait); setT(null); };
+    const hide = () => { clearTimeout(wait); can = false; setT(null); };
+    // Le défilement ferme la bulle ; elle revient si la souris est toujours dessus à l'arrêt.
+    const roll = () => { setT(null); arm(); };
     document.addEventListener('pointerover', over);
     document.documentElement.addEventListener('pointerleave', off);
     const down = (e: PointerEvent) => { click = `${e.clientX},${e.clientY}`; hide(); };
     document.addEventListener('pointerdown', down);
     document.addEventListener('dragstart', hide);
     document.addEventListener('keydown', key);
-    window.addEventListener('scroll', hide, true);
+    window.addEventListener('scroll', roll, true);
     return () => {
       off(); mo.disconnect();
       document.removeEventListener('pointerover', over);
@@ -57,7 +60,7 @@ export function Tips() {
       document.removeEventListener('pointerdown', down);
       document.removeEventListener('dragstart', hide);
       document.removeEventListener('keydown', key);
-      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('scroll', roll, true);
     };
   }, []);
 
