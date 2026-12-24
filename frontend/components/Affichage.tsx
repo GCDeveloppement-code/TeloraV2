@@ -1,7 +1,7 @@
 'use client';
 // Réglages d'affichage : design, icônes, lecture et confort.
 import { useRef } from 'react';
-import { FONTS, ICOS, MODES, SKINS, TXTS, type Flag, type Ico } from '@/lib/display';
+import { FONTS, ICOS, MODES, SKINS, TXTS, isAmb, type Flag, type Ico } from '@/lib/display';
 import { useDisplay } from './DisplayProvider';
 import { Accessibility, GitFork, Home, IconFamily, Phone, Shield, Users, Voicemail, X } from './icons';
 
@@ -46,7 +46,7 @@ export function Looks() {
     <section><h2 className="uh">Design</h2>
       <div className="ucards">{SKINS.map(([k, l]) => (
         <button key={k} type="button" className={`ucard ${d.skin === k ? 'on' : ''}`} aria-pressed={d.skin === k} onClick={() => set({ skin: k })}>
-          <span className={`upv upv-${k}`} aria-hidden="true"><i className="u1"><s /><s /><s /></i><i className="u2"><b /><s /><s /><u /></i></span><span>{l}</span></button>))}</div>
+          <span className={`upv ${isAmb(k) && k !== 'braise' ? 'upv-amb ' : ''}upv-${k}`} aria-hidden="true"><i className="u1"><s /><s /><s /></i><i className="u2"><b /><s /><s /><u /></i></span><span>{l}</span></button>))}</div>
       <Choice k="mode" label="Luminosité" items={MODES} /></section>
     <section><h2 className="uh">Icônes</h2>
       <div className="ucards">{ICOS.map(([k, l]) => (
