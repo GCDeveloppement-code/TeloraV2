@@ -17,6 +17,7 @@ import { Canvas } from './Canvas';
 import { dragNow } from './Bloc';
 import { DestPicker } from './DestPicker';
 import { useFocusIn } from '@/lib/focus';
+import { useShown } from '@/components/Shown';
 import { ICON, accepts, allowOf, buildPlan, curOut, destOf, keyOf, setOut, simulate, type Dest, type Scenario, type Sim } from './plan';
 import { DND, FAM, type Drag, type Fam } from './types';
 
@@ -111,6 +112,8 @@ export function PlanEditor({ V, night, client }: { V: any; night: boolean; clien
   const open = view === 'sim' ? !!sim : !!(ed || s.psel);
   const dock = useRef<HTMLDivElement>(null);
   useFocusIn(dock, open && view !== 'sim', false);
+  // Écran bas : le panneau vient en entier à l'écran, avec le schéma à côté.
+  useShown(dock, open && view !== 'list' && (ed ? `${ed.t}${ed.id}` : s.psel || 'sim'));
 
   const errs = sx.pb.probs.filter((p: any) => p.isErr).length; const warns = sx.pb.probs.length - errs;
   const setView = (v: string) => set({ pv: v, psel: null, ed: null });

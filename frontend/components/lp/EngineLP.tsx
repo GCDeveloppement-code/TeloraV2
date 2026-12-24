@@ -155,7 +155,7 @@ export function NumsLP({ V }: { V: any }) {
       <button className="btn pri" onClick={nu.add}><Plus size={16} />Ajouter le numéro</button></>}
     list={rows.map((n, i) => <LRow key={n.id} i={i} on={!!n.sel} mod={!!n.chg} onClick={() => { if (!n.sel) n.edit(); }} icon={<Hash size={17} />} title={<span className="mono">{n.num}</span>} sub={`${n.type} → ${n.l}`} />)}
     panel={cur ? <>
-      <LHead big={<span className="lic big"><Hash size={21} /></span>} kind={cur.type} title={<span className="mono">{cur.num}</span>} state={<span className="st"><span className="dot ok" />{cur.l}</span>} />
+      <LHead big={<span className="lic big"><Hash size={21} /></span>} kind={cur.type} title={<span className="mono">{cur.num}</span>} state={<span className="st"><span className={`dot ${cur.l === 'Non attribué' ? 'warn' : 'ok'}`} />{cur.l}</span>} />
       {V.diag && <div className="lpar">{V.diag({ num: cur.id })}</div>}
       <div className="lnums" data-pop-inline><NumsView V={V} /></div></> : <p className="mute lnone">Choisis un numéro dans la liste.</p>} />;
 }

@@ -97,11 +97,11 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
             <input className="in" maxLength={200} placeholder="Description (facultatif)" value={bookForm.description} onChange={(e) => setBookForm({ ...bookForm, description: e.target.value })} aria-label="Description" />
             <div className="acfa"><button type="button" className="btn ghost sm2" onClick={() => setBookForm(null)}>Annuler</button><button className="btn pri sm2" disabled={!bookForm.name.trim() || busy === 'book'}>{busy === 'book' ? <Loader2 size={14} className="spin" /> : null}{bookForm.uuid ? 'Renommer' : 'Créer'}</button></div>
           </form></Sheet>)}
-        <button className="btn sm2" onClick={() => setBookForm({ name: '', description: '' })}><Plus size={14} />Nouvel annuaire</button>
+        {data.books.length > 0 && <button className="btn sm2" onClick={() => setBookForm({ name: '', description: '' })}><Plus size={14} />Nouvel annuaire</button>}
       </aside>
 
       <section className="abm">
-        {!book ? <p className="mute abm0">Crée un annuaire pour y ajouter des contacts.</p> : (<>
+        {!book ? <div className="mute abm0"><p>Crée un annuaire pour y ajouter des contacts.</p><button className="btn pri" onClick={() => setBookForm({ name: '', description: '' })}><Plus size={14} />Nouvel annuaire</button></div> : (<>
           <div className="abh">
             <div><h3 aria-level={2}>{book.name}</h3>{book.description && <p className="mute">{book.description}</p>}</div>
             <span className="abha">

@@ -10,8 +10,8 @@ const TL: [string, string][] = [['grp', 'Groupe'], ['files', 'File'], ['svi', 'S
 export function DestPicker({ dp }: { dp: any }) {
   return (
     <div className="dpk sx-dpk" role="group" aria-label="Choisir une destination">
-      <div className="dph"><span className="pk">Destination</span><b>{dp.title}</b><small>Actuellement : {dp.cur}</small></div>
-      <div className="dpt">{TL.filter(([t]) => dp.av[t]).map(([t, l]) => { const I = ICON[t]; return <button key={t} type="button" className={dp.tc[t]} aria-pressed={dp.tc[t] === 'on'} onClick={dp.tp[t]}><I size={14} />{l}</button>; })}{(dp.av.grp && dp.av.files) && <GrpOrFile t={dp.tc.files === 'on' ? 'files' : 'grp'} />}</div>
+      <div className="dph"><span className="pk">Destination</span><b>{dp.title}</b><small>Actuellement : {dp.cur}{(dp.av.grp && dp.av.files) && <GrpOrFile t={dp.tc.files === 'on' ? 'files' : 'grp'} />}</small></div>
+      <div className="dpt">{TL.filter(([t]) => dp.av[t]).map(([t, l]) => { const I = ICON[t]; return <button key={t} type="button" className={dp.tc[t]} aria-pressed={dp.tc[t] === 'on'} onClick={dp.tp[t]}><I size={14} />{l}</button>; })}</div>
       <div className="dpl stg">
         {dp.items.map((o: any, i: number) => (
           <button key={i} type="button" className={`dpi ${o.cls}`} aria-pressed={o.cur === 'true'} onClick={o.pick}>
