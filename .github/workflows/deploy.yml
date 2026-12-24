@@ -77,7 +77,7 @@ jobs:
         run: rm -f ~/.ssh/deploy
 
   # Salon ci-cd de Discord. Sans le secret DISCORD_WEBHOOK_URL (secret du dépôt, pas de
-  # l'environnement « demo »), cette étape ne fait rien. Un échec d'envoi n'échoue pas le déploiement.
+  # l'environnement « production »), cette étape ne fait rien. Un échec d'envoi n'échoue pas le déploiement.
   discord:
     name: Annonce sur Discord
     needs: [ci, deploy]
