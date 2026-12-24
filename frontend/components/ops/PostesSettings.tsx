@@ -30,14 +30,14 @@ const label = (f: F, v: string | undefined) => (v === undefined || v === '' ? ''
 const blockedWhy = (cat: Cat, k: string) => cat.blocked.find((b) => k.toLowerCase().startsWith(b.p))?.why ?? null;
 
 // ---------- carte du client (onglet Postes) ----------
-export function PhoneSettingsCard({ id, say, onDone }: { id: string; say: (t: string) => void; onDone?: () => void }) {
+export function PhoneSettingsCard({ id, say, onDone, extra }: { id: string; say: (t: string) => void; onDone?: () => void; extra?: React.ReactNode }) {
   const [cat, setCat] = useState<Cat | null>(null);
   const [cur, setCur] = useState<(Level & { pending: boolean; devices: number; brands: string[]; fams: Fam[] }) | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = () => api<any>(`/clients/${id}/devices/settings`).then(setCur).catch(() => setCur(null));
   useEffect(() => { loadCat(id).then(setCat).catch(() => null); load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!cat || !cur) return null;
+  if (!cat || !cur) return extra ? <div>{extra}</div> : null;
   const n = count(cur);
   const sum = cat.groups.flatMap((g) => g.f).filter((f) => cur.set[f.k] !== undefined).slice(0, 4).map((f) => `${f.l} : ${label(f, cur.set[f.k])}`);
 
@@ -58,7 +58,7 @@ export function PhoneSettingsCard({ id, say, onDone }: { id: string; say: (t: st
         <div className="pvlt"><b>Réglages des postes du client<Q t="Communs à tous les postes du client. Un poste peut avoir ses propres réglages, qui l’emportent." /></b>
           <span className="pst-sum">{n === 0 ? <small className="mute">Réglages par défaut de Wazo</small> : sum.map((s) => <span key={s} className="chip">{s}</span>)}{n > sum.length && <span className="chip">+{n - sum.length}</span>}
             {cur.pending && <span className="chip pst-night"><Moon size={12} />Envoi cette nuit</span>}</span></div>
-        <button className="btn pri sm2" onClick={() => setOpen(true)}><SlidersHorizontal size={14} />Régler</button>
+        {extra}<button className="btn pri sm2" onClick={() => setOpen(true)}><SlidersHorizontal size={14} />Régler</button>
       </div>
       {open && <SettingsEd cat={cat} title="Réglages des postes du client" sub={<span className="rk-sub"><span className="pk">{cur.devices} poste{cur.devices > 1 ? 's' : ''}</span></span>}
         mine={cur} up={null} fams={cur.fams} brand={cur.brands.length ? (cur.brands.includes('yealink') ? 'yealink' : cur.brands[0]) : 'yealink'} busy={busy} close={() => setOpen(false)} save={save} />}

@@ -95,6 +95,8 @@ model Client {
   versions        ConfigVersion[]
   closures        Closure[]
   sitePlans       SitePlan[]
+  access          ClientAccess?
+  plannedClosures PlannedClosure[]
 }
 
 // Brouillon de configuration d'un client : rien n'est envoyé à Wazo tant
@@ -232,4 +234,68 @@ model Setting {
   value     Json
   updatedAt DateTime @updatedAt
   updatedBy String
+}
+
+// Espace client : l'accès du client final à sa propre téléphonie, un seul par client.
+// Le lien désigne l'accès ; à la première visite le client choisit son mot de passe et
+// active sa double authentification, demandés ensuite à chaque connexion. Le lien est
+// chiffré pour que GC puisse le recopier, son empreinte sert à le retrouver.
+model ClientAccess {
+  id             String                @id @default(uuid())
+  clientId       String                @unique
+  client         Client                @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tokenHash      String                @unique
+  tokenEnc       String
+  // Null tant que le client n'a pas choisi son mot de passe ; il a jusqu'à setupExpiresAt.
+  passwordHash   String?
+  setupExpiresAt DateTime
+  totpSecretEnc  String?
+  totpEnabled    Boolean               @default(false)
+  // Dernier code accepté : un même code ne sert pas deux fois.
+  totpStep       Int?
+  enabled        Boolean               @default(true)
+  // Ce que le client peut faire (src/portal/portal.types.ts, PERMS).
+  perms          Json
+  // Qui le client contacte pour le reste.
+  contactEmail   String?
+  contactPhone   String?
+  failedLogins   Int                   @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime              @default(now())
+  createdBy      String
+  lastLoginAt    DateTime?
+  sessions       ClientAccessSession[]
+}
+
+// Session de l'espace client, séparée de celles de Telora (autre cookie, autre table).
+model ClientAccessSession {
+  id         String       @id @default(uuid())
+  accessId   String
+  access     ClientAccess @relation(fields: [accessId], references: [id], onDelete: Cascade)
+  tokenHash  String       @unique
+  // false entre le mot de passe et le code : la session ne donne accès à rien.
+  mfaPassed  Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  lastSeenAt DateTime     @default(now())
+  expiresAt  DateTime
+
+  @@index([accessId])
+}
+
+// Fermeture prévue par le client (congés) : jours entiers, heure de Paris. Le serveur la
+// pose dans Wazo le premier jour, puis elle suit la vie d'une fermeture immédiate (Closure).
+model PlannedClosure {
+  id        String    @id @default(uuid())
+  clientId  String
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  label     String
+  fromDay   String
+  toDay     String
+  createdAt DateTime  @default(now())
+  createdBy String
+  startedAt DateTime?
+  closureId String?
+
+  @@index([clientId])
+  @@index([startedAt, fromDay])
 }

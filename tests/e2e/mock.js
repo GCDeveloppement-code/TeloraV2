@@ -136,6 +136,40 @@ function keysRoute(req, res, m, b) {
   if (a === 'move') return wrap(res, fks.move(ME, 'x', user, b.from, b.to, ip));
   return wrap(res, M === 'DELETE' ? fks.remove(ME, 'x', user, Number(a), ip) : fks.save(ME, 'x', user, Number(a), b, ip));
 }
+// Espace client : les vrais services d'accès et de gestion, sur une base en mémoire.
+const { PortalAccessService } = require(path.join(B, 'dist/portal/portal-access.service.js'));
+const { PortalService } = require(path.join(B, 'dist/portal/portal.service.js'));
+const pclient = { id: '11111111-1111-4111-8111-111111111111', name: 'Cabinet médical des Arcades', partnerId: 'p1', wazoTenantUuid: FW.T, meta: null, partner: { id: 'p1', name: 'VIP Telecom', color: '#3563C9' } };
+const FPO = require(path.join(B, 'test/fake-portal.js')).fakePortal({ clients: [pclient], published: () => ({ ...published, hor: published.hor.map((h) => ({ ...h, days: Array(7).fill([[0, 24]]), hol: [], exc: [], wz: [] })) }) }); // ouvert à toute heure : fermer et rouvrir se testent quand on veut
+const paccess = new PortalAccessService(FPO.db, auditLog, { get: async () => pclient });
+const portal = new PortalService(FPO.db, auditLog, FPO.cfg, fws, ops, fw);
+const PCK = '__Host-telora-espace';
+async function portalRoute(req, res, path0, b) {
+  const M = req.method, ip = '127.0.0.1', raw = (new RegExp(`${PCK}=([\\w-]+)`).exec(req.headers.cookie ?? '') ?? [])[1] ?? '';
+  const enter = (p) => wrap(res, p.then((r) => { res.setHeader('Set-Cookie', `${PCK}=${r.session ?? r}; Path=/; Secure; HttpOnly; SameSite=Strict`); return { next: r.next }; }));
+  if (path0 === 'check') return wrap(res, paccess.check(b.token, raw));
+  if (path0 === 'login') return enter(paccess.login(b.token, b.password, ip));
+  if (path0 === 'password') return enter(paccess.choose(b.token, b.password, ip));
+  const p = await paccess.session(raw, ip, path0.startsWith('totp/'));
+  if (!p) return send(res, 401, { message: 'Unauthorized' });
+  if (path0 === 'totp/setup') return wrap(res, paccess.setupTotp(p));
+  if (path0 === 'totp/verify') return enter(paccess.verifyTotp(p, b.code));
+  if (path0 === 'logout') return wrap(res, paccess.logout(p));
+  const [a, x, y, audio] = path0.split('/'), run = (f) => wrap(res, (async () => f())());
+  if (!a) return run(() => portal.home(p));
+  if (a === 'close' || a === 'reopen') return run(() => portal[a](p));
+  if (a === 'closures') return run(() => (M === 'POST' ? portal.addClosure(p, b) : portal.removeClosure(p, x)));
+  if (a === 'forwards') return run(() => (x ? portal.setForward(p, x, b) : portal.forwards(p)));
+  if (a === 'missed') return run(() => portal.missed(p));
+  if (audio) return portal.recording(p, Number(x), y).then((f) => { res.writeHead(200, { 'Content-Type': f.type }); res.end(f.body); });
+  return run(() => (x ? portal.deleteMessage(p, Number(x), y) : portal.messages(p)));
+}
+function portalAdmin(req, res, [, a, cid], b) {
+  const id = pclient.id, ip = '127.0.0.1', M = req.method;
+  if (a === 'link') return wrap(res, paccess.renew(ME, id, ip));
+  if (a) return wrap(res, paccess.removeClosure(ME, id, cid, ip));
+  return wrap(res, M === 'POST' ? paccess.create(ME, id, ip) : M === 'PUT' ? paccess.save(ME, id, b, ip) : paccess.view(ME, id));
+}
 // Fonctions de service (interception, conférences...) : le vrai FeaturesService sur le même faux Wazo.
 const { FeaturesService } = require(path.join(B, 'dist/ops/features.service.js'));
 const feats = new FeaturesService(fw, auditLog, { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, wazoContext: 'arcades-internal', meta: cmeta }) });
@@ -191,6 +225,8 @@ http.createServer((req, res) => {
     let lm; if ((lm = u.match(/^\/clients\/[\w-]+\/locaux(?:\/([\w-]+))?(?:\/plans\/(\d+))?(?:\?(.*))?$/))) return locauxRoute(req, res, lm, b, raw);
     if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true, display });
     if (u === '/auth/display' && req.method === 'PUT') { display = b; return send(res, 200, b); }
+    if (u === '/portal' || u.startsWith('/portal/')) return portalRoute(req, res, u.slice(8), b);
+    let po; if ((po = u.match(/^\/clients\/[\w-]+\/portal(?:\/(link|closures)(?:\/([\w-]+))?)?$/))) return portalAdmin(req, res, po, b);
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;
     if ((rk = u.match(/^\/clients\/[\w-]+\/features\/(choices|fax|pick|conf|park|page|filt|sb|perm)(?:\/([\w-]+))?$/))) return featRoute(req, res, rk, b);

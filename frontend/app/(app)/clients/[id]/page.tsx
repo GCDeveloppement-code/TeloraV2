@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
-  AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, Pencil, Phone,
+  AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Info, Loader2, Lock, Pencil, Phone,
   RefreshCw, RotateCcw, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
   PackagePlus,
 } from '@/components/icons';
@@ -21,7 +21,8 @@ import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
 import { Phonebook } from '@/components/ops/Phonebook';
 import { Raccordement } from '@/components/ops/Raccordement';
-import { PreparePoste, ProvisioningCard } from '@/components/ops/PostesTools';
+import { PreparePoste } from '@/components/ops/PostesTools';
+import { InfoClient } from '@/components/ops/InfoClient';
 import { syncIsProblem, syncNeedsWatch } from '@/components/ops/ConfigState';
 import { PhoneSettingsCard } from '@/components/ops/PostesSettings';
 import { InspectorView, TopBarsView } from '@/components/services/views';
@@ -46,7 +47,7 @@ interface Log { id: string; at: string; actorName: string; action: string; targe
 interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null; defaults: any }
 type Ic = React.ComponentType<{ size?: number }>;
 
-// Navigation : 8 entrées, rangées par ce que l'on configure. Chaque sous-partie dit si elle part
+// Navigation : 9 entrées, rangées par ce que l'on configure. Chaque sous-partie dit si elle part
 // dans le brouillon ('d', à publier) ou si elle s'applique tout de suite dans Wazo ('i') ; '' : écran
 // de lecture. Un seul écran par réglage. La clé d'une entrée donne aussi sa couleur (designs.css).
 type Sub = [string, string, ModeK | ''];
@@ -55,7 +56,8 @@ const GR: [string, Entry[]][] = [
   ['Le client', [
     ['ov', 'Vue d’ensemble', Home, [['ov', 'Vue d’ensemble', '']]],
     ['users', 'Utilisateurs', Users, [['users', 'Utilisateurs', 'd'], ['pres', 'Présence et renvois', 'i'], ['filt', 'Filtrage d’appels', 'i']]],
-    ['postes', 'Postes', Phone, [['postes', 'Postes', 'i'], ['prov', 'À attribuer', 'i'], ['keys', 'Touches de fonction', 'i'], ['lines', 'Lignes SIP', ''], ['locaux', 'Plan des locaux', '']]]]],
+    ['postes', 'Postes', Phone, [['postes', 'Postes', 'i'], ['prov', 'À attribuer', 'i'], ['keys', 'Touches de fonction', 'i'], ['lines', 'Lignes SIP', ''], ['locaux', 'Plan des locaux', '']]],
+    ['info', 'Info', Info, [['info', 'Info', 'i']]]]],
   ['Les appels', [
     ['plan', 'Plan d’appel', GitFork, [['plan', 'Chemin des appels', 'd'], ['nums', 'Numéros entrants', 'd'], ['hor', 'Horaires', 'd'], ['grp', 'Groupes', 'd'], ['files', 'Files d’attente', 'd'], ['svi', 'SVI', 'd']]],
     ['sons', 'Sons et messageries', Voicemail, [['vm', 'Boîtes vocales', 'd'], ['snd', 'Musiques et annonces', 'i'], ['vmopt', 'Options des messageries', 'd']]],
@@ -296,6 +298,7 @@ function ClientView({ id }: { id: string }) {
           {G[3].length > 1 && <SubTabs items={G[3].map((x) => x[0])} cur={tab} onPick={go} render={(t) => { const x = G[3].find((y) => y[0] === t)!; return <>{x[1]}{BETA.has(t) && <span className="beta">BETA</span>}{x[2] && <Mode k={x[2]} short />}</>; }} />}
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
           <div className="tab2" key={tab}>
+            {tab === 'info' && c && <InfoClient id={id} isGc={isGc} say={say} onDone={loadLogs} />}
             {tab === 'dir' && c && <Phonebook id={id} say={say} />}
             {tab === 'locaux' && c && <Locaux id={id} postes={postes ?? []} night={night} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />}
             {tab === 'trunks' && c && isGc && <Raccordement id={id} say={say} goSec={() => go('perm')} />}
@@ -332,8 +335,8 @@ function ClientView({ id }: { id: string }) {
             {tab === 'postes' && (<>
               {!postes && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de Wazo…</p>}
               {err && <p className="err">{err}</p>}
-              {postes && <div className="pcards"><ProvisioningCard id={id} isGc={me.kind === 'GC'} onPrepare={() => setPrep('Préparer un poste')} />
-              {me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}</div>}
+              {postes && isGc && <div className="pcards">
+                <PhoneSettingsCard id={id} say={say} onDone={loadLogs} extra={<button className="btn sm2" onClick={() => setPrep('Préparer un poste')}><PackagePlus size={14} />Préparer un poste</button>} /></div>}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && prep != null && me.kind === 'GC' && postes.length === 0 && <div className="lp"><div className="lpan">{prepPanel(postes)}</div></div>}
               {postes && postes.length > 0 && <Postes id={id} postes={postes} sel={sel} onSel={setSel} isGc={isGc} say={say} onDone={() => { loadPostes(); loadLogs(); }}

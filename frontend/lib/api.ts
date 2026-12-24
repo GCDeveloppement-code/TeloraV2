@@ -8,7 +8,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
-  if (r.status === 401 && !path.startsWith('/auth/')) { window.location.href = '/login'; throw new ApiError(401, 'Session expirée'); }
+  if (r.status === 401 && !/^\/(auth|portal)\b/.test(path)) { window.location.href = '/login'; throw new ApiError(401, 'Session expirée'); }
   const data = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
   if (!r.ok) {
     const m = data?.message;

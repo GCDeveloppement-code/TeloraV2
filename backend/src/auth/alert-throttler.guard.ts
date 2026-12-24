@@ -7,7 +7,7 @@ import { alert, plain } from '../alerts/discord';
 export class AlertThrottlerGuard extends ThrottlerGuard {
   protected async throwThrottlingException(ctx: ExecutionContext, d: ThrottlerLimitDetail): Promise<void> {
     const req = ctx.switchToHttp().getRequest(); const path = String(req.path ?? '');
-    if (/^\/api\/auth\/(login|totp|invitation)/.test(path)) {
+    if (/^\/api\/(auth\/(login|totp|invitation)|portal\/(login|check|password|totp))/.test(path)) {
       const email = typeof req.body?.email === 'string' ? `, compte visé : ${plain(req.body.email, 80)}` : '';
       void alert('security', 'FORCE BRUTE', `IP ${plain(req.ip, 45)} bloquée une minute : plus de ${d.limit} essais sur ${path.replace('/api', '')}${email}`, { once: `brute ${req.ip}` });
     }

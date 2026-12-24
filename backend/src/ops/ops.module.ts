@@ -15,5 +15,5 @@ import { FeaturesService } from './features.service';
 import { LineSipController } from './line-sip.controller';
 import { LineSipService } from './line-sip.service';
 
-@Module({ imports: [ClientsModule, DevicesModule, PhonebookModule], controllers: [OpsController, FunckeysController, RaccordementController, ForwardsController, FeaturesController, LineSipController], providers: [OpsService, FunckeysService, RaccordementService, ForwardsService, FeaturesService, LineSipService] })
+@Module({ imports: [ClientsModule, DevicesModule, PhonebookModule], controllers: [OpsController, FunckeysController, RaccordementController, ForwardsController, FeaturesController, LineSipController], providers: [OpsService, FunckeysService, RaccordementService, ForwardsService, FeaturesService, LineSipService], exports: [OpsService, ForwardsService] })
 export class OpsModule {}
