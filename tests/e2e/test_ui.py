@@ -682,6 +682,14 @@ with sync_playwright() as p:
     pg.wait_for_selector('.mue', timeout=15000); check(pg.locator('.mue [aria-current=step]').count() == 1, 'Admin : mise à jour suivie en direct'); shot('admin_maj_wazo_encours')
     pg.wait_for_selector('text=Mise à jour réussie', timeout=25000); check(True, 'Admin : fin de la mise à jour affichée'); shot('admin_maj_wazo_fin')
     check(pg.get_by_role('img', name='Nouvelle version').count() == 1, 'Admin : nouvelle version signalée dans le menu'); shot('admin_maj_wazo')
+    side('Charge du serveur'); pg.wait_for_selector('.ldbox .ln'); pg.wait_for_timeout(500); ch = lambda: pg.inner_text('.adbody')
+    check('postes de plus' in ch() and 'Mesuré sur ce serveur' in ch() and 'Aucune sauvegarde trouvée' in ch(), 'Admin : place restante, mesurée sur l’historique'); shot('admin_charge')
+    check('Ça tient' in pg.inner_text('.ldv'), 'Admin : 50 clients de 20 postes tiennent')
+    pg.get_by_label('Clients en plus', exact=True).fill('1000'); pg.wait_for_timeout(300); check('Ça ne tient pas' in pg.inner_text('.ldv') and '20 000 postes' in pg.inner_text('.ldv').replace('\u202f', ' ').replace('\xa0', ' '), 'Admin : 1 000 clients de 20 postes ne tiennent pas')
+    pg.locator('.ldi button', has_text='Appels en cours').click(); pg.get_by_role('button', name='7 jours').click(); pg.wait_for_timeout(800)
+    pg.locator('.ldbox svg').focus(); pg.keyboard.press('ArrowLeft'); check(pg.locator('.ldt').is_visible() and pg.locator('.ldx h3').inner_text().startswith('Appels en cours'), 'Admin : courbe des appels, lue au clavier'); shot('admin_charge_appels'); jour('admin_charge_jour')
+    pg.get_by_role('button', name='Voir en tableau').click(); check(pg.locator('.ldtw tbody tr').count() > 100, 'Admin : la courbe existe aussi en tableau')
+    pg.get_by_label('Limite à ne pas dépasser').fill('70'); save.click(); pg.wait_for_timeout(800); check(bar.count() == 0, 'Admin : limite de charge enregistrée')
     side('État'); check('Version 25.17' in pg.inner_text('.adbody'), 'Admin : état du serveur')
     side('Journal'); pg.locator('.lrow', has_text='Essais').or_(pg.locator('.lrow', has_text='Réglage général modifié')).first.click(); pg.wait_for_timeout(400); shot('admin_journal')
     check(pg.locator('.adtb').count() == 1, 'Admin : avant et après dans le journal')
@@ -885,7 +893,7 @@ with sync_playwright() as p:
 
     # ===== Mobile =====
     pg.set_viewport_size({'width': 390, 'height': 844})
-    for k in ('appels', 'operateurs', 'serveur', 'maj', 'journal'):
+    for k in ('appels', 'operateurs', 'serveur', 'maj', 'charge', 'journal'):
         pg.goto(BASE + '/admin?s=' + k); pg.wait_for_selector('.adbody'); pg.wait_for_timeout(700)
         check(pg.evaluate('document.documentElement.scrollWidth') <= 392, f'Admin {k} : pas de défilement horizontal sur mobile')
     pg.set_viewport_size({'width': 1440, 'height': 900})

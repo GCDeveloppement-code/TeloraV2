@@ -17,6 +17,7 @@ export const DEF = {
   'clock.hour': 3, 'phones.reloadMinutes': 3,
   'calls.groupRing': 20, 'calls.queueMax': 2,
   'alerts.nightStart': 22, 'alerts.nightEnd': 6, 'alerts.longMinutes': 60,
+  'load.limit': 80, 'load.callsPer100': 10, 'load.linkMbps': 0,
 } as const;
 export type NumKey = keyof typeof DEF;
 export const num = (k: NumKey): number => stored<number>(k) ?? DEF[k];
