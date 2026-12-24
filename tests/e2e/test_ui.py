@@ -483,6 +483,13 @@ with sync_playwright() as p:
     pg.get_by_label('Trouver un réglage').fill('silence'); pg.wait_for_timeout(1200)
     pg.locator('.adfound button', has_text='Seuil de silence').click(); pg.wait_for_timeout(900)
     check(pg.locator('.adr.hit', has_text='Seuil de silence').count() == 1, 'Admin : la recherche ouvre le bon réglage')
+    side('Mise à jour Wazo'); check('Pas encore vérifié' in pg.inner_text('.adbody'), 'Admin : Wazo pas encore vérifié')
+    pg.get_by_role('button', name='Vérifier maintenant').click(); pg.wait_for_selector('.muo'); pg.wait_for_timeout(500)
+    check('Au moins 3 versions de retard' in pg.inner_text('.adbody') and pg.locator('.lrow').count() == 3, 'Admin : versions de Wazo manquantes listées')
+    check(pg.locator('.muo li').count() == 2, 'Admin : points à lire avant montrés d’abord')
+    pg.locator('.much button', has_text='Sécurité').click(); check(pg.locator('.muo li').count() == 3, 'Admin : détail de la dernière version de Wazo')
+    pg.get_by_role('button', name='Comment mettre à jour').click(); check(pg.get_by_role('button', name='Copier wazo-upgrade', exact=True).count() == 1, 'Admin : commande de mise à jour à copier')
+    check(pg.get_by_role('img', name='Nouvelle version').count() == 1, 'Admin : nouvelle version signalée dans le menu'); shot('admin_maj_wazo')
     side('État'); check('Version 25.17' in pg.inner_text('.adbody'), 'Admin : état du serveur')
     side('Journal'); pg.locator('.lrow', has_text='Essais').or_(pg.locator('.lrow', has_text='Réglage général modifié')).first.click(); pg.wait_for_timeout(400); shot('admin_journal')
     check(pg.locator('.adtb').count() == 1, 'Admin : avant et après dans le journal')
@@ -566,7 +573,7 @@ with sync_playwright() as p:
 
     # ===== Mobile =====
     pg.set_viewport_size({'width': 390, 'height': 844})
-    for k in ('appels', 'operateurs', 'serveur', 'journal'):
+    for k in ('appels', 'operateurs', 'serveur', 'maj', 'journal'):
         pg.goto(BASE + '/admin?s=' + k); pg.wait_for_selector('.adbody'); pg.wait_for_timeout(700)
         check(pg.evaluate('document.documentElement.scrollWidth') <= 392, f'Admin {k} : pas de défilement horizontal sur mobile')
     pg.set_viewport_size({'width': 1440, 'height': 900})
