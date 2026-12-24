@@ -703,6 +703,31 @@ with sync_playwright() as p:
     lg.get_by_role('button', name='Affichage et accessibilité').click(); lg.get_by_role('button', name='Grand', exact=True).click(); lg.wait_for_timeout(500)
     check('a-txt' in lg.locator('.app').get_attribute('class'), 'aides à la lecture dès la connexion'); lg.screenshot(path=os.path.join(SHOTS, 'connexion_affichage.png')); lg.close()
 
+    # ===== Vue du parc =====
+    pg.goto(BASE + '/'); pg.wait_for_selector('.side'); pg.locator('.side .sp', has_text='Parc').click(); pg.wait_for_selector('.prc-l')
+    check('12 postes chez 4 clients · 8 en panne' in pg.locator('.hrow p').inner_text(), 'Parc : le total et les pannes')
+    check(pg.locator('.prc-l tbody tr').count() == 5, 'Parc : un site coupé tient sur une ligne')
+    site = pg.locator('.prc-l tbody tr', has_text='Garage du Lac'); site.get_by_role('button').click()
+    check(pg.locator('.prc-l tbody tr.in').count() == 4, 'Parc : le site coupé se déplie')
+    site.first.locator('input').check(); pg.locator('.prc-l tbody tr', has_text='101 Accueil').locator('input').check(); pg.wait_for_timeout(300); shot('parc')
+    check('5 postes' in pg.locator('.prc-a').inner_text() and pg.get_by_role('button', name='Redémarrer').is_disabled(), 'Parc : sélection, pas de redémarrage pour des postes hors ligne')
+    pg.get_by_role('button', name='Renvoyer les réglages').click(); pg.wait_for_selector('.pst-dlg'); pg.wait_for_timeout(400); shot('parc_confirmation')
+    check('5 postes chez 2 clients' in pg.locator('.pst-dlg').inner_text(), 'Parc : la confirmation dit combien de postes et de clients')
+    pg.keyboard.press('Escape'); check(pg.locator('.pst-dlg').count() == 0 and pg.locator('.prc-w.ok').count() == 0, 'Parc : Échap n’envoie rien')
+    pg.get_by_role('button', name='Renvoyer les réglages').click(); pg.locator('.pst-df .btn.pri').click(); pg.wait_for_selector('.prc-w.ok')
+    check('5 postes hors ligne, réglages pris au redémarrage' in pg.locator('.prc-w.ok').inner_text(), 'Parc : le résultat de l’envoi')
+    pg.locator('.prc-f .chip', has_text='Logiciel ancien').click(); pg.locator('.prc-l thead input').check()
+    pg.get_by_role('button', name='Mettre à jour cette nuit').click(); pg.locator('.pst-df .btn.pri').click(); pg.wait_for_timeout(900)
+    check('2 postes prévus cette nuit' in pg.locator('.prc-w.ok').inner_text() and pg.locator('.prc-l .pill', has_text='Cette nuit').count() == 2, 'Parc : mise à jour prévue cette nuit')
+    pg.get_by_label('Rechercher dans le parc').fill('herault'); pg.wait_for_timeout(300)
+    check(pg.locator('.prc-l tbody tr').count() == 1, 'Parc : recherche sans accent')
+    pg.get_by_label('Rechercher dans le parc').fill(''); pg.locator('.prc-f .chip', has_text='En panne').click()
+    pg.locator('.prc-l tbody tr', has_text='101 Accueil').get_by_role('link').click(); pg.wait_for_selector('.lrow.on'); pg.wait_for_timeout(600)
+    check('101' in pg.locator('.lrow.on').first.inner_text() and '?' not in pg.url, 'Parc : ouvrir un poste mène à sa fiche')
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.goto(BASE + '/parc'); pg.wait_for_selector('.prc-l tbody tr'); pg.wait_for_timeout(500); shot('mobile_parc')
+    check(pg.evaluate('document.documentElement.scrollWidth') <= 392, 'Parc : pas de défilement horizontal sur mobile')
+    pg.set_viewport_size({'width': 1440, 'height': 900})
+
     # ===== Page restée ouverte pendant une mise en ligne : les fichiers de l'ancienne version n'existent plus =====
     def perimee(depart, clic, plan_b=False):
         # plan_b : le fichier manque encore après le rechargement.

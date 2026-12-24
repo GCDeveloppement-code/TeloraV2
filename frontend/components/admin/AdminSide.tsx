@@ -1,7 +1,7 @@
 'use client';
 // Colonne commune à la page Admin et aux comptes (équipes GC seulement).
 import Link from 'next/link';
-import { Activity, Bell, Building2, Cable, Hash, Layers, Link2, MonitorSmartphone, PhoneForwarded, RefreshCw, ScrollText, Server, ShieldCheck, UserPlus, Users } from '@/components/icons';
+import { Activity, Bell, Building2, Cable, Hash, Layers, Link2, MonitorSmartphone, PhoneForwarded, Radio, RefreshCw, ScrollText, Server, ShieldCheck, UserPlus, Users } from '@/components/icons';
 import { useApi } from '@/lib/cache';
 import { CmdButton, type CmdItem } from '@/components/CmdPalette';
 import { UserBlock } from '@/components/RailParts';
@@ -29,6 +29,7 @@ export function AdminSide({ me, cur, onPal, mod, leave }: { me: Me; cur: AdminSe
       <div className="sbl"><Lockup /></div>
       <CmdButton onClick={onPal} />
       <Link href="/" className="sp" onClick={out}><Building2 size={16} />Clients</Link>
+      <Link href="/parc" className="sp" onClick={out}><Radio size={16} />Parc</Link>
       {ADMIN_NAV.map((g, n) => (
         <nav key={g.l} className="sw" aria-label={g.l}><h3>{g.l}</h3>
           {g.items.map((x) => <Link key={x.k} href={`/admin?s=${x.k}`} className={`sp ${cur === x.k ? 'on' : ''}`} aria-current={cur === x.k ? 'page' : undefined}><x.i size={16} />{x.l}{mod?.has(x.k) && <span className="dot off adm-mod" title="Changements à enregistrer" />}{x.k === 'maj' && upd?.state === 'retard' && <span className="dot warn adm-mod" role="img" aria-label="Nouvelle version" title="Nouvelle version" />}</Link>)}
