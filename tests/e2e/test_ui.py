@@ -69,6 +69,20 @@ with sync_playwright() as p:
     check('undefined' not in ' '.join(pg.locator('.clbar').all_inner_texts()) and pg.locator('.clbar').count() > 0, 'fermer maintenant affiche le bandeau')
     sub('Suivi', 'Versions')
     check(pg.locator('.tab2').first.inner_text().strip() != '', 'les versions s’affichent')
+    # Annuler la dernière publication : l'état d'avant revient dans le brouillon, avec ses changements visibles.
+    check(pg.locator('.vback .btn').inner_text().strip() == 'Annuler cette publication', 'la version actuelle peut être annulée')
+    shot('versions')
+    pg.locator('.vback .btn').click(); pg.wait_for_timeout(1200)
+    diff = ' '.join(pg.locator('.pzr').all_inner_texts())
+    check('Dr Caillaud' in diff and '30 s, puis' in diff, f'l’état d’avant est prêt à publier ({diff[:160]!r})')
+    check(' : ' in diff and not re.search(r' : \s*(Voir|$)', diff), 'aucun changement fantôme dans la liste')
+    shot('versions_annulation')
+    pg.locator('.vback .btn').click(); pg.wait_for_timeout(300)
+    check(pg.locator('.vback [role=alert]').count() == 1, 'un brouillon en cours n’est pas remplacé sans prévenir')
+    shot('versions_brouillon')
+    pg.get_by_role('button', name='Garder le brouillon').click(); pg.wait_for_timeout(200)
+    pg.get_by_role('button', name='Tout annuler').click(); pg.get_by_role('button', name='Oui, tout annuler').click(); pg.wait_for_timeout(1200)
+    check(pg.locator('.pbar').count() == 0, 'brouillon abandonné après l’annulation')
 
     # ===== Navigation rangée et badges Brouillon / Immédiat =====
     def subs(g):
