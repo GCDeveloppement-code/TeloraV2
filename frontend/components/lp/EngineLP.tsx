@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, Hash, ListOrdered, Music, Play, Plus, Search, Square, Users, Voicemail, Workflow } from '@/components/icons';
 import { Person, pmode, ptabOf } from '@/components/services/Person';
 import { HorView, InspectorView, NumsView } from '@/components/services/views';
-import { LHead, LP, LRow } from './ListPanel';
+import { LHead, LList, LP, LRow } from './ListPanel';
 import './lp.css';
 
 export type LpTab = 'grp' | 'files' | 'svi' | 'vm' | 'snd' | 'users';
@@ -109,7 +109,7 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
         {tab === 'snd' && <button className="btn pri" onClick={sx.add.snd}><Plus size={16} />Ajouter un son</button>}
       </div>
       <div className="lwrap">
-        <div className="llist" role="listbox" aria-label="Liste">
+        <LList>
           {rows.map((r, i) => {
             const v = rowView(tab, r)!, on = idOf(r) === selId;
             return (
@@ -123,7 +123,7 @@ export function EngineLP({ V, tab }: { V: any; tab: LpTab }) {
               </button>);
           })}
           {!rows.length && <p className="mute lnone">{sx.none[tab] || 'Rien pour l’instant.'}</p>}
-        </div>
+        </LList>
         <div className="lpan">
           {mine && ed.on ? (
             <div key={selId} className="lpanin">

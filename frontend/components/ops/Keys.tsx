@@ -293,7 +293,7 @@ export function Keys({ id, say, focus, only }: { id: string; say: (t: string) =>
         {ro && <p className="hint warn"><Lock size={13} />Modèle partagé<Tip t="Cette touche vient du modèle de touches partagé : l’enregistrer ici la remplace pour ce poste seulement." /></p>}
         {cur?.self && <p className="hint err">Vers le poste lui-même</p>}
 
-        <h4 className="fkh4">Type</h4>
+        <h4 aria-level={3} className="fkh4">Type</h4>
         {CATS.map((c) => { const ks = visible.filter((k) => k.cat === c); return ks.length ? (
           <div key={c} className="fkcat"><span className="bl">{c}</span><div className="fktiles">{ks.map((k) => { const I = k.icon; return (
             <button type="button" key={k.k} className={`fktile ${f.kind === k.k ? 'on' : ''}`} onClick={() => choose(k.k)} aria-pressed={f.kind === k.k} title={k.d}>

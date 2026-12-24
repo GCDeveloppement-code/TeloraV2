@@ -46,7 +46,7 @@ export function Templates({ groupStrats, queueStrats, ...p }: P & { groupStrats:
   const who = (k: 'grp' | 'files' | 'vm', x: { id: string; roles: string[] }, l: string) => <div className="rk-lbl w"><span>{l}</span>{T.roles.length ? <Choices all={T.roles.map((r) => [r.id, r.name || 'Sans nom'])} v={x.roles} set={(roles) => put(k, x.id, { roles })} label={l} /> : <small>Ajoute d’abord un rôle.</small>}</div>;
   const del = (k: Kind, x: { id: string; name: string }) => <button type="button" className="ico" onClick={() => drop(k, x.id)} aria-label={`Supprimer ${x.name}`} title="Supprimer"><Trash2 size={15} /></button>;
   const num = (v: string) => (v === '' ? '' : Number(v)) as number;
-  const sec = (l: string, k: Kind, btn: string, v: () => object, body: React.ReactNode) => <section aria-label={l}><h3>{l}<button type="button" className="btn sm2" disabled={T[k].length >= 20} onClick={() => plus(k, v())}><Plus size={14} />{btn}</button></h3>{body}</section>;
+  const sec = (l: string, k: Kind, btn: string, v: () => object, body: React.ReactNode) => <section aria-label={l}><h3 aria-level={2}>{l}<button type="button" className="btn sm2" disabled={T[k].length >= 20} onClick={() => plus(k, v())}><Plus size={14} />{btn}</button></h3>{body}</section>;
   const dest = (l: string, v: TDest, set: (d: TDest) => void, self?: string) => <div className="rk-lbl"><span>{l}</span><DestSel T={T} v={v} set={set} label={l} self={self} /></div>;
   const days = (d: [number, number][][]) => up({ hor: { ...T.hor, days: d } });
   const setDay = (i: number, b: [number, number][]) => days(T.hor.days.map((x, j) => (j === i ? b : x)));
@@ -60,9 +60,9 @@ export function Templates({ groupStrats, queueStrats, ...p }: P & { groupStrats:
           <section aria-label="Général"><Lbl l="Nom du modèle"><input className="in" value={T.l} maxLength={40} onChange={(e) => up({ l: e.target.value })} aria-label="Nom du modèle" /></Lbl></section>
           {sec('Rôles', 'roles', 'Rôle', () => ({ name: 'Nouveau rôle', n: 1 }), T.roles.map((r) => <div key={r.id} className="tpg">
             <input className="in" value={r.name} maxLength={60} onChange={(e) => put('roles', r.id, { name: e.target.value })} aria-label="Nom du rôle" /><RoleN v={r.n} set={(v) => put('roles', r.id, { n: num(v) })} l={r.name} />{del('roles', r)}</div>))}
-          <section aria-label="Chemin des appels"><h3>Chemin des appels</h3><div className="tpb" style={{ paddingRight: 14 }}>
+          <section aria-label="Chemin des appels"><h3 aria-level={2}>Chemin des appels</h3><div className="tpb" style={{ paddingRight: 14 }}>
             {dest('Quand c’est ouvert', T.plan.open, (open) => up({ plan: { ...T.plan, open } }))}{dest('Quand c’est fermé', T.plan.closed, (closed) => up({ plan: { ...T.plan, closed } }))}</div></section>
-          <section aria-label="Horaires"><h3>Horaires</h3><Lbl l="Nom"><input className="in" value={T.hor.name} maxLength={60} onChange={(e) => up({ hor: { ...T.hor, name: e.target.value } })} aria-label="Nom des horaires" /></Lbl>
+          <section aria-label="Horaires"><h3 aria-level={2}>Horaires</h3><Lbl l="Nom"><input className="in" value={T.hor.name} maxLength={60} onChange={(e) => up({ hor: { ...T.hor, name: e.target.value } })} aria-label="Nom des horaires" /></Lbl>
             {DAYS.map((l, i) => { const b = T.hor.days[i], end = b.length ? b[b.length - 1][1] : 0;
               const sel = (j: number, k: 0 | 1) => { const min = k ? b[j][0] : j ? b[j - 1][1] : -1, max = k ? b[j + 1]?.[0] ?? 24.25 : b[j][1];
                 return <select className="in num" value={b[j][k]} onChange={(e) => setDay(i, b.map((x, n) => (n === j ? (k ? [x[0], Number(e.target.value)] : [Number(e.target.value), x[1]]) : x)))} aria-label={`${l}, tranche ${j + 1}, ${k ? 'fin' : 'début'}`}>{TIMES.filter((t) => t > min && t < max).map((t) => <option key={t} value={t}>{hh(t)}</option>)}</select>; };

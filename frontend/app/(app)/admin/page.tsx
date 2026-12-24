@@ -1,12 +1,14 @@
 'use client';
 // Admin (équipes GC) : tous les réglages communs à Telora et au serveur Wazo, au même endroit.
 // Les changements de toutes les parties s'accumulent, puis partent avec un seul « Enregistrer ».
+import { ask } from '@/components/Ask';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight, Loader2, Save, Search } from '@/components/icons';
 import { api } from '@/lib/api';
 import { setData, useApi } from '@/lib/cache';
-import { Toast } from '@/components/AppRoot';
+import { useTitle } from '@/lib/title';
+import { Toast, useToast } from '@/components/AppRoot';
 import { CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { useMe } from '@/components/Shell';
 import { ADMIN_ITEMS, adminCmd, AdminSide, type AdminSec } from '@/components/admin/AdminSide';
@@ -29,15 +31,14 @@ function Admin() {
   const srv = useApi<{ sections: SrvSec[] }>(me?.kind === 'GC' && (sec === 'serveur' || q) ? '/admin/server' : null, { fresh: 10000 });
   const [draft, setDraft] = useState<Draft>({}); const [cd, setCd] = useState<Record<string, { code: string; enabled: boolean }>>({}); const [sd, setSd] = useState<SrvDraft>({});
   const [at, setAt] = useState<string | null>(null); const [hit, setHit] = useState<string | null>(null);
-  const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [toast, setToast] = useState('');
-  const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
+  const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [toast, say] = useToast();
   const items = useMemo(() => set.data?.items ?? [], [set.data]); const by = (k: string) => items.find((s) => s.k === k);
 
   const nSet = Object.keys(draft).length, nCod = Object.keys(cd).length, nSrv = Object.values(sd).reduce((n, x) => n + Object.keys(x).length, 0); const n = nSet + nCod + nSrv;
   const mod = useMemo(() => new Set<string>([...items.filter((s) => s.k in draft).map((s) => s.sec), ...(nCod ? ['codes'] : []), ...(nSrv ? ['serveur'] : [])]), [items, draft, nCod, nSrv]);
   const needCode = items.some((s) => s.code && s.k in draft);
   const bad = items.some((s) => s.t === 'int' && draft[s.k] !== undefined && draft[s.k] !== null && numErr(draft[s.k], s.min, s.max));
-  const leave = () => !n || window.confirm('Des changements ne sont pas enregistrés. Quitter quand même ?');
+  const leave = async () => !n || ask({ title: 'Quitter sans enregistrer ?', text: `${n} changement${n > 1 ? 's' : ''} non enregistré${n > 1 ? 's' : ''}.`, ok: 'Quitter', no: 'Rester' });
   useEffect(() => { if (!n) return; const f = (e: BeforeUnloadEvent) => { e.preventDefault(); }; window.addEventListener('beforeunload', f); return () => window.removeEventListener('beforeunload', f); }, [n]);
   useEffect(() => { if (!hit || q) return; const t = setTimeout(() => document.querySelector(`[data-k="${CSS.escape(hit)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120); const u = setTimeout(() => setHit(null), 2600); return () => { clearTimeout(t); clearTimeout(u); }; }, [hit, q, sec, at]);
 
@@ -72,8 +73,9 @@ function Admin() {
     return all.filter((r) => { const h = norm(`${r.l} ${r.x} ${ADMIN_ITEMS.find((i) => i.k === r.sec)?.l}`); return w.every((y) => h.includes(y)); }).slice(0, 40);
   }, [q, items, cod.data, srv.data]);
 
+  useTitle(ADMIN_ITEMS.find((x) => x.k === sec)?.l, 'Admin');
   if (!me) return null;
-  const go = (href: string) => { if (href.startsWith('/admin') || leave()) router.push(href); };
+  const go = async (href: string) => { if (href.startsWith('/admin') || await leave()) router.push(href); };
   const palItems: CmdItem[] = [...adminCmd(go), { kind: 'Page', t: 'Tous les clients', go: () => go('/') }, ...(cls ?? []).map((c) => ({ kind: 'Client', t: c.name, s: `${c.partner.name}, ${c.city}`, go: () => go(`/clients/${c.id}`) }))];
   const denied = me.kind !== 'GC' || set.status === 403; const cur = ADMIN_ITEMS.find((x) => x.k === sec)!;
   const plain = (skip: string[] = []) => items.filter((s) => s.sec === sec && !skip.includes(s.k)).map((s) => s.k === 'calls.hours' ? <WeekHours key={s.k} {...p(s.k)} /> : <SettingRow key={s.k} s={s} draft={draft} set={put} hit={hit} />);

@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { zoomOf } from '@/lib/display';
+import { useFocusIn } from '@/lib/focus';
 
 const GAP = 8, EDGE = 12;
 
@@ -78,6 +79,9 @@ export function Pop({ children, width = 520, onClose }: { children: ReactNode; w
     document.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key, true); };
   }, [root, onClose]);
+
+  // Une fois placée (cachée avant, elle ne peut pas prendre le focus).
+  useFocusIn(box, !!root && !!pos);
 
   if (inline) return <>{children}</>;
   return (

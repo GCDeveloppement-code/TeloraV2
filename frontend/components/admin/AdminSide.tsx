@@ -1,6 +1,7 @@
 'use client';
 // Colonne commune à la page Admin et aux comptes (équipes GC seulement).
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Activity, Bell, Building2, Cable, Hash, Layers, Link2, MonitorSmartphone, PhoneForwarded, Radio, RefreshCw, ScrollText, Server, ShieldCheck, UserPlus, Users } from '@/components/icons';
 import { useApi } from '@/lib/cache';
 import { CmdButton, type CmdItem } from '@/components/CmdPalette';
@@ -21,8 +22,10 @@ export const ADMIN_ITEMS = ADMIN_NAV.flatMap((g) => g.items);
 export const adminCmd = (go: (href: string) => void): CmdItem[] => [
   ...ADMIN_ITEMS.map((x) => ({ kind: 'Admin', t: x.l, go: () => go(`/admin?s=${x.k}`) })), { kind: 'Admin', t: 'Comptes', s: 'Accès GC et partenaires', go: () => go('/comptes') }];
 
-export function AdminSide({ me, cur, onPal, mod, leave }: { me: Me; cur: AdminSec | 'comptes'; onPal: () => void; mod?: Set<string>; leave?: () => boolean }) {
-  const out = (e: React.MouseEvent) => { if (leave && !leave()) e.preventDefault(); };
+export function AdminSide({ me, cur, onPal, mod, leave }: { me: Me; cur: AdminSec | 'comptes'; onPal: () => void; mod?: Set<string>; leave?: () => Promise<boolean> }) {
+  const router = useRouter();
+  // Changements en attente : la question est posée avant de suivre le lien.
+  const out = (e: React.MouseEvent<HTMLAnchorElement>) => { if (!mod?.size || !leave || e.ctrlKey || e.metaKey) return; e.preventDefault(); const h = e.currentTarget.getAttribute('href')!; leave().then((ok) => { if (ok) router.push(h); }); };
   const { data: upd } = useApi<{ state: string }>(me.kind === 'GC' ? '/admin/update' : null, { fresh: 600000 });
   return (
     <aside className="side ads">
@@ -31,7 +34,7 @@ export function AdminSide({ me, cur, onPal, mod, leave }: { me: Me; cur: AdminSe
       <Link href="/" className="sp" onClick={out}><Building2 size={16} />Clients</Link>
       <Link href="/parc" className="sp" onClick={out}><Radio size={16} />Parc</Link>
       {ADMIN_NAV.map((g, n) => (
-        <nav key={g.l} className="sw" aria-label={g.l}><h3>{g.l}</h3>
+        <nav key={g.l} className="sw" aria-label={g.l}><h3 aria-level={2}>{g.l}</h3>
           {g.items.map((x) => <Link key={x.k} href={`/admin?s=${x.k}`} className={`sp ${cur === x.k ? 'on' : ''}`} aria-current={cur === x.k ? 'page' : undefined}><x.i size={16} />{x.l}{mod?.has(x.k) && <span className="dot off adm-mod" title="Changements à enregistrer" />}{x.k === 'maj' && upd?.state === 'retard' && <span className="dot warn adm-mod" role="img" aria-label="Nouvelle version" title="Nouvelle version" />}</Link>)}
           {n === 1 && <Link href="/comptes" className={`sp ${cur === 'comptes' ? 'on' : ''}`} onClick={out}><Users size={16} />Comptes</Link>}
         </nav>))}

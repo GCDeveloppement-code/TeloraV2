@@ -26,7 +26,7 @@ export function BorneFields({ m, handsetModels, free, hs, bs, onHs, onBs }: { m:
   const setB = (k: number, p: Partial<BRow>) => onBs(bs.map((b, i) => (i === k ? { ...b, ...p } : b)));
   return (<>
     {dm && <section className="bdx-sec">
-      <header><h4><Radio size={16} />Bases radio</h4><span className="mono mute">{bs.length} / {m.bases}</span></header>
+      <header><h4 aria-level={3}><Radio size={16} />Bases radio</h4><span className="mono mute">{bs.length} / {m.bases}</span></header>
       {bs.length > 0 && <div className="bdx-tb bdx-b"><span>N°</span><span>Adresse MAC</span><span>Emplacement</span><span>Synchro</span><span /></div>}
       {bs.map((b, k) => <div className="bdx-tb bdx-b bdx-row" key={k} style={{ animationDelay: `${Math.min(k, 4) * 40}ms` }}>
         <span className="bdx-n mono">{k + 1}</span>
@@ -38,7 +38,7 @@ export function BorneFields({ m, handsetModels, free, hs, bs, onHs, onBs }: { m:
       {bs.length < (m.bases ?? 0) && <button type="button" className="chip add" onClick={() => onBs([...bs, { mac: '', name: '', sync: Math.min(bs.length + 1, 3) }])}><Plus size={14} />Ajouter une base</button>}
     </section>}
     <section className="bdx-sec">
-      <header><h4><Smartphone size={16} />Combinés</h4><span className="bdx-cap"><span className="mono">{hs.length} / {cap}</span><i><b style={{ width: `${Math.max(3, Math.min(100, (hs.length / cap) * 100))}%` }} /></i></span></header>
+      <header><h4 aria-level={3}><Smartphone size={16} />Combinés</h4><span className="bdx-cap"><span className="mono">{hs.length} / {cap}</span><i><b style={{ width: `${Math.max(3, Math.min(100, (hs.length / cap) * 100))}%` }} /></i></span></header>
       {hs.length > 0 && <div className={`bdx-tb ${m.ipui ? 'bdx-hi' : 'bdx-h'}`}><span>Compte</span><span>Modèle</span><span>Ligne</span>{m.ipui && <span>IPUI</span>}<span /></div>}
       {hs.map((h, k) => <div className={`bdx-tb ${m.ipui ? 'bdx-hi' : 'bdx-h'} bdx-row`} key={k} style={{ animationDelay: `${Math.min(k, 4) * 40}ms` }}>
         <span className="bdx-acc mono">{k + 1}</span>
@@ -95,7 +95,7 @@ export function BorneSchema({ id, deviceId, say, onDone, lineSt = {}, sync }: { 
     <div className="bdx">
       <div className={`bdx-map ${v.dm ? '' : 'mono-cell'}`}>
         {v.dm && <section className="bdx-col" aria-label="Bases radio">
-          <header><h4>Bases radio</h4><button className="btn ghost sm2" onClick={() => setEdBases(!edBases)}>{edBases ? 'Terminé' : 'Modifier'}</button></header>
+          <header><h4 aria-level={3}>Bases radio</h4><button className="btn ghost sm2" onClick={() => setEdBases(!edBases)}>{edBases ? 'Terminé' : 'Modifier'}</button></header>
           {bs.map((b, k) => <div key={k} className="bdx-chain" style={{ animationDelay: `${Math.min(k, 5) * 40}ms` }}>
             {edBases ? <div className="bdx-node ed">
               <input className="in" value={b.name} onChange={(e) => setB(k, { name: e.target.value })} placeholder="Emplacement" aria-label={`Emplacement de la base ${k + 1}`} />
@@ -122,7 +122,7 @@ export function BorneSchema({ id, deviceId, say, onDone, lineSt = {}, sync }: { 
         </section>
 
         <section className="bdx-col wide" aria-label="Comptes et combinés">
-          <header><h4>Comptes et combinés</h4><span className="mono mute">{hs.length} / {v.lines}</span></header>
+          <header><h4 aria-level={3}>Comptes et combinés</h4><span className="mono mute">{hs.length} / {v.lines}</span></header>
           {hs.map((h, k) => { const l = h.lineId ? lines.get(h.lineId) : null; return (
             <div key={k} className="bdx-acct" style={{ animationDelay: `${Math.min(k, 8) * 35}ms` }}>
               <i className="bdx-f" aria-hidden="true" />

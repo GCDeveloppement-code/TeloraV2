@@ -3,6 +3,7 @@
 // une partie d'une fiche ou un poste. Clavier d'abord : flèches, Entrée, Échap.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from '@/components/icons';
+import { useFocusIn } from '@/lib/focus';
 
 export interface CmdItem { kind: string; t: string; s?: string; go: () => void }
 
@@ -33,6 +34,8 @@ export function CmdPalette({ open, onClose, items, placeholder = 'Client, partie
   const [i, setI] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusIn(box, open);
 
   useEffect(() => { if (open) { setQ(''); setI(0); setTimeout(() => input.current?.focus(), 0); } }, [open]);
 
@@ -57,7 +60,7 @@ export function CmdPalette({ open, onClose, items, placeholder = 'Client, partie
 
   return (
     <div className="cmdo" onMouseDown={onClose}>
-      <div className="cmdp" role="dialog" aria-modal="true" aria-label="Aller à" onMouseDown={(e) => e.stopPropagation()} onKeyDown={key}>
+      <div ref={box} className="cmdp" role="dialog" aria-modal="true" aria-label="Aller à" onMouseDown={(e) => e.stopPropagation()} onKeyDown={key}>
         <label className="cmdi">
           <Search size={18} aria-hidden="true" />
           <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label="Rechercher" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-activedescendant={found[i] ? `cmd-${i}` : undefined} />

@@ -15,7 +15,7 @@ export function Impacts({ g }: { g: { PUB: Config; SV: Config } }) {
   const [all, setAll] = useState(false);
   const list = useMemo(() => impacts(g.PUB, g.SV), [g.PUB, g.SV]);
   return (
-    <section className="imp"><h3>Ce qui change pour les appelants</h3>
+    <section className="imp"><h3 aria-level={2}>Ce qui change pour les appelants</h3>
       {!list.length ? <p className="mute">Rien ne change pour eux.</p> : <div className="imp-l">{(all ? list : list.slice(0, FIRST)).map((x, i) => (
         <article key={i} className="imp-i">
           <header><b className="num">{x.nums.length > 2 ? `${x.nums[0]} et ${x.nums.length - 1} autres` : x.nums.join(', ')}</b><span>{[x.when, x.keys].filter(Boolean).join(' · ').replace(/(\d) h\b(?: (?=\d))?/g, (m, d) => `${d}\u00a0h${m.endsWith(' ') ? '\u00a0' : ''}`)}</span></header>

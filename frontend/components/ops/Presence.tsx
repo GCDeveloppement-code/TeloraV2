@@ -254,7 +254,7 @@ export function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { ba
 
   return (
     <aside className="pz-insp" {...(onClose ? { 'aria-labelledby': 'pz-h' } : { 'aria-label': `Renvois de ${p.who}` })} onKeyDown={(e) => { if (onClose && e.key === 'Escape' && !pick) { e.stopPropagation(); onClose(); } }}>
-      {onClose && <header className="pz-ih"><Av who={p.who} /><div><h3 id="pz-h" tabIndex={-1} ref={head}>{p.who}</h3><small>{p.ext ? <>Poste <span className="mono">{p.ext}</span> · </> : null}{colL(p.col)}</small></div>
+      {onClose && <header className="pz-ih"><Av who={p.who} /><div><h3 aria-level={2} id="pz-h" tabIndex={-1} ref={head}>{p.who}</h3><small>{p.ext ? <>Poste <span className="mono">{p.ext}</span> · </> : null}{colL(p.col)}</small></div>
         <button className="ico" onClick={onClose} aria-label="Fermer le panneau"><X size={16} /></button></header>}
 
       <div className={`pz-row ${d.dnd ? 'on' : ''}`}>

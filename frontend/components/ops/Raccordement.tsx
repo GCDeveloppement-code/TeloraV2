@@ -2,6 +2,7 @@
 // Trunk d'un client (équipes GC) : trunks SIP, sorties et leurs motifs,
 // test de bout en bout ; les numéros à risque se règlent dans Sécurité (RiskAllow). Données lues et écrites en
 // direct dans Wazo par /clients/:id/raccordement. Fiche du trunk (dans la page) : TrunkEditor.
+import { ask } from '@/components/Ask';
 import './raccordement.css';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -69,7 +70,7 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
     <TrunkEd f={ed.f} live={ed.f.id ? T.get(ed.f.id) : undefined} set={(f) => setEd({ k: 'trunk', f })} d={d} base={base} busy={busy} close={() => setEd(null)}
       save={(b) => run('save', ed.f.id ? 'Trunk enregistré' : 'Trunk créé', () => api(ed.f.id ? `${base}/trunks/${ed.f.id}` : `${base}/trunks`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)
         .then((r) => { if (r) setRecon(Date.now() + 90_000); })}
-      del={() => confirm(`Supprimer le trunk ${ed.f.label} ?`) && run('del', 'Trunk supprimé', () => api(`${base}/trunks/${ed.f.id}`, { method: 'DELETE' }), true)} />);
+      del={async () => await ask({ title: `Supprimer le trunk ${ed.f.label} ?`, ok: 'Supprimer', danger: true }) && run('del', 'Trunk supprimé', () => api(`${base}/trunks/${ed.f.id}`, { method: 'DELETE' }), true)} />);
 
   return (
     <div className="rk">
@@ -83,7 +84,7 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
 
       {res && (
         <div className={`rk-res ${res.ok ? 'ok' : 'bad'}`} role="status">
-          <h3>{res.ok ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}{res.ok ? 'Prêt à appeler' : `${res.steps.filter((s: any) => s.s === 'bad').length} problème(s)`}
+          <h3 aria-level={2}>{res.ok ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}{res.ok ? 'Prêt à appeler' : `${res.steps.filter((s: any) => s.s === 'bad').length} problème(s)`}
             {res.fixable && <button className="btn sm2" disabled={!!busy} onClick={repair}>{busy === 'fix' ? <Loader2 size={14} className="spin" /> : <Wrench size={14} />}Réparer</button>}
             <button className="ib" onClick={() => setRes(null)} aria-label="Fermer"><X size={14} /></button></h3>
           {res.steps.map((s: any, i: number) => (
@@ -102,7 +103,7 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
         </section>
 
         <section>
-          <h3 className="sub3" style={{ marginTop: 0 }}>Trunks</h3>
+          <h3 aria-level={2} className="sub3" style={{ marginTop: 0 }}>Trunks</h3>
           <div className="rk-trk">
             {trs.map((t) => (
               <button key={t.id} className={`node ${t.outcalls.length ? 't-call' : 't-ext'}`} onClick={() => editTrunk(t)}>
@@ -111,7 +112,7 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
             <button className="node rk-add" onClick={newTrunk}><Plus size={16} />Trunk</button>
           </div>
 
-          <h3 className="sub3">Numéros à risque</h3>
+          <h3 aria-level={2} className="sub3">Numéros à risque</h3>
           <button className="node t-sec rk-risk" onClick={goSec}>
             <span className="ni"><ShieldAlert size={15} /></span>
             <span className="nt"><b>Surtaxés et international</b>
@@ -121,7 +122,7 @@ export function Raccordement({ id, say, goSec }: { id: string; say: (t: string) 
 
       {ed?.k === 'out' && <OutEd f={ed.f} set={(f) => setEd({ k: 'out', f })} d={d} busy={busy} close={() => setEd(null)}
         save={(b) => run('save', ed.f.id ? 'Sortie enregistrée' : 'Sortie créée', () => api(ed.f.id ? `${base}/sorties/${ed.f.id}` : `${base}/sorties`, { method: ed.f.id ? 'PUT' : 'POST', body: b }), true)}
-        del={() => confirm(`Supprimer la sortie ${ed.f.name} ?`) && run('del', 'Sortie supprimée', () => api(`${base}/sorties/${ed.f.id}`, { method: 'DELETE' }), true)} />}
+        del={async () => await ask({ title: `Supprimer la sortie ${ed.f.name} ?`, ok: 'Supprimer', danger: true }) && run('del', 'Sortie supprimée', () => api(`${base}/sorties/${ed.f.id}`, { method: 'DELETE' }), true)} />}
     </div>
   );
 }
@@ -168,7 +169,7 @@ function OutEd({ f, set, d, busy, close, save, del }: { f: any; set: (f: any) =>
         <div className="vor"><span className="vol"><b>Active</b></span><Sw on={f.enabled} set={(v) => up({ enabled: v })} label="Sortie active" /></div>
         <Lbl l="Numéro présenté"><input className="in mono" value={f.callerId} onChange={(e) => up({ callerId: e.target.value })} placeholder="02 41 00 00 00" /></Lbl>
       </div>
-      <div className="eds"><h3>Numéros autorisés</h3>
+      <div className="eds"><h3 aria-level={2}>Numéros autorisés</h3>
         <span className="rk-chips">{d.presets.map((p: any) => {
           const forced = p.forced; const locked = p.risk && !d.allow[p.risk]; const on = forced ? hasUrg : f.presets.includes(p.k);
           return <button key={p.k} type="button" className={`chip pick ${on ? 'on' : ''} ${p.risk ? 'risk' : ''}`} aria-pressed={on} disabled={forced || (locked && !on)} title={p.d}
@@ -176,7 +177,7 @@ function OutEd({ f, set, d, busy, close, save, del }: { f: any; set: (f: any) =>
         })}</span>
         <Lbl l="Préfixe de sortie" q="Chiffre composé avant le numéro, retiré avant l’envoi à l’opérateur. Jamais sur les urgences."><span className="seg">{d.outPrefixes.map((p: string) => <button key={p || 'none'} className={f.outPrefix === p ? 'on' : ''} onClick={() => up({ outPrefix: p })}>{p || 'Aucun'}</button>)}</span></Lbl>
       </div>
-      <div className="eds"><h3>Trunks</h3>
+      <div className="eds"><h3 aria-level={2}>Trunks</h3>
         <div className="rk-ord">{f.trunkIds.map((tid: number, i: number) => { const t = T.get(tid); const { cls, ...dp } = drag(tid); return (
           <div key={tid} className={`rk-it ${cls}`} {...dp}><GripVertical size={14} /><small>{i === 0 ? 'Principal' : 'Secours'}</small><b>{t?.label ?? `Trunk ${tid}`}</b>{t && <Dot t={t} />}
             <button className="ib" onClick={() => up({ trunkIds: f.trunkIds.filter((x: number) => x !== tid) })} aria-label="Retirer"><X size={14} /></button></div>); })}</div>

@@ -2,6 +2,7 @@
 // Numéros à risque (surtaxés, international hors Europe) : la part GC de la
 // protection contre la fraude, au même endroit que les droits d'appel. Écrit
 // en direct dans Wazo par /clients/:id/raccordement/autorisations.
+import { ask } from '@/components/Ask';
 import './raccordement.css';
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Lock, ShieldAlert } from '@/components/icons';
@@ -28,7 +29,7 @@ export function RiskAllow({ id, say }: { id: string; say: (t: string) => void })
 
   return (
     <section className="rsk internal" aria-labelledby="rsk-h">
-      <h3 className="sub3" id="rsk-h" style={{ marginTop: 0 }}><Lock size={14} />Numéros à risque<span className="rsk-gc">Équipes GC</span><Q t="Bloqués par défaut contre la fraude, pour tous les postes du client. Chaque activation est tracée avec sa raison." /></h3>
+      <h3 aria-level={2} className="sub3" id="rsk-h" style={{ marginTop: 0 }}><Lock size={14} />Numéros à risque<span className="rsk-gc">Équipes GC</span><Q t="Bloqués par défaut contre la fraude, pour tous les postes du client. Chaque activation est tracée avec sa raison." /></h3>
       {err && <p className="err">{err}</p>}
       {!allow && !err && <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p>}
       {allow && (
@@ -38,10 +39,10 @@ export function RiskAllow({ id, say }: { id: string; say: (t: string) => void })
             return (<div key={k}>
               <div className={`node t-sec permN ${a ? 'on' : ''}`}><span className="ni"><ShieldAlert size={15} /></span>
                 <span className="nt"><b>{l}</b><small>{a ? `Autorisé par ${a.by}, ${new Date(a.at).toLocaleDateString('fr-FR')}` : 'Bloqué'}</small></span>{a && <Q t={a.reason} />}
-                <Sw on={!!a || why?.kind === k} label={l} disabled={!!busy} set={(v) => {
+                <Sw on={!!a || why?.kind === k} label={l} disabled={!!busy} set={async (v) => {
                   if (v) setWhy({ kind: k, text: '' });
                   else if (why?.kind === k) setWhy(null);
-                  else if (confirm(`Bloquer à nouveau : ${l} ? Les motifs concernés seront retirés des sorties.`)) put(k, l, false);
+                  else if (await ask({ title: `Bloquer à nouveau : ${l} ?`, text: 'Les motifs concernés seront retirés des sorties.', ok: 'Bloquer' })) put(k, l, false);
                 }} /></div>
               {why?.kind === k && !a && (
                 <div className="rk-why"><input className="in" autoFocus value={why.text} onChange={(e) => setWhy({ kind: k, text: e.target.value })} placeholder="Raison (10 caractères au moins)" aria-label="Raison de l’autorisation" maxLength={300} />
@@ -49,7 +50,7 @@ export function RiskAllow({ id, say }: { id: string; say: (t: string) => void })
             </div>);
           })}
         </div>)}
-      <h3 className="sub3">Droits par poste</h3>
+      <h3 aria-level={2} className="sub3">Droits par poste</h3>
     </section>
   );
 }

@@ -1,15 +1,35 @@
 'use client';
 // Briques communes de la mise en page « liste + panneau ».
+import { useEffect, useRef, useState } from 'react';
 import { Search } from '@/components/icons';
 import { hueOf, iniOf } from '@/components/services/engine';
 import './lp.css';
+
+// Liste au clavier : une seule étape de Tab, puis flèches, Début et Fin ouvrent la fiche voisine.
+const opts = (b: HTMLElement) => [...b.querySelectorAll<HTMLElement>('[role=option]')];
+function move(e: React.KeyboardEvent<HTMLDivElement>) {
+  const l = opts(e.currentTarget), i = l.indexOf(e.target as HTMLElement);
+  const n = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: l.length - 1 }[e.key];
+  if (i < 0 || n === undefined) return;
+  e.preventDefault();
+  if (l[n]) { l[n].focus(); l[n].click(); }
+}
+
+export function LList({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { const l = box.current ? opts(box.current) : []; const on = l.find((x) => x.getAttribute('aria-selected') === 'true') ?? l[0]; l.forEach((x) => { x.tabIndex = x === on ? 0 : -1; }); });
+  // Liste vide : ce n'est plus une liste de choix, juste un texte.
+  const [none, setNone] = useState(false);
+  useEffect(() => { setNone(!box.current || !opts(box.current).length); });
+  return <div ref={box} className="llist" role={none ? undefined : 'listbox'} aria-label={none ? undefined : 'Liste'} onKeyDown={move}>{children}</div>;
+}
 
 export function LP({ tool, list, panel, panelKey, narrow }: { tool?: React.ReactNode; list: React.ReactNode; panel: React.ReactNode; panelKey?: string | number | null; narrow?: boolean }) {
   return (
     <div className={`lp ${narrow ? 'narrow' : ''}`}>
       {tool && <div className="ltool">{tool}</div>}
       <div className="lwrap">
-        <div className="llist" role="listbox" aria-label="Liste">{list}</div>
+        <LList>{list}</LList>
         <div className="lpan">{panelKey == null ? panel : <div key={panelKey} className="lpanin">{panel}</div>}</div>
       </div>
     </div>

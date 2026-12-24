@@ -3,6 +3,7 @@
 // filtrage, standard, droit d'appel) : création, modification, suppression.
 // Elle se déplie dans la page, sous la barre d'outils (plus de volet latéral).
 // Appliqué tout de suite dans Wazo, tracé dans l'historique.
+import { askLeave } from '@/components/Ask';
 import { useEffect, useRef, useState } from 'react';
 import { Car, Check, Filter, Headphones, Loader2, Megaphone, Music, PhoneCall, Search, Shield, Trash2, Users, Video, X, Zap } from '@/components/icons';
 import { api } from '@/lib/api';
@@ -79,9 +80,12 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
   }, [base, kind, fid]);
   // Amène la fiche dans la vue à son ouverture.
   useEffect(() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [kind, fid]);
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+  // Des changements commencés : la question est posée avant de fermer.
+  const dirty = useRef(false);
+  const quit = async () => { if (!dirty.current || await askLeave()) onClose(); };
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); quit(); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const up = (p: F) => { setF((x) => ({ ...x, ...p })); setErr(''); };
+  const up = (p: F) => { dirty.current = true; setF((x) => ({ ...x, ...p })); setErr(''); };
   const users = c?.users ?? [];
   const title = fid ? (f?.name || KIND[kind]) : FEATURE_ADD[kind];
   const lockAllow = kind === 'perm' && c && !c.gc;
@@ -113,7 +117,7 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
         <header className="edh">
           <span className="ni big"><Ic size={19} /></span>
           <div className="edtt"><span className="pk">{KIND[kind]}</span><h2 id="fedt">{title}</h2></div>
-          <button className="ico" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
+          <button className="ico" onClick={quit} aria-label="Fermer"><X size={18} /></button>
         </header>
         {!f || !c ? <div className="edb"><p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture dans Wazo…</p>{err && <p className="hint err" role="alert">{err}</p>}</div> : (
           <div className="edb stg">
@@ -127,13 +131,13 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
             </section>
 
             {kind === 'pick' && (<>
-              <section className="eds"><h3><Zap size={15} />Peuvent intercepter</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} />
+              <section className="eds"><h3 aria-level={2}><Zap size={15} />Peuvent intercepter</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} />
                 {c.groups.length > 0 && <div className="fsub"><span className="fsl">Groupes</span><Picks all={c.groups} sel={f.groups} set={(v) => up({ groups: v })} label={(g) => g.name} /></div>}</section>
-              <section className="eds"><h3><PhoneCall size={15} />Postes interceptables</h3><People all={users} sel={f.targets} set={(v) => up({ targets: v })} />
+              <section className="eds"><h3 aria-level={2}><PhoneCall size={15} />Postes interceptables</h3><People all={users} sel={f.targets} set={(v) => up({ targets: v })} />
                 {c.groups.length > 0 && <div className="fsub"><span className="fsl">Groupes</span><Picks all={c.groups} sel={f.targetGroups} set={(v) => up({ targetGroups: v })} label={(g) => g.name} /></div>}</section>
             </>)}
 
-            {kind === 'conf' && (<section className="eds"><h3><Shield size={15} />Accès</h3>
+            {kind === 'conf' && (<section className="eds"><h3 aria-level={2}><Shield size={15} />Accès</h3>
               <div className="edg">
                 <Field l="Code d’accès"><input className="in mono" inputMode="numeric" value={f.pin} onFocus={() => f.pin === '••••' && up({ pin: '' })} onChange={(e) => up({ pin: e.target.value.replace(/\D/g, '') })} placeholder="Aucun" /></Field>
                 <Field l="Code animateur" help="Celui qui le compose anime la salle : il peut couper le micro des autres participants."><input className="in mono" inputMode="numeric" value={f.adminPin} onFocus={() => f.adminPin === '••••' && up({ adminPin: '' })} onChange={(e) => up({ adminPin: e.target.value.replace(/\D/g, '') })} placeholder="Aucun" /></Field>
@@ -143,7 +147,7 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
               <div className="frow"><Seg label="Enregistrement" v={!!f.record} set={(v) => up({ record: v })} o={[[false, 'Pas d’enregistrement'], [true, 'Salle enregistrée']]} /></div>
             </section>)}
 
-            {kind === 'park' && (<section className="eds"><h3><Car size={15} />Places</h3>
+            {kind === 'park' && (<section className="eds"><h3 aria-level={2}><Car size={15} />Places</h3>
               <div className="edg">
                 <Field l="Première place"><input className="in mono" inputMode="numeric" value={f.slotsStart} onChange={(e) => up({ slotsStart: e.target.value.replace(/\D/g, '') })} placeholder="701" /></Field>
                 <Field l="Dernière place"><input className="in mono" inputMode="numeric" value={f.slotsEnd} onChange={(e) => up({ slotsEnd: e.target.value.replace(/\D/g, '') })} placeholder="710" /></Field>
@@ -152,16 +156,16 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
             </section>)}
 
             {kind === 'page' && (<>
-              <section className="eds"><h3><Megaphone size={15} />Peuvent annoncer</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} /></section>
-              <section className="eds"><h3><Users size={15} />Postes qui reçoivent</h3><People all={users} sel={f.targets} set={(v) => up({ targets: v })} />
+              <section className="eds"><h3 aria-level={2}><Megaphone size={15} />Peuvent annoncer</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} /></section>
+              <section className="eds"><h3 aria-level={2}><Users size={15} />Postes qui reçoivent</h3><People all={users} sel={f.targets} set={(v) => up({ targets: v })} />
                 <div className="frow"><Seg label="Réponse" v={!!f.duplex} set={(v) => up({ duplex: v })} o={[[false, 'Haut-parleur seul'], [true, 'Les postes peuvent répondre']]} /></div>
                 <div className="frow"><Seg label="Bip" v={!!f.announce} set={(v) => up({ announce: v })} o={[[true, 'Bip avant l’annonce'], [false, 'Sans bip']]} /></div></section>
             </>)}
 
             {kind === 'filt' && (<>
-              <section className="eds"><h3><Filter size={15} />Appels filtrés de</h3><People all={users} sel={f.targets} set={(v) => up({ targets: v })} one /></section>
-              <section className="eds"><h3><Users size={15} />Assistants</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} exclude={f.targets} /></section>
-              <section className="eds"><h3><PhoneCall size={15} />Sonnerie</h3>
+              <section className="eds"><h3 aria-level={2}><Filter size={15} />Appels filtrés de</h3><People all={users} sel={f.targets} set={(v) => up({ targets: v })} one /></section>
+              <section className="eds"><h3 aria-level={2}><Users size={15} />Assistants</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} exclude={f.targets} /></section>
+              <section className="eds"><h3 aria-level={2}><PhoneCall size={15} />Sonnerie</h3>
                 <div className="fopts">{c.strategies.map((s) => <button type="button" key={s.k} className={`fopt ${f.strategy === s.k ? 'on' : ''}`} aria-pressed={f.strategy === s.k} onClick={() => up({ strategy: s.k })}>{s.l}</button>)}</div>
                 <div className="edg" style={{ marginTop: 12 }}>
                   <Field l="Quels appels"><select className="in" value={f.source} onChange={(e) => up({ source: e.target.value })}>{c.sources.map((s) => <option key={s.k} value={s.k}>{s.l}</option>)}</select></Field>
@@ -169,11 +173,11 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
                 </div></section>
             </>)}
 
-            {kind === 'sb' && (<section className="eds"><h3><Headphones size={15} />Opératrices</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} />
+            {kind === 'sb' && (<section className="eds"><h3 aria-level={2}><Headphones size={15} />Opératrices</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} />
               <div className="edg" style={{ marginTop: 12 }}><Field l="Sonnerie (s)"><input className="in mono" inputMode="numeric" value={f.timeout ?? ''} onChange={(e) => up({ timeout: e.target.value.replace(/\D/g, '') })} /></Field></div></section>)}
 
             {kind === 'perm' && (<>
-              <section className="eds"><h3><Shield size={15} />Règle</h3>
+              <section className="eds"><h3 aria-level={2}><Shield size={15} />Règle</h3>
                 <div className="frow"><Seg label="Effet" v={f.mode} set={(v) => up({ mode: v })} o={lockAllow ? [['deny', 'Bloque']] : [['deny', 'Bloque'], ['allow', 'Autorise']]} /></div>
                 <div className="fpat">
                   <div className="kchips">{(f.patterns ?? []).map((p: string) => <span key={p} className="chip pers mono">{p}<button type="button" className="x" onClick={() => up({ patterns: f.patterns.filter((x: string) => x !== p) })} aria-label={`Retirer ${p}`}><X size={12} /></button></span>)}</div>
@@ -184,13 +188,13 @@ export function FeatureEditor({ id, kind, fid, onClose, onDone, say }: { id: str
                 <div className="kchips fquick">{[['_00.', 'International'], ['_08[019].', 'Surtaxés'], ['_06.', 'Mobiles 06'], ['_07.', 'Mobiles 07']].map(([p, l]) => <button type="button" key={p} className="chip add" onClick={() => !(f.patterns ?? []).includes(p) && up({ patterns: [...(f.patterns ?? []), p] })}>{l}</button>)}</div>
                 <div className="edg" style={{ marginTop: 12 }}><Field l="Mot de passe" help="Facultatif : à composer pour passer outre la règle."><input className="in mono" value={f.pin} onFocus={() => f.pin === '••••' && up({ pin: '' })} onChange={(e) => up({ pin: e.target.value.replace(/[^0-9#*]/g, '') })} placeholder="Aucun" /></Field></div>
               </section>
-              <section className="eds"><h3><Users size={15} />S’applique à</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} />
+              <section className="eds"><h3 aria-level={2}><Users size={15} />S’applique à</h3><People all={users} sel={f.users} set={(v) => up({ users: v })} />
                 {c.groups.length > 0 && <div className="fsub"><span className="fsl">Groupes</span><Picks all={c.groups} sel={f.groups} set={(v) => up({ groups: v })} label={(g) => g.name} /></div>}
                 {c.outcalls.length > 0 && <div className="fsub"><span className="fsl">Sorties</span><Picks all={c.outcalls} sel={f.outcalls} set={(v) => up({ outcalls: v })} label={(o) => o.name} /></div>}</section>
             </>)}
 
             {(kind === 'conf' || kind === 'park' || kind === 'sb') && c.moh.length > 0 && (
-              <section className="eds"><h3><Music size={15} />Musique d’attente</h3>
+              <section className="eds"><h3 aria-level={2}><Music size={15} />Musique d’attente</h3>
                 <select className="in" value={f.moh ?? ''} onChange={(e) => up({ moh: e.target.value })} aria-label="Musique d’attente"><option value="">Par défaut</option>{c.moh.map((m) => <option key={m.name} value={m.name}>{m.label}</option>)}</select></section>)}
             {err && <p className="hint err" role="alert">{err}</p>}
           </div>
