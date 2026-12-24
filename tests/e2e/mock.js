@@ -56,6 +56,10 @@ const admin = new AdminService(FADM.fakeAdminDb({ clients: [{ id: 'c1', name: 'C
 const wadmin = new WazoAdminService(WG.wazo, fullAudit, admin);
 // Notes de version : les fichiers de test, jamais le vrai site de Wazo.
 const wupd = new WazoUpdateService(FADM.fakeAdminDb(), WG.wazo); wupd.fetchReleases = () => FADM.fakeReleases();
+// Vue du parc : le vrai ParcService sur un faux parc de quatre clients.
+const { ParcService } = require(path.join(B, 'dist/parc/parc.service.js'));
+const FPC = require(path.join(B, 'test/fake-parc.js')).createParc();
+const parc = new ParcService(FPC.prisma, FPC.wazo, fullAudit);
 function adminRoute(req, res, [, a, x], b) {
   const put = req.method === 'PUT', ip = '127.0.0.1';
   if (a === 'settings') return wrap(res, put ? admin.save(ME, b.values, b.seen ?? {}, b.code, ip) : admin.read(ME));
@@ -191,6 +195,8 @@ http.createServer((req, res) => {
     let lm; if ((lm = u.match(/^\/clients\/[\w-]+\/locaux(?:\/([\w-]+))?(?:\/plans\/(\d+))?(?:\?(.*))?$/))) return locauxRoute(req, res, lm, b, raw);
     if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true, display });
     if (u === '/auth/display' && req.method === 'PUT') { display = b; return send(res, 200, b); }
+    if (u === '/parc') return wrap(res, parc.view(ME));
+    if (u === '/parc/actions') return wrap(res, parc.act(ME, b.action, b.ids, '127.0.0.1'));
     if (u.includes('/ops/')) return opsRoute(req, res, u, b);
     let rk;
     if ((rk = u.match(/^\/clients\/[\w-]+\/features\/(choices|fax|pick|conf|park|page|filt|sb|perm)(?:\/([\w-]+))?$/))) return featRoute(req, res, rk, b);

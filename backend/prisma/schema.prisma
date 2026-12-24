@@ -183,6 +183,15 @@ model DeviceSync {
   @@index([clientId])
 }
 
+// Poste qui ne répond plus (vue du parc) : une ligne par poste, effacée à son retour.
+// exact : false si la panne était déjà là quand Telora a commencé à regarder.
+model PosteDown {
+  deviceId String   @id
+  clientId String
+  since    DateTime @default(now())
+  exact    Boolean  @default(false)
+}
+
 // BETA « Locaux » : plan des bureaux d'un site. Bâtiment repris des données publiques
 // (RNB pour le contour, BD TOPO pour la hauteur) et ce que le chef de projet dessine
 // dessus (niveaux occupés, pièces, emplacement des postes, calage des plans).
