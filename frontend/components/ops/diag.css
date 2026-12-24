@@ -1,0 +1,42 @@
+/* Diagnostic d'un appel et avant / après de la publication */
+.app .dg{display:flex;flex-direction:column;gap:12px;min-width:0}
+.app .dg-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.app .dg-box{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--bg);animation:up .3s cubic-bezier(.2,.8,.2,1) both}
+.app .dg-v{display:flex;align-items:flex-start;gap:10px;font-size:15px;font-weight:600;line-height:1.4;color:var(--ink);margin:0}
+.app .dg-v .so,.app .dg-v svg{flex:none;margin-top:2px}
+.app .dg-v.ok>:first-child{color:var(--ok)}.app .dg-v.warn>:first-child{color:var(--warn)}.app .dg-v.bad>:first-child{color:var(--bad)}
+.app .dg-v>span{flex:1;min-width:0}
+.app .dg-at{font-size:12.5px;color:var(--mute)}
+.app .dg-box .seg{width:fit-content;max-width:100%;flex-wrap:wrap}
+.app .dg-box .seg button{display:inline-flex;align-items:center;gap:8px}
+.app .dg-steps{list-style:none;margin:0;padding:0;position:relative}
+.app .dg-steps li{position:relative;display:flex;gap:12px;align-items:flex-start;padding:7px 0;font-size:13.5px;line-height:1.45}
+.app .dg-steps li::before{content:"";position:absolute;left:5px;top:24px;bottom:-10px;width:2px;background:var(--line)}
+.app .dg-steps li:last-child::before{display:none}
+.app .dg-i{width:12px;height:12px;flex:none;margin-top:4px;border-radius:50%;border:2px solid var(--mute);background:var(--bg);box-sizing:border-box}
+.app .dg-steps .ok .dg-i{border-color:var(--ok);background:var(--ok)}
+.app .dg-steps .warn .dg-i{border-color:var(--warn);background:var(--warn)}
+.app .dg-steps .bad .dg-i{border-color:var(--bad);background:var(--bad);border-radius:3px;transform:rotate(45deg)}
+.app .dg-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.app .dg-steps .bad .dg-t>b,.app .dg-steps .warn .dg-t>b{font-weight:600}
+.app .dg-t>b{font-weight:500;color:var(--ink)}
+.app .dg-t small{display:block;font-size:12.5px;color:var(--mute)}
+.app .dg-steps .lnk{flex:none;font-size:12.5px}
+.app .dg-h{font-size:12.5px;font-weight:700;color:var(--mute);margin:4px 0 0}
+.app .dg-nums{display:flex;flex-direction:column;gap:2px}
+.app .dg-nums button{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;text-align:left;font-size:13.5px;color:var(--ink);transition:background .2s}
+.app .dg-nums button:hover{background:var(--hov)}
+.app .dg-nums small{font-size:12.5px;color:var(--mute);flex:1;min-width:140px}
+.app .dg-nums .dot.bad{background:var(--bad)}
+.app .imp{grid-column:1/-1;min-width:0}
+.app .imp-l{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto}
+.app .imp-i{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;background:var(--sf)}
+.app .imp-i header{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline;margin-bottom:6px}
+.app .imp-i header b{font-weight:600}.app .imp-i header span{color:var(--mute);font-size:12.5px}
+.app .ba{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px;line-height:1.5}
+.app .ba dt{color:var(--mute);font-size:12.5px;line-height:19.5px}
+.app .ba dd{display:block;margin:0;min-width:0;overflow-wrap:anywhere}
+.app .ba .was{color:var(--mute)}.app .ba .now{margin-top:0;font-size:inherit;font-weight:600;color:var(--ink)}
+.app .ba i{font-style:normal;color:var(--mute);font-weight:400;padding:0 6px}
+.app .imp .lnk{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.app .dg-box{animation:none}}

@@ -28,6 +28,7 @@ import { InspectorView, TopBarsView } from '@/components/services/views';
 import { Mode, type ModeK } from '@/components/Mode';
 import { PlanEditor } from '@/components/schema/PlanEditor';
 import { Postes, type Poste } from '@/components/ops/Postes';
+import { Diag, type DiagEnv } from '@/components/ops/Diag';
 import { Lines } from '@/components/ops/Lines';
 import { EngineLP, HorLP, LP_TABS, NumsLP, type LpTab } from '@/components/lp/EngineLP';
 import { LHead, LP, LRow, LSec } from '@/components/lp/ListPanel';
@@ -226,10 +227,22 @@ function ClientView({ id }: { id: string }) {
   const go = (t: string) => setState({ tab: t, ed: null, hsel: null, psel: null, presFocus: null, keyFocus: null });
   const toPres = (ext: string) => setState({ tab: 'pres', ed: null, psel: null, presFocus: ext });
   // Fiche d'un utilisateur : ses renvois Wazo (immédiats) à côté de la suite du brouillon.
+  // « Pourquoi ça ne sonne pas ? » : la version publiée, et le raccourci vers l'écran qui débloque.
+  const dgEnv: DiagEnv | null = cfg && {
+    id, cfg: cfg.published, closure: cfg.closure, can: (t) => entries.some((g) => g[3].some((x) => x[0] === t)),
+    go: (f) => {
+      if (f.tab === 'pres' && f.id) return toPres(f.id);
+      if (f.tab === 'postes') { const p = postes?.find((x) => x.ext === f.id); go('postes'); if (p) setSel(p); return; }
+      if (f.tab === 'nums') return setState({ tab: 'nums', ne: f.id ?? '', dpt: '', ed: null, psel: null });
+      if (['grp', 'files', 'svi'].includes(f.tab)) return setState({ tab: f.tab, ed: { t: f.tab, id: f.id, dpf: '', del: 0 }, psel: null, dpt: '' });
+      go(f.tab);
+    },
+  };
   const uExt = SX?.ed.on && SX.ed.isUser ? String(SX.ed.ext) : '';
   const V = {
     sx: SX, s, set: setState, say, simulate: () => setState((st: any) => ({ sim: (st.sim || 0) + 1 })),
     draft: <Mode k="d" />, fwd: uExt ? <UserForwards key={uExt} id={id} ext={uExt} go={() => toPres(uExt)} /> : null,
+    diag: dgEnv ? (x: { num: string }) => (dgEnv.cfg.nums.some((n) => n.id === x.num) ? <Diag key={x.num} env={dgEnv} num={x.num} /> : null) : null,
   };
   // Suite « si pas de réponse » du brouillon, montrée dans l'écran Présence et renvois.
   const fallback = (ext: string) => {
@@ -337,7 +350,7 @@ function ClientView({ id }: { id: string }) {
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && prep != null && me.kind === 'GC' && postes.length === 0 && <div className="lp"><div className="lpan">{prepPanel(postes)}</div></div>}
               {postes && postes.length > 0 && <Postes id={id} postes={postes} sel={sel} onSel={setSel} isGc={isGc} say={say} onDone={() => { loadPostes(); loadLogs(); }}
-                prep={prep != null && isGc ? prepPanel(postes) : null} onKey={(uuid, pos) => setState({ tab: 'keys', keyFocus: { uuid, pos } })} />}
+                prep={prep != null && isGc ? prepPanel(postes) : null} diag={(ext) => (dgEnv?.cfg.users.some((u) => u.ext === ext) ? <Diag key={ext} env={dgEnv} ext={ext} /> : null)} onKey={(uuid, pos) => setState({ tab: 'keys', keyFocus: { uuid, pos } })} />}
             </>)}
 
             {SX && LP_TABS.includes(tab) && tab !== 'snd' && <EngineLP V={V} tab={tab as LpTab} />}

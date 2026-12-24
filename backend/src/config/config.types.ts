@@ -10,7 +10,9 @@ export interface Queue { id: string; name: string; ext: string; strat: string; m
 export interface Ivr { id: string; name: string; ext: string; greet: string; keys: { k: string; d: Dest | null }[]; timeout: Dest | null; invalid: Dest | null }
 export interface Vm { id: string; name: string; kind: 'perso' | 'grp'; ext: string; owners: string[]; mail: boolean; email: string; greet: string; ask?: boolean; attach?: boolean; del?: boolean; maxm?: number; lang?: string }
 export interface Snd { id: string; name: string; kind: 'moh' | 'ann'; dur: string }
-export interface Num { id: string; num: string; type: string; d: Dest | null }
+// sch : horaire que Wazo applique vraiment à ce numéro (null : aucun). Lu seulement, pour le
+// diagnostic et la simulation ; la publication ne le compare pas.
+export interface Num { id: string; num: string; type: string; d: Dest | null; sch?: { hor: string; closed: Dest | null } | null }
 export interface Exc { id: string; d: string; l: string; mode: 'closed' | 'am' }
 // Période réglée dans Wazo sous une forme que Telora n'édite pas (plusieurs jours, saison, autre destination…).
 export interface WazoPeriod { k: string; open: boolean; l: string; from: string; to: string; wd: number[]; md: number[]; m: number[]; d?: Dest }

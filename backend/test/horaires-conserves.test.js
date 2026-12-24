@@ -80,3 +80,8 @@ test('publier pendant une fermeture immédiate : tout rouvre, sans jour férié 
   await x.cfg.reopen(U, 'c1');
   assert.deepEqual(x.sch.exceptional_periods.map(day), ['25/12 00:00', '1/1 00:00'], 'Noël, pendant la fermeture, reste férié');
 });
+
+test('chaque numéro porte l’horaire que Wazo lui applique', async () => {
+  const x = setup([]); const n = (await x.cfg.get(U, 'c1')).published.nums[0];
+  assert.deepEqual(n.sch, { hor: 'h1', closed: { t: 'vm', id: 'v8' } });
+});

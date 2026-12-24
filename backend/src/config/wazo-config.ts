@@ -196,9 +196,10 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
   const main = incalls.find((i) => DIGITS(i.extensions?.[0]?.exten ?? '').endsWith(DIGITS(client.mainNumber ?? '').slice(-9))) ?? incalls[0];
   const planHor = main?.schedules?.[0]?.id ? `h${main.schedules[0].id}` : '';
   const plan: Config['plan'] = { open: main ? toDest(main.destination, ctx) : null, closed: planHor ? toDest(ctx.raw.schedules.get(planHor)?.closed_destination, ctx) : null, hor: planHor };
+  const schOf = (i: any): Num['sch'] => { const s = i.schedules?.[0]?.id && ctx.raw.schedules.get(`h${i.schedules[0].id}`); return s && s.enabled !== false ? { hor: `h${s.id}`, closed: toDest(s.closed_destination, ctx) } : null; };
   const nums: Num[] = incalls.map((i) => { ctx.raw.incalls.set(`n${i.id}`, i);
     const followsPlan = i === main || (!!planHor && i.schedules?.[0]?.id && `h${i.schedules[0].id}` === planHor && JSON.stringify(i.destination) === JSON.stringify(main?.destination));
-    return { id: `n${i.id}`, num: fmtNum(i.extensions?.[0]?.exten ?? ''), type: i === main ? 'Principal' : i.description || 'Ligne directe', d: followsPlan ? { t: 'plan' } : toDest(i.destination, ctx) }; });
+    return { id: `n${i.id}`, num: fmtNum(i.extensions?.[0]?.exten ?? ''), type: i === main ? 'Principal' : i.description || 'Ligne directe', d: followsPlan ? { t: 'plan' } : toDest(i.destination, ctx), sch: schOf(i) }; });
   if (!hor.length) {
     hor.push({ id: 'new-h-bureaux', name: 'Bureaux', days: weekOf(), hol: fixedHolidays(), exc: [] });
     plan.hor = 'new-h-bureaux';
