@@ -28,6 +28,8 @@ export interface Config {
   uo: Record<string, { who?: string; ext?: string; fwd?: Dest | null; cid?: string; email?: string; mob?: string }>;
   xu: { key: string; who: string; ext: string }[];
   hid: string[];
+  // Dernier modèle posé et points à reprendre avant de publier (config/templates.ts). Seulement dans un brouillon.
+  tpl?: { l: string; todo: string[] };
 }
 
 export interface Meta {
