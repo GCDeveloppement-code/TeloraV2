@@ -4,7 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { ClientsService, type Poste } from '../clients/clients.service';
 import type { AuthUser } from '../auth/auth.types';
 import { cfgId } from '../devices/devices.service';
-import { buildDestination, cleanDestination, cleanLabel, describe, destKey, type FkInput, type FkRefs, LABEL_MAX, MAX_POS, nativeKey, nativeLines, phoneInfo, supportsBlf, TYPE_FR } from './funckeys.catalog';
+import { buildDestination, cleanDestination, cleanLabel, describe, destKey, EXTEN, type FkInput, type FkRefs, LABEL_MAX, MAX_POS, nativeKey, nativeLines, phoneInfo, supportsBlf, TYPE_FR } from './funckeys.catalog';
 
 // Touches programmables d'un poste (CRUD complet et réorganisation) au-dessus
 // de wazo-confd : GET /users/{uuid}/funckeys, PUT et DELETE /users/{uuid}/funckeys/{position},
@@ -165,6 +165,29 @@ export class FunckeysService {
       () => this.wazo.put(`/confd/1.1/users/${uuid}/funckeys/${pos}`, { blf, label, destination: dest }, x.t),
       old ? sum(old.destination, old.label, !!old.blf) : undefined, sum(dest, label, blf));
     return this.done(x, uuid);
+  }
+
+  // Touches demandées par Synapse, écrites d'un coup : collègues, puis numéros rapides.
+  // was : ce que Synapse avait écrit la dernière fois. Si quelqu'un les a retouchées depuis,
+  // on n'y touche pas (null).
+  async apply(user: AuthUser, id: string, uuid: string, want: { blf: string[]; speed: { label: string; exten: string }[] }, was: string | null, ip: string): Promise<string | null> {
+    const x = await this.ctx(user, id, ip);
+    const { me, users } = await this.target(x, uuid);
+    await this.noDect(x, uuid);
+    const print = async () => JSON.stringify([...(await this.current(x, uuid)).entries()].filter(([, k]) => !k.inherited).sort((a, b) => a[0] - b[0]).map(([p, k]) => [p, !!k.blf, destKey(cleanDestination(k.destination))]));
+    const now = await print();
+    if (now !== '[]' && now !== was) return null;
+    const safe = (l: string) => l.replace(/[\x00-\x1f;]/g, ' ').trim().slice(0, LABEL_MAX) || null;
+    const seen = new Set<string>();
+    const list = [
+      ...want.blf.map((k) => users.find((u) => u.uuid === k)).filter((u) => u && u.uuid !== uuid).map((u) => ({ blf: true, label: safe(full(u)), destination: { type: 'user', user_id: u.id } as Record<string, unknown> })),
+      ...want.speed.filter((k) => EXTEN.test(k.exten)).map((k) => ({ blf: false, label: safe(k.label), destination: { type: 'custom', exten: k.exten } as Record<string, unknown> })),
+    ].filter((k) => { const d = destKey(k.destination as any); return !seen.has(d) && !!seen.add(d); }).slice(0, MAX_POS);
+    if (now === '[]' && !list.length) return now;
+    await this.trace(x, 'Touches reçues de Synapse', full(me), () => this.wazo.put(`/confd/1.1/users/${uuid}/funckeys`, { keys: Object.fromEntries(list.map((k, i) => [String(i + 1), k])) }, x.t), undefined, { touches: list.length });
+    const out = await print();
+    await this.pushNative(x, uuid);
+    return out;
   }
 
   async remove(user: AuthUser, id: string, uuid: string, pos: number, ip: string) {

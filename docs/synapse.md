@@ -31,47 +31,92 @@ identifiant plus tard (bouton « Modifier » de la fiche client).
   l'identifiant Synapse. Exemple : `https://synapse.exemple.fr/clients/{id}`.
   Sans identifiant ou sans cette variable, le bouton reste grisé.
 
-## Bouton « Telora » de Synapse
+## Échange avec Synapse
 
-Sur un plan d'appels dont la plateforme est « Wazo (Telora) », Synapse envoie :
+Synapse envoie et relit, **Telora n'appelle jamais Synapse**. Les deux applications
+n'ont en commun que les routes ci-dessous : l'une peut être arrêtée, déplacée ou
+mise à jour sans l'autre. Une fois Telora revenu, Synapse reprend où elle en était.
+
+| Route | Rôle |
+|---|---|
+| `GET /api/sync/v1/ping` | Telora répond et la clé est bonne |
+| `GET /api/sync/v1/clients` | date de la dernière activité de chaque client relié, hors Synapse |
+| `GET /api/sync/v1/clients/<id>` | état du client et ses plans, avec ce qui a été publié dans Telora |
+| `PUT /api/sync/v1/clients/<id>` | envoi du client, du partenaire, des plans et des appareils |
+
+Toutes demandent `Authorization: Bearer <SYNAPSE_SYNC_KEY>`. `<id>` est
+l'identifiant Synapse du client. Corps de l'envoi :
 
 ```
-PUT /api/sync/clients/<identifiant Synapse du client>
-Authorization: Bearer <SYNAPSE_SYNC_KEY>
-{ "name", "city", "mainNumber"?, "internalNote"?,
+{ "name", "city", "mainNumber"?,
   "partner": { "synapseId", "name", "color"? },
-  "sites": [ { "id", "nom", "plan": <données du plan d'appels Synapse> } ] }
+  "sites": [ { "id", "nom", "plan": <données du plan d'appels Synapse>,
+               "equipements"?: [ { "mac", "serie"?, "modele"?, "role"? } ] } ],
+  "rev"?, "remplacer"? }
 ```
 
-Ce que fait Telora (`backend/src/sync/`) :
+**Règle de compatibilité** : on peut ajouter un champ ou une route à `v1`, jamais en
+retirer ni en changer le sens. Un changement plus profond se fait dans une `v2`
+servie à côté de `v1` le temps que Synapse suive.
+
+### Ce que fait un envoi (`backend/src/sync/`)
 
 1. **Partenaire** repris par son identifiant Synapse, ou par son nom s'il a été créé
    à la main (il est alors relié), sinon créé.
-2. **Client** créé avec son tenant Wazo, ou mis à jour (nom, ville, numéro, partenaire).
-3. **Plan d'appels** converti en **brouillon** (`synapse-plan.ts`) : postes devenus
-   utilisateurs avec leur ligne, téléphones par MAC, messageries, groupes, files,
-   SVI, calendriers, numéros entrants et lignes directes (SDA). Rien n'est écrit
-   dans la téléphonie : le staging relit dans Telora et clique « Publier ».
-   Les téléphones sont créés et rattachés à leur ligne pendant la publication.
-4. **Multi-site** : tous les sites dans le même tenant, pour qu'ils s'appellent en
-   interne. Le site de chaque utilisateur est gardé par Telora, pas dans son nom.
-   Un numéro court en double entre deux sites est écarté et signalé.
-5. **Points à reprendre** : tout ce que Telora ne sait pas encore représenter
-   (annonces à enregistrer, horaires propres à un numéro, filtre appelant,
-   interrupteur, conférence, fax, bloc relié à aucun numéro…) est renvoyé à
-   Synapse et affiché sur la fiche client tant que le brouillon n'est pas publié.
+2. **Client** créé avec son tenant Wazo, ou mis à jour. Une valeur corrigée dans
+   Telora n'est réécrite que si Synapse a changé la sienne depuis.
+3. **Plan d'appels** converti (`synapse-plan.ts`) : postes devenus utilisateurs avec
+   leur ligne, messageries, groupes, files, SVI, calendriers, numéros entrants et
+   lignes directes. Tout arrive dans le **brouillon** : rien n'est en service avant
+   « Publier ».
+4. **Téléphones** créés pendant la publication avec leur MAC et leur numéro de série,
+   puis, juste après (`phone-finisher.ts`) : mot de passe propre, combinés et bases
+   DECT, touches programmables, enregistrement RPS. En cas d'échec, Telora
+   réessaie seul, puis l'inscrit dans l'historique. Un numéro de série ajouté plus
+   tard part au RPS sans attendre une publication.
+5. **Multi-site** : tous les sites dans le même tenant. Le site de chaque utilisateur
+   est gardé par Telora, pas dans son nom. Un numéro court en double est signalé.
+6. **Points à reprendre** : ce que Telora ne sait pas représenter (annonces à
+   enregistrer, horaires propres à un numéro, filtre appelant, interrupteur,
+   conférence, fax…) est rendu à Synapse et affiché sur la fiche client.
 
-Garde-fous : clé de service comparée en temps constant, refus si elle n'est pas
-configurée, route exemptée du contrôle d'origine (pas de cookie), traces au nom
-« Synapse ». Un client **déjà en service** n'est jamais réécrit : sa fiche suit
-Synapse, mais le plan d'appels ne l'est plus, car la publication supprimerait ce
-qui n'est pas dans le brouillon.
+### Synchronisation dans les deux sens
 
-Réglages : la clé de service se génère dans Admin, Liaisons (à défaut `SYNAPSE_SYNC_KEY` dans
-le `.env` de Telora), avec la même valeur dans le `.env` de Synapse et, côté Synapse, l'adresse de Telora.
+Les réglages communs sont mis à plat, un par un (`vue.ts`), et comparés à ce que
+Synapse connaissait déjà (table `SynapseLink`).
+
+- **Synapse vers Telora** : seuls les réglages changés dans Synapse sont écrits dans
+  le brouillon. Le reste du brouillon ne bouge pas.
+- **Telora vers Synapse** : ce qui a été **publié** est écrit dans le plan de Synapse
+  (`projection.ts`), qui garde ses blocs, ses noms et sa mise en page.
+- **Changé des deux côtés** : la valeur de Telora est gardée, et Synapse la reçoit une
+  fois publiée.
+- `rev` est la version lue par Synapse avant d'envoyer. Si Telora a changé depuis, la
+  réponse est `409` avec le code `RELIRE`, et Synapse relit avant de recommencer.
+
+Ne reviennent pas dans Synapse : les touches programmables retouchées dans Telora
+(Telora les garde), les sons, le retrait d'un téléphone.
+
+### Garde-fous
+
+- Clé de service comparée en temps constant, refus si elle n'est pas configurée,
+  route exemptée du contrôle d'origine (pas de cookie), traces au nom « Synapse ».
+- Client mis en service directement dans Telora : sa fiche suit Synapse, son plan
+  d'appels n'est jamais remplacé.
+- Brouillon préparé à la main avant le premier envoi : `409` avec le code `BROUILLON`,
+  il n'est remplacé qu'avec `"remplacer": true`.
+- Un envoi et une publication du même client ne se croisent jamais (`409`).
+- Un écran resté ouvert n'écrase pas ce que Synapse vient d'écrire dans le brouillon.
+
+### Mise en place
+
+1. Telora, Admin, Liaisons : « Générer une clé ».
+2. `.env` du serveur Synapse : `TELORA_URL` (adresse de Telora) et `TELORA_SYNC_KEY`
+   (cette clé), puis redémarrer le backend de Synapse.
+
+Si Telora change d'adresse, seule la variable `TELORA_URL` est à modifier.
 
 ## Pas encore fait
 
 - Annonces : Synapse n'a que leur description ; les fichiers son se déposent dans Telora.
 - Suppression : un client supprimé dans Synapse n'efface jamais sa téléphonie.
-- Mise à jour d'un client déjà en service depuis Synapse.
