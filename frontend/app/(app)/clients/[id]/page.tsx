@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
-  AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, Pencil, Phone,
+  AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, GitFork, Home, Loader2, Lock, Pencil, Phone,
   RefreshCw, RotateCcw, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
   PackagePlus,
 } from '@/components/icons';
@@ -73,7 +73,7 @@ const SEC = Object.fromEntries(GR.flatMap(([, it]) => it.flatMap(([k, , , subs])
 
 function ClientView({ id }: { id: string }) {
   const me = useMe();
-  const { pview, setPview, night } = useTheme();
+  const { night } = useTheme();
   // Lectures en cache : une fiche déjà ouverte (ou lue d'avance au survol dans
   // l'accueil) s'affiche tout de suite, puis se met à jour en arrière-plan.
   const cfgKey = `/clients/${id}/config`;
@@ -249,7 +249,7 @@ function ClientView({ id }: { id: string }) {
   const dyn = SX ? `${side ? 'insp' : ''} ${SX.pb.has ? 'haspb' : ''} ${SX.cl.on || SX.cl.panel ? 'hascl' : ''}` : '';
 
   return (
-    <div className={`cl scr cp-${c?.partner.id ?? ''} ${dyn}`} style={pview && c ? ({ ['--acc' as any]: c.partner.color } as React.CSSProperties) : undefined}>
+    <div className={`cl scr cp-${c?.partner.id ?? ''} ${dyn}`}>
       <nav className="rail" aria-label="Menu Wazo du client">
         <Link href="/" prefetch className="sbl" aria-label="Accueil Telora"><Lockup /></Link>
         <Link href={hd ? `/?p=${hd.partner.id}` : '/'} prefetch className="back"><ArrowLeft size={15} />Espace {hd?.partner.name ?? ''}</Link>
@@ -280,7 +280,6 @@ function ClientView({ id }: { id: string }) {
             {me.kind === 'GC' && (c?.synapseUrl
               ? <a className="btn internal" href={c.synapseUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Synapse</a>
               : <button className="btn internal" disabled title={c?.synapseId ? 'Adresse de Synapse non configurée sur le serveur' : 'Pas encore relié : renseigne son identifiant Synapse dans Modifier'}><ExternalLink size={16} />Synapse</button>)}
-            <button className="pvt2" onClick={() => setPview(!pview)}><Eye size={15} />Vue partenaire</button>
           </div>
         </div>
         {edit && c && <Sheet title="Modifier le client" onClose={() => setEdit(null)}><ClientForm partners={edit} initial={{ id: c.id, name: c.name, city: c.city, partnerId: c.partner.id, mainNumber: c.mainNumber ?? '', internalNote: c.internalNote ?? '', synapseId: c.synapseId ?? '' }}

@@ -2,10 +2,10 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2, ChevronRight, Eye, Loader2, Pencil, Plus, Search, SlidersHorizontal, Users } from '@/components/icons';
+import { Building2, ChevronRight, Loader2, Pencil, Plus, Search, SlidersHorizontal, Users } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { prefetch, useApi } from '@/lib/cache';
-import { Toast, useTheme } from '@/components/AppRoot';
+import { Toast } from '@/components/AppRoot';
 import { useMe, type Partner } from '@/components/Shell';
 import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPalette';
 import { UserBlock } from '@/components/RailParts';
@@ -17,7 +17,6 @@ interface ClientRow { id: string; name: string; city: string; partner: { id: str
 
 function Espace() {
   const me = useMe();
-  const { pview, setPview } = useTheme();
   const params = useSearchParams();
   // Le partenaire choisi vit dans l'adresse (?p=) : la fiche client y ramène,
   // et il est connu dès le premier rendu (pas d'éclair « Tous les clients »).
@@ -68,7 +67,6 @@ function Espace() {
             </button>))}
           {gc && <button className="sp addp" onClick={() => setForm('partner')}><Plus size={16} />Nouveau partenaire</button>}
         </div>
-        <button className="pvt" onClick={() => setPview(!pview)}><Eye size={16} /><span>Voir comme le partenaire</span><span className="sw2" /></button>
         {gc && <div className="sw"><Link href="/admin" className="sp"><SlidersHorizontal size={16} />Admin</Link><Link href="/comptes" className="sp"><Users size={16} />Comptes</Link></div>}
         <span style={{ flex: 1 }} />
         <UserBlock me={me} />
@@ -79,7 +77,6 @@ function Espace() {
           {gc && sp && <button className="btn sm2" onClick={() => setForm('editPartner')}><Pencil size={14} />Modifier</button>}
           <label className="srch"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Client, ville, partenaire, numéro" aria-label="Rechercher" /></label>
         </div></div>
-        {pview && <div className="banner"><Eye size={16} />Vue partenaire : informations internes masquées</div>}
         <div className="body">
           <section className="blk">
             <div className="acth"><h2>Clients</h2>{gc && partners.length > 0 && <button className="btn pri" onClick={() => setForm('client')}><Plus size={16} />Nouveau client</button>}</div>
