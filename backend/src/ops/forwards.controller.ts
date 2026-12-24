@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
@@ -26,6 +26,7 @@ class AllDto {
   @IsOptional() @IsBoolean() dnd?: boolean;
 }
 class StateDto { @IsIn(['ok', 'dnd']) state: 'ok' | 'dnd'; }
+class RightDto { @IsBoolean() enabled: boolean; }
 class CheckDto { @ValidateNested() @Type(() => DestDto) destination: DestDto; }
 
 // Présence et renvois : glisser-déposer et inspecteur. Chaque écriture est tracée.
@@ -51,4 +52,10 @@ export class ForwardsController {
     return this.fw.setOne(u, id, user, kind as FwdKind, b, r.ip ?? '');
   }
 
+  // Droits d'appel vus depuis la personne : ce qu'elle peut appeler et les règles qui la concernent.
+  @Get(':user/rights')
+  rights(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('user', ParseUUIDPipe) user: string) { return this.fw.rights(u, id, user); }
+
+  @Put(':user/rights/:perm')
+  setRight(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('user', ParseUUIDPipe) user: string, @Param('perm', ParseIntPipe) perm: number, @Body() b: RightDto, @Req() r: Request) { return this.fw.setRight(u, id, user, perm, b.enabled, r.ip ?? ''); }
 }

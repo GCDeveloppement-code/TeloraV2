@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, GitFork, Home, Loader2, Lock, Pencil, Phone,
-  RefreshCw, RotateCcw, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
+  RefreshCw, RotateCcw, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
   Layers, PackagePlus, Save,
 } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
@@ -34,7 +34,8 @@ import { EngineLP, HorLP, LP_TABS, NumsLP, type LpTab } from '@/components/lp/En
 import { LHead, LP, LRow, LSec } from '@/components/lp/ListPanel';
 import { Presence } from '@/components/ops/Presence';
 import { RiskAllow } from '@/components/ops/RiskAllow';
-import { UserForwards } from '@/components/ops/UserForwards';
+import type { PersonCtx } from '@/components/services/Person';
+import { VmOptions } from '@/components/services/VmOptions';
 
 // Plan des locaux (BETA) : la carte ne se charge que si l'on ouvre l'onglet.
 const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
@@ -258,21 +259,23 @@ function ClientView({ id }: { id: string }) {
   const menu = grFor(isGc), entries = menu.flatMap(([, it]) => it);
   const G = entries.find((g) => g[3].some((x) => x[0] === tab)) ?? entries[0];
   const sub = G[3].find((x) => x[0] === tab) ?? G[3][0];
-  const go = (t: string) => setState({ tab: t, ed: null, hsel: null, psel: null, presFocus: null, keyFocus: null });
-  const toPres = (ext: string) => setState({ tab: 'pres', ed: null, psel: null, presFocus: ext });
-  // Fiche d'un utilisateur : ses renvois Wazo (immédiats) à côté de la suite du brouillon.
-  const uExt = SX?.ed.on && SX.ed.isUser ? String(SX.ed.ext) : '';
-  const V = {
-    sx: SX, s, set: setState, say, simulate: () => setState((st: any) => ({ sim: (st.sim || 0) + 1 })),
-    draft: <Mode k="d" />, fwd: uExt ? <UserForwards key={uExt} id={id} ext={uExt} go={() => toPres(uExt)} /> : null,
-  };
+  const go = (t: string) => setState({ tab: t, ed: null, hsel: null, psel: null, keyFocus: null, utab: null, borne: null });
+  // Fiche unique d'une personne : ce qu'elle est dans Wazo (ext null : pas encore publiée) et les écrans voisins.
+  const uKey = SX?.ed.on && SX.ed.isUser ? String(s.ed.id) : '';
+  const uPub = uKey ? cfg?.published.users.find((u: any) => u.key === uKey) : null;
   // Suite « si pas de réponse » du brouillon, montrée dans l'écran Présence et renvois.
   const fallback = (ext: string) => {
     const u = SX?.L.users.find((x: any) => String(x.ext) === ext);
-    return u ? { l: u.hasFwd ? u.fwd : u.hasVm ? 'Sa messagerie' : 'Rien (l’appel s’arrête)', go: () => { setState({ tab: 'users' }); u.open(); } } : null;
+    return u ? { l: u.hasFwd ? u.fwd : u.hasVm ? 'Sa messagerie' : 'Rien (l’appel s’arrête)', go: () => { setState({ tab: 'users', utab: 'appels' }); u.open(); } } : null;
+  };
+  const V = {
+    sx: SX, s, set: setState, say, simulate: () => setState((st: any) => ({ sim: (st.sim || 0) + 1 })), draft: uKey ? null : <Mode k="d" />,
+    person: uKey ? ({ id, isGc, key: uKey, ext: uPub ? String(uPub.ext ?? '') : null, postes, say, onDone: () => { loadPostes(); loadLogs(); }, fallback, go,
+      onBorne: (borne) => { setSel(null); setState({ tab: 'postes', ed: null, borne }); } } satisfies PersonCtx) : null,
   };
   const palItems: CmdItem[] = [
     ...menu.flatMap(([, it]) => it.flatMap(([, gl, , subs]) => subs.map(([t, l]) => ({ kind: 'Partie', t: l, s: l === gl ? undefined : gl, go: () => go(t) })))),
+    ...(SX?.L.users ?? []).map((u: any) => ({ kind: 'Personne', t: u.who, s: u.ext ? `Poste ${u.ext}` : undefined, go: () => { go('users'); u.open(); } })),
     ...(postes ?? []).map((p) => ({ kind: 'Poste', t: `${p.ext} ${p.who}`, s: [p.model, p.mac].filter(Boolean).join(' · '), go: () => { go('postes'); setSel(p); } })),
     { kind: 'Page', t: 'Parc', s: 'Postes en panne chez tous les clients', go: () => router.push('/parc') },
     { kind: 'Page', t: 'Affichage', s: 'Design, icônes, lecture', go: () => router.push('/affichage') },
@@ -304,7 +307,7 @@ function ClientView({ id }: { id: string }) {
       <main className="cm" id="contenu" tabIndex={-1}>
         <div className="chd">
           <div className="chl">
-            <div className="cht"><h1>{G[1]}</h1>{sub[2] && <Mode k={sub[2]} />}</div>
+            <div className="cht"><h1>{G[1]}</h1>{sub[2] && tab !== 'users' && <Mode k={sub[2]} />}</div>
             <div className="chs">
               <span className={`chi st-${stCls}`}><span className={`dot ${stCls === 'ok' ? 'ok' : stCls === 'bad' ? 'off' : 'fail'}`} /><span>{postes ? <><span className="num">{reg}</span> postes sur <span className="num">{total}</span> enregistrés</> : 'Lecture des postes…'}</span></span>
               <span className="chi">Numéro principal <b className="mono">{hd?.mainNumber ?? '-'}</b></span>
@@ -342,7 +345,7 @@ function ClientView({ id }: { id: string }) {
             {tab === 'locaux' && c && <Locaux id={id} postes={postes ?? []} night={night} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />}
             {tab === 'trunks' && c && isGc && <Raccordement id={id} say={say} goSec={() => go('perm')} />}
             {tab === 'perm' && c && isGc && <RiskAllow id={id} say={say} />}
-            {tab === 'pres' && c && <Presence id={id} say={say} focusExt={s.presFocus} fallback={fallback} />}
+            {tab === 'pres' && c && <Presence id={id} say={say} fallback={fallback} />}
             {tab === 'lines' && c && <Lines id={id} night={night} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); if (p) setSel(p); }} />}
             {OPS_TABS.includes(tab) && tab !== 'dir' && tab !== 'pres' && c && (tab !== 'out' || me.kind === 'GC') && (
               <OpsTab tab={tab} keyFocus={s.keyFocus} id={id} isGc={me.kind === 'GC'} say={say} onPoste={(ext) => { const p = postes?.find((x) => x.ext === ext); setState({ tab: 'postes' }); if (p) setSel(p); }} />)}
@@ -380,7 +383,7 @@ function ClientView({ id }: { id: string }) {
               {me.kind === 'GC' && <PhoneSettingsCard id={id} say={say} onDone={loadLogs} />}</div>}
               {postes && postes.length === 0 && <p className="mute">Aucune ligne sur ce client pour l’instant.</p>}
               {postes && prep != null && me.kind === 'GC' && postes.length === 0 && <div className="lp"><div className="lpan">{prepPanel(postes)}</div></div>}
-              {postes && postes.length > 0 && <Postes id={id} postes={postes} sel={sel} onSel={setSel} isGc={isGc} say={say} onDone={() => { loadPostes(); loadLogs(); }}
+              {postes && postes.length > 0 && <Postes id={id} postes={postes} sel={sel} onSel={setSel} isGc={isGc} say={say} borne={s.borne} onDone={() => { loadPostes(); loadLogs(); }}
                 prep={prep != null && isGc ? prepPanel(postes) : null} onKey={(uuid, pos) => setState({ tab: 'keys', keyFocus: { uuid, pos } })} />}
             </>)}
 
@@ -392,13 +395,7 @@ function ClientView({ id }: { id: string }) {
             {SX && tab === 'vmopt' && (SX.vmo ? (<>
               <div className="vohead"><span className="node t-svc"><span className="ni"><Voicemail size={16} /></span><span className="nt"><span className="pk">Boîte réglée</span><b>{SX.vmo.name}</b><small className="mono">Boîte {SX.vmo.ext}</small></span></span>
                 <span className="seg vbox">{SX.vmo.pick.map((b: any, i: number) => <button key={i} className={b.cls} onClick={b.pick}>{b.l}</button>)}</span></div>
-              <div className={`vog stg ${SX.vmo.chg}`}>
-                <section className="vos"><h3><Lock size={15} />Accès</h3><Sw l="Demander le code" sub="Même depuis le poste de la personne" v={SX.vmo.ask} /></section>
-                <section className="vos"><h3><Clock size={15} />Messages</h3><Seg l="Messages gardés" o={SX.vmo.maxm} /><Seg l="Langue des annonces" o={SX.vmo.lang} /></section>
-                <section className="vos"><h3><ScrollText size={15} />Notifications</h3><Sw l="Copie par e-mail" v={SX.vmo.mail} />
-                  {SX.vmo.mailOn && <label className="fl" style={{ padding: '6px 0 10px' }}><span>Adresse qui reçoit les messages</span><input className="in" type="email" value={SX.vmo.email} onChange={SX.vmo.setEmail} placeholder="accueil@exemple.fr" /></label>}
-                  <Sw l="Joindre le message audio" sub="Fichier joint à l’e-mail" v={SX.vmo.attach} /><Sw l="Supprimer après l’envoi par e-mail" sub="La boîte reste vide sur le poste" v={SX.vmo.del} /></section>
-              </div>
+              <VmOptions o={SX.vmo} />
               <div className="voact"><button className="btn" onClick={SX.vmo.edit}><SlidersHorizontal size={15} />Ouvrir la fiche de la boîte</button></div>
             </>) : <p className="mute">Aucune boîte vocale sur ce client.</p>)}
 
@@ -464,12 +461,6 @@ function ClientView({ id }: { id: string }) {
 }
 
 const l2h = (l: { ok: boolean; actorName: string }) => (l.ok ? hueOf(l.actorName) : 'h0');
-function Sw({ l, sub, v }: { l: string; sub?: string; v: any }) {
-  return <div className="vor"><span className="vol"><b>{l}</b>{sub && <small>{sub}</small>}</span><button className={`swo ${v.cls}`} role="switch" aria-checked={v.a} aria-label={l} onClick={v.t}><i /></button></div>;
-}
-function Seg({ l, o }: { l: string; o: any[] }) {
-  return <div className="vor col"><span className="vol"><b>{l}</b></span><span className="seg">{o.map((x, i) => <button key={i} className={x.cls} aria-pressed={x.cur} onClick={x.pick}>{x.l}</button>)}</span></div>;
-}
 
 export default function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);

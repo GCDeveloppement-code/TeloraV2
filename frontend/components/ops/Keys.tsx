@@ -126,11 +126,11 @@ function Pick({ list, v, set, empty, label, fmt }: { list: Ref[]; v: string; set
     {list.map((o) => <option key={o.id} value={o.id}>{fmt ? fmt(o) : `${o.name ?? o.who}${o.num || o.ext ? ` · ${o.num ?? o.ext}` : ''}`}</option>)}</select></label>;
 }
 
-// focus : touche ouverte depuis la fiche d'un poste.
-export function Keys({ id, say, focus }: { id: string; say: (t: string) => void; focus?: { uuid: string; pos: number } | null }) {
+// focus : touche ouverte depuis la fiche d'un poste. only : une seule personne, sans la liste (sa fiche).
+export function Keys({ id, say, focus, only }: { id: string; say: (t: string) => void; focus?: { uuid: string; pos: number } | null; only?: string }) {
   const [d, setD] = useState<View | null>(null);
   const [err, setErr] = useState('');
-  const [user, setUser] = useState<string | null>(focus?.uuid ?? null);
+  const [user, setUser] = useState<string | null>(only ?? focus?.uuid ?? null);
   const [busy, setBusy] = useState('');
   const [f, setF] = useState<Form | null>(null);
   const [page, setPage] = useState(0);
@@ -204,6 +204,7 @@ export function Keys({ id, say, focus }: { id: string; say: (t: string) => void;
   if (!sel) return <><Bar onReload={() => load()} /><p className="mute empty2">Aucun utilisateur n’a encore de poste.</p></>;
   // Un sans fil n'a pas de touches programmables : seuls les téléphones fixes sont listés.
   const desks = d.choices.filter((c) => !c.dect);
+  if (only && (ph?.dect || d.noPhone)) return <p className="mute empty2">{ph?.dect ? 'Un combiné sans fil n’a pas de touches à programmer.' : 'Aucun téléphone associé : pas de touches à programmer.'}</p>;
   if (ph?.dect) return <><Bar onReload={() => load()} /><p className="mute empty2">Aucun téléphone fixe chez ce client : les combinés sans fil n’ont pas de touches à programmer.</p></>;
   if (d.noPhone) return <><Bar onReload={() => load()} />
     <div className="flow"><span className="node t-call wide"><span className="ni"><PhoneCall size={17} /></span><span className="nt"><span className="pk">Poste</span>
@@ -248,12 +249,7 @@ export function Keys({ id, say, focus }: { id: string; say: (t: string) => void;
   const fam = ph?.layout === 'touch' ? 'touch' : ph?.layout === 'sides' || !ph ? 'sides' : ph.right <= 3 ? 'mini' : 'right';
   const visible = KINDS;
 
-  return (<>
-    <Bar onReload={() => load(true)}>
-      {sent && sent.etat !== 'sans-objet' && <span className={`fksync ${sent.etat}`} role="status"><i />{sent.etat === 'envoye' ? 'Envoyé au poste, rechargement demandé' : sent.etat === 'inchange' ? 'Poste déjà à jour' : 'Poste non mis à jour'}
-        {sent.detail && <Tip t={sent.detail} />}</span>}
-    </Bar>
-    <LP narrow panelKey={sel.uuid} list={desks.map((c, i) => <LRow key={c.uuid} i={i} on={c.uuid === sel.uuid} onClick={() => setUser(c.uuid)} who={c.who} title={c.who} mono={c.ext} />)} panel={<div className="kpan">
+  const panel = <div className="kpan">
     <div className="flow">
       <span className="node t-call wide"><span className="ni"><PhoneCall size={17} /></span><span className="nt"><span className="pk">Poste</span>
         <b>{sel.ext} · {sel.who}</b>
@@ -341,7 +337,14 @@ export function Keys({ id, say, focus }: { id: string; say: (t: string) => void;
         </div>
       </aside>)}
     </div>
-    </div>} />
+    </div>;
+
+  return (<>
+    <Bar onReload={() => load(true)}>
+      {sent && sent.etat !== 'sans-objet' && <span className={`fksync ${sent.etat}`} role="status"><i />{sent.etat === 'envoye' ? 'Envoyé au poste, rechargement demandé' : sent.etat === 'inchange' ? 'Poste déjà à jour' : 'Poste non mis à jour'}
+        {sent.detail && <Tip t={sent.detail} />}</span>}
+    </Bar>
+    {only ? panel : <LP narrow panelKey={sel.uuid} list={desks.map((c, i) => <LRow key={c.uuid} i={i} on={c.uuid === sel.uuid} onClick={() => setUser(c.uuid)} who={c.who} title={c.who} mono={c.ext} />)} panel={panel} />}
   </>);
 }
 
