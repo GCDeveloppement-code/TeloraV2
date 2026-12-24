@@ -25,6 +25,8 @@ services:
       - ./secrets/wazo-ca.crt:/run/wazo-ca.crt:ro
       - /var/lib/telora-maj/demande:/run/maj/demande
       - /var/lib/telora-maj/etat:/run/maj/etat:ro
+      # Mesures du serveur écrites par l'hôte (deploy/telora-charge.py), en lecture seule.
+      - /var/lib/telora-charge/etat:/run/charge:ro
     ports: ["127.0.0.1:${TELORA_BACK_PORT:-4101}:3001"]
     depends_on: { db: { condition: service_healthy } }
     read_only: true

@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+import { httpTimer } from './load/http-timer';
 
 async function bootstrap() {
   for (const k of ['DATABASE_URL', 'TELORA_SECRET_KEY', 'APP_ORIGIN']) {
@@ -14,6 +15,7 @@ async function bootstrap() {
   // Un seul proxy devant (nginx sur la machine) : l'IP reelle vient de X-Forwarded-For.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  app.use(httpTimer);
   app.use(helmet());
   app.use(cookieParser());
   // Plans d'appels envoyés par Synapse : jusqu'à 50 sites. Avant la limite générale, qui ne relit pas un corps déjà lu.
