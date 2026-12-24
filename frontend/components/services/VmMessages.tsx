@@ -38,7 +38,7 @@ export function VmMessages({ cid, vm }: { cid: string; vm: number }) {
 
   return (
     <section className="eds">
-      <h3><Voicemail size={15} aria-hidden="true" />Messages reçus
+      <h3 aria-level={2}><Voicemail size={15} aria-hidden="true" />Messages reçus
         <Help align="start" label="À propos des messages" text="Ce sont les messages laissés dans cette boîte. Depuis un poste, compose *98 puis le numéro de la boîte et son mot de passe." /></h3>
       {msgs === null && <p className="mute">Chargement…</p>}
       {msgs?.length === 0 && !err && <p className="mute">Aucun message.</p>}

@@ -2,6 +2,7 @@
 // Annuaires téléphoniques d'un client : création, contacts, import et export
 // CSV. Chaque annuaire est visible sur les postes (touche Annuaire) et sert à
 // afficher le nom de l'appelant sur les appels entrants.
+import { ask } from '@/components/Ask';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookUser, Download, Loader2, Pencil, Phone, Plus, Search, Smartphone, Trash2, Upload, Users, X } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
@@ -50,7 +51,7 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
     if (okk) setBookForm(null);
   }
   async function delBook(b: Book) {
-    if (!window.confirm(`Supprimer l’annuaire « ${b.name} » et ses ${b.count ?? ''} contacts ? Les postes ne le verront plus.`)) return;
+    if (!await ask({ title: `Supprimer l’annuaire « ${b.name} » ?`, text: `Ses ${b.count ?? ''} contacts seront supprimés, les postes ne le verront plus.`, ok: 'Supprimer', danger: true })) return;
     await run('del', 'Annuaire supprimé', async () => setData(await api(`${base}/${b.uuid}`, { method: 'DELETE' })));
   }
   async function saveContact(e: React.FormEvent) {
@@ -60,7 +61,7 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
     if (okk) { setForm(null); loadContacts(); load(); }
   }
   async function delContact(c: Contact) {
-    if (!sel || !window.confirm(`Supprimer ${c.display_name} ?`)) return;
+    if (!sel || !await ask({ title: `Supprimer ${c.display_name} ?`, ok: 'Supprimer', danger: true })) return;
     if (await run(c.id, 'Contact supprimé', () => api(`${base}/${sel}/contacts/${c.id}`, { method: 'DELETE' }))) { loadContacts(); load(); }
   }
   async function importFile(f: File) {
@@ -84,7 +85,7 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
     <div className="abk">
       <aside className="abl">
         <div className="abi"><span className="ni"><Users size={16} /></span><span className="nt"><b>Collaborateurs</b><small>{data.users ?? '?'} personnes</small></span></div>
-        <h3 className="sub3">Annuaires partagés</h3>
+        <h3 aria-level={2} className="sub3">Annuaires partagés</h3>
         <div className="stg abs">{data.books.map((b) => (
           <button key={b.uuid} className={`abb ${sel === b.uuid ? 'on' : ''}`} onClick={() => setSel(b.uuid)}>
             <span className="ni"><BookUser size={16} /></span><span className="nt"><b>{b.name}</b><small>{b.count ?? '?'} contact{(b.count ?? 0) > 1 ? 's' : ''}{b.onPhones ? ' · sur les postes' : ' · pas encore sur les postes'}</small></span></button>))}
@@ -102,7 +103,7 @@ export function Phonebook({ id, say }: { id: string; say: (t: string) => void })
       <section className="abm">
         {!book ? <p className="mute abm0">Crée un annuaire pour y ajouter des contacts.</p> : (<>
           <div className="abh">
-            <div><h3>{book.name}</h3>{book.description && <p className="mute">{book.description}</p>}</div>
+            <div><h3 aria-level={2}>{book.name}</h3>{book.description && <p className="mute">{book.description}</p>}</div>
             <span className="abha">
               <button className="ico" onClick={() => setBookForm({ uuid: book.uuid, name: book.name, description: book.description })} aria-label="Renommer l’annuaire"><Pencil size={15} /></button>
               <button className="ico" onClick={() => delBook(book)} aria-label="Supprimer l’annuaire"><Trash2 size={15} /></button>

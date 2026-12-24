@@ -1,4 +1,5 @@
 'use client';
+import { ask as question } from '@/components/Ask';
 import { Pop } from '@/components/Pop';
 // Outils de maintenance des postes physiques : lien de provisioning, préparation
 // d'un poste depuis le stock (adresse MAC, numéro de série) et accès sécurisé au
@@ -119,7 +120,7 @@ export function DeviceAccess({ id, deviceId, say }: { id: string; deviceId: stri
     setBusy('');
   }
   async function secure() {
-    if (st?.secured && !window.confirm('Changer le mot de passe de ce poste ? Wazo lui enverra le nouveau à sa prochaine synchronisation.')) return;
+    if (st?.secured && !await question({ title: 'Changer le mot de passe de ce poste ?', text: 'Wazo lui enverra le nouveau à sa prochaine synchronisation.', ok: 'Changer' })) return;
     setBusy('sec');
     try { setSt(await api(`${base}/secure`, { method: 'POST', body: {} })); setPw(null); say(st?.secured ? 'Nouveau mot de passe envoyé au poste' : 'Ce poste a maintenant son propre mot de passe'); }
     catch (err: any) { say(err.message); }
@@ -129,7 +130,7 @@ export function DeviceAccess({ id, deviceId, say }: { id: string; deviceId: stri
 
   return (
     <section className="dacc">
-      <h4><KeyRound size={15} />Accès au poste</h4>
+      <h4 aria-level={3}><KeyRound size={15} />Accès au poste</h4>
       <div className={`dacs ${st.secured ? 'ok' : 'warn'}`}>{st.secured ? <><ShieldCheck size={14} />Mot de passe propre à ce poste</> : <><ShieldAlert size={14} />Mot de passe commun à tous les postes non sécurisés</>}</div>
       <dl className="dl2"><dt>Identifiant</dt><dd className="mono">{st.username}</dd>
         <dt>Mot de passe</dt><dd className="mono dpw">{pw ? <>{pw.password}<button className="ico" onClick={() => copy(pw.password, 'pw')} aria-label="Copier le mot de passe">{k === 'pw' ? <Check size={14} /> : <Copy size={14} />}</button><small>masqué dans {left} s</small><button className="ico" onClick={() => setPw(null)} aria-label="Masquer"><EyeOff size={14} /></button></> : '••••••••••••'}</dd></dl>
@@ -187,7 +188,7 @@ export function DeviceLifecycle({ id, deviceId, mac, ext, borne, say, onDone }: 
 
   return (
     <section className="dacc pcy">
-      <h4><Wrench size={15} />{borne ? 'Cycle de la borne' : 'Cycle du poste'}</h4>
+      <h4 aria-level={3}><Wrench size={15} />{borne ? 'Cycle de la borne' : 'Cycle du poste'}</h4>
       <div className="dacb pcy-t" role="group" aria-label={borne ? 'Actions sur la borne' : 'Actions sur le poste'}>
         <button className={`btn sm2 ${mode === 'rep' ? 'on' : ''}`} aria-expanded={mode === 'rep'} onClick={() => tab('rep')}><ArrowRightLeft size={14} />Remplacer</button>
         {!borne && <button className={`btn sm2 ${mode === 'dis' ? 'on' : ''}`} aria-expanded={mode === 'dis'} onClick={() => tab('dis')}><Unlink size={14} />Dissocier</button>}

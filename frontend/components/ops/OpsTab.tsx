@@ -318,7 +318,7 @@ export function OpsTab({ tab, id, isGc, say, onPoste, keyFocus }: { keyFocus?: {
       return (<>{head}<Soft err={d.err} />
         <div className="qstats"><span><b className="num">{d.total}</b> appels aujourd’hui</span><span><b className="num">{d.rate}</b> des entrants décrochés</span><span><b className="num">{d.missed}</b> manqués</span><span><b className="num">{d.avg}</b> de durée moyenne</span></div>
         <div className="chart">{d.bars.map((b: any) => <div className={`bc ${b.cls}`} key={b.h}><span className="bv mono">{b.n}</span><span className="bt"><i style={{ height: `${b.pct}%` }} /></span><span className="bh">{b.h}</span></div>)}</div>
-        <h3 className="sub3">Qui décroche le plus</h3>
+        <h3 aria-level={2} className="sub3">Qui décroche le plus</h3>
         {d.top.length === 0 ? <Empty>Pas encore d’appel décroché aujourd’hui.</Empty> : <div className="pairs stg">{d.top.map((t: any) => <div className="tp2" key={t.who}><Av who={t.who} /><b>{t.who}</b><span className="dbar"><i style={{ width: `${t.pct}%` }} /></span><span className="mono">{t.n}</span></div>)}</div>}
       </>);
 

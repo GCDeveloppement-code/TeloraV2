@@ -24,10 +24,10 @@ export function TemplateFields({ list, v, set, none, known = [] }: { list: Templ
         {list.map((t) => <button key={t.id} type="button" role="radio" aria-checked={v.tpl === t.id} className={`tpo ${v.tpl === t.id ? 'on' : ''}`} onClick={() => v.tpl !== t.id && set(switchTo(t, v, !known.length))}><b>{t.l}</b><small>{summary(t)}</small></button>)}
       </div>
       {T && <>
-        {known.length > 0 && <section aria-label="Utilisateurs du client"><h3 className="tph">Utilisateurs du client</h3>
+        {known.length > 0 && <section aria-label="Utilisateurs du client"><h3 aria-level={2} className="tph">Utilisateurs du client</h3>
           <div className="tpk">{known.map((u) => <label key={u.key} className="tpu"><span><b>{u.who}</b><small className="num">{u.ext}</small></span>
             <select className="in" value={v.roles[u.key] ?? ''} onChange={(e) => set({ ...v, roles: { ...v.roles, [u.key]: e.target.value } })} aria-label={`Rôle de ${u.who}`}><option value="">Aucun rôle</option>{roles}</select></label>)}</div></section>}
-        <section aria-label="Personnes à créer"><h3 className="tph">{known.length ? 'Personnes à créer' : 'Personnes'}<Q t="Une ligne sans nom est ignorée. Sans numéro, le premier numéro libre est donné. Une liste copiée d’un tableur (nom, numéro, rôle) se colle dans un nom." /></h3>
+        <section aria-label="Personnes à créer"><h3 aria-level={2} className="tph">{known.length ? 'Personnes à créer' : 'Personnes'}<Q t="Une ligne sans nom est ignorée. Sans numéro, le premier numéro libre est donné. Une liste copiée d’un tableur (nom, numéro, rôle) se colle dans un nom." /></h3>
           <div className="tpr">{v.rows.map((r, i) => <div key={r.id} className="tpl">
             <input className="in" value={r.who} maxLength={120} placeholder="Prénom Nom" onChange={(e) => up(r.id, { who: e.target.value })} onPaste={(e) => paste(e, r)} aria-label={`Nom, personne ${i + 1}`} />
             <select className="in" value={r.role} onChange={(e) => up(r.id, { role: e.target.value })} aria-label={`Rôle, personne ${i + 1}`}>{roles}<option value="">Aucun rôle</option></select>

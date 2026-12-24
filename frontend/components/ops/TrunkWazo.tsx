@@ -205,7 +205,7 @@ function TrunkTab({ f, up, d }: { f: any; up: Up; d: any }) {
       <Fld l="Context"><select className="in mono" value={f.context} aria-label="Context" onChange={(e) => up({ context: e.target.value })}>
         {!f.id && <option value="">{d.sip.incalls[0] ?? 'Aucun'}</option>}{[...new Set([...(f.id && f.context ? [f.context] : []), ...d.sip.incalls])].map((c: string) => <option key={c} value={c}>{c}</option>)}</select></Fld>
     </div>
-    <h3 className="wz-h">Remplissage automatique</h3>
+    <h3 aria-level={2} className="wz-h">Remplissage automatique</h3>
     <div className="wz-form">
       {inp('host', 'Serveur', M.host || 'sip.operateur.fr')}
       {inp('port', 'Port', '5060', { inputMode: 'numeric', onChange: (e: any) => up({ port: e.target.value.replace(/\D/g, '').slice(0, 5) }) })}
