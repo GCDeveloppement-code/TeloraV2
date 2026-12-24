@@ -167,6 +167,8 @@ export function buildServices(env: any, s: any, setState: any): any {
       dItem('~','hor:'+h.id,'Horaires '+o.name+' : '+ch.slice(0,3).join(', ')+(ch.length>3?' et '+(ch.length-3)+' autre'+(ch.length>4?'s':''):''),goH,D=>{D.hor=D.hor.map(y=>y.id===h.id?J(o):y);});});
     (PUB.hor||[]).forEach(o=>{if(!(SV.hor||[]).find(y=>y.id===o.id))dItem('-','hor:'+o.id,'Suppression : horaires « '+o.name+' »',null,D=>{D.hor.push(J(o));});});
     if((PUB.plan.hor||'h1')!==(SV.plan.hor||'h1'))dItem('~','plan:hor','Plan d’appel : suit les horaires « '+((SV.hor.find(h=>h.id===SV.plan.hor)||{}).name||'')+' »',()=>setState({tab:'plan'}),D=>{D.plan.hor=PUB.plan.hor||'h1';});
+    /* téléphones et touches reçus de Synapse : posés par la publication, sans réglage à montrer ici */
+    (env.extra||[]).forEach(l=>DIFF.push({k:'~',cls:'mod',l:l,go:()=>{},canGo:false,rev:null}));
     /* une personne compte comme modifiée aussi quand sa propre boîte vocale l'est */
     const chgOf=(t,id)=>{if(CHG[t+':'+id])return 1;const v=t==='user'?persoVm(SV,id):null;return v?CHG['vm:'+v.id]:0;};
     /* ---------- fiche d'édition ---------- */

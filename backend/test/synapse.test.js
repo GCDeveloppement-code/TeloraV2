@@ -1,15 +1,12 @@
 // Bouton « Telora » de Synapse : conversion du plan d'appels en brouillon,
-// import complet (partenaire, client, brouillon) et clé de service.
+// et clé de service. L'échange complet est dans synapse-liaison.test.js.
 // Lancer après `npm run build`.
 require('reflect-metadata');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { convertPlans, normMac } = require('../dist/sync/synapse-plan.js');
-const { SyncService } = require('../dist/sync/sync.service.js');
 const { SyncKeyGuard } = require('../dist/sync/sync-key.guard.js');
-const { DirectoryService } = require('../dist/clients/directory.service.js');
 const { planSteps } = require('../dist/config/wazo-config.js');
-const { fakeDirectory } = require('./fake-directory.js');
 
 const H = (a, b, c, d) => ({ amFrom: a, amTo: b, pmFrom: c, pmTo: d });
 // Cabinet sur deux sites : un standard avec horaires, SVI, groupe, file, messageries.
@@ -117,53 +114,6 @@ test('publication : chaque téléphone est créé puis rattaché à la ligne de 
   await tel[0].run();
   assert.deepEqual(calls.filter((c) => c[0] !== 'GET').map((c) => c.slice(0, 2)), [['POST', '/confd/1.1/devices'], ['PUT', '/confd/1.1/lines/55/devices/dev-80%3A5e%3Ac0%3Aaa%3Abb%3A01']]);
   assert.deepEqual(meta.devices, {}, 'plus rien en attente une fois publié');
-});
-
-function importSetup() {
-  const f = fakeDirectory();
-  const log = [], drafts = new Map();
-  f.db.configDraft = {
-    findUnique: async ({ where }) => drafts.get(where.clientId) ?? null,
-    upsert: async ({ where, create, update }) => drafts.set(where.clientId, { ...(drafts.get(where.clientId) ?? create), ...update }),
-  };
-  const audit = { log: async (e) => log.push(e) };
-  let liveUsers = [];
-  const wazo = { ...f.wazo, get: async (p) => (p.startsWith('/confd/1.1/users') ? { items: liveUsers } : { items: [] }) };
-  const sync = new SyncService(f.db, wazo, audit, new DirectoryService(f.db, f.wazo, audit));
-  return { f, sync, log, drafts, setLive: (u) => { liveUsers = u; } };
-}
-const body = () => ({ name: 'Cabinet des Arcades', city: 'Angers', mainNumber: '0241000000', partner: { synapseId: 'PART-7', name: 'VIP Telecom' }, sites: plans() });
-
-test('import Synapse : partenaire, client, tenant Wazo et brouillon, rejouable', async () => {
-  process.env.APP_ORIGIN = 'https://telora.test';
-  const { f, sync, log, drafts, setLive } = importSetup();
-  const r = await sync.importClient('CLI-42', body(), '10.0.0.1');
-  assert.equal(r.created, true); assert.equal(r.draft, true);
-  assert.equal(r.url, `https://telora.test/clients/${r.clientId}`);
-  assert.deepEqual([f.partners.length, f.clients.length, f.tenants.size], [1, 1, 1]);
-  assert.equal(drafts.get(r.clientId).updatedBy, 'Synapse');
-  assert.equal(r.counts.utilisateurs, 4); assert.equal(r.counts.telephones, 2);
-  assert.equal(f.clients[0].meta.sites.length, 2);
-  assert.ok(log.some((e) => e.actorName === 'Synapse' && /brouillon/.test(e.action)), 'tracé au nom de Synapse');
-  // Deuxième clic : même client, même tenant, brouillon remplacé
-  const r2 = await sync.importClient('CLI-42', { ...body(), city: 'Cholet' }, '');
-  assert.equal(r2.clientId, r.clientId); assert.equal(r2.created, false);
-  assert.equal(f.tenants.size, 1, 'pas de deuxième tenant');
-  assert.equal(f.clients[0].city, 'Cholet');
-  assert.ok(r2.warnings[0].includes('brouillon précédent'));
-  // Client déjà en service : la fiche suit Synapse, le plan n'est plus touché
-  setLive([{ uuid: 'x', id: 1, firstname: 'A', lines: [] }]);
-  const r3 = await sync.importClient('CLI-42', body(), '');
-  assert.equal(r3.draft, false);
-  assert.match(r3.warnings[0], /déjà en service/);
-});
-
-test('import Synapse : partenaire créé à la main repris par son nom', async () => {
-  const { f, sync } = importSetup();
-  f.partners.push({ id: 'p-main', name: 'VIP Telecom', slug: 'vip-telecom', color: '#000000', synapseId: null });
-  await sync.importClient('CLI-1', body(), '');
-  assert.equal(f.partners.length, 1);
-  assert.equal(f.partners[0].synapseId, 'PART-7');
 });
 
 test('clé de service Synapse', () => {

@@ -5,7 +5,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators';
 import { ConfigService } from './config.service';
 
-class DraftDto { @IsObject() data: any; }
+class DraftDto { @IsObject() data: any; @IsOptional() @IsString() @MaxLength(40) seen?: string | null; }
 class PublishDto { @IsOptional() @IsArray() changes?: { s: string; l: string }[]; }
 class RestoreDto { @IsOptional() @IsBoolean() undo?: boolean; }
 class CloseDto { @Matches(/^(1h|14|dem|man|m:\d{1,5}|at:\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/) until: string; @IsOptional() @IsString() @MaxLength(200) sound?: string; @IsOptional() @IsObject() dest?: any; }
@@ -17,7 +17,7 @@ export class ConfigController {
   constructor(private cfg: ConfigService) {}
 
   @Get('config') get(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.cfg.get(u, id); }
-  @Put('draft') draft(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: DraftDto) { return this.cfg.saveDraft(u, id, b.data); }
+  @Put('draft') draft(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: DraftDto) { return this.cfg.saveDraft(u, id, b.data, b.seen); }
   @Delete('draft') discard(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() r: Request) { return this.cfg.discard(u, id, r.ip ?? ''); }
   @Post('publish') @HttpCode(200) publish(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() b: PublishDto, @Req() r: Request) { return this.cfg.publish(u, id, b.changes ?? [], r.ip ?? ''); }
   @Post('versions/:vid/restore') @HttpCode(200) restore(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('vid', ParseUUIDPipe) vid: string, @Body() b: RestoreDto, @Req() r: Request) { return this.cfg.restore(u, id, vid, b.undo === true, r.ip ?? ''); }

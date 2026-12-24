@@ -20,11 +20,31 @@ type Db = PrismaService & { configDraft: any; configVersion: any; closure: any }
 
 const UNTIL: Record<string, string> = { '1h': 'pendant 1 heure', '14': 'jusqu’à 14 h', dem: 'jusqu’à demain à l’ouverture', man: 'jusqu’à réouverture manuelle' };
 
+// Ce qui suit une publication sans en faire partie (liaison Synapse). Une erreur ici ne
+// change jamais le résultat de la publication, déjà faite dans Wazo.
+export interface PublishHook {
+  done(clientId: string, published: Config, ids: Map<string, string>): Promise<void>;
+  partial(clientId: string, ids: Map<string, string>): Promise<void>;
+  // Ce que la publication fera en plus du brouillon, en clair.
+  pending(clientId: string): Promise<string[]>;
+}
+
 @Injectable()
 export class ConfigService implements OnModuleInit, OnModuleDestroy {
   private log = new Logger('Config');
   private timer: NodeJS.Timeout | null = null;
   private running = new Set<string>();
+  private hooks: PublishHook[] = [];
+  onPublish(h: PublishHook) { this.hooks.push(h); }
+  private async after(run: (h: PublishHook) => Promise<void>) {
+    for (const h of this.hooks) await run(h).catch((e) => this.log.error(`Suite de la publication : ${(e as Error).message}`));
+  }
+  // Écrire dans le brouillon depuis Synapse et publier ne se croisent jamais.
+  async exclusive<T>(clientId: string, run: () => Promise<T>): Promise<T> {
+    if (this.running.has(clientId)) throw new ConflictException('Une publication est en cours dans Telora pour ce client');
+    this.running.add(clientId);
+    try { return await run(); } finally { this.running.delete(clientId); }
+  }
   constructor(private prisma: PrismaService, private wazo: WazoService, private audit: AuditService, private clients: ClientsService) {}
   private get db() { return this.prisma as Db; }
 
@@ -41,21 +61,28 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
 
   async get(user: AuthUser, id: string) {
     const { c, cfg } = await this.published(user, id);
-    const [draft, versions, kept, closure] = await Promise.all([
+    const [draft, versions, kept, closure, extra] = await Promise.all([
       this.db.configDraft.findUnique({ where: { clientId: c.id } }),
       this.db.configVersion.findMany({ where: { clientId: c.id }, orderBy: { at: 'desc' }, take: 30, select: { id: true, at: true, actorName: true, changes: true, interrupted: true } }),
       this.db.configVersion.findMany({ where: { clientId: c.id, before: { not: Prisma.DbNull } }, orderBy: { at: 'desc' }, take: 30, select: { id: true } }),
       this.db.closure.findFirst({ where: { clientId: c.id, endedAt: null }, orderBy: { startedAt: 'desc' } }),
+      Promise.all(this.hooks.map((h) => h.pending(c.id).catch(() => [] as string[]))).then((l) => l.flat()),
     ]);
-    return { published: cfg, draft: draft?.data ? settleDraft(draft.data as unknown as Config, cfg) : null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, draftNotes: (draft?.notes ?? []) as string[],
+    return { published: cfg, draft: draft?.data ? settleDraft(draft.data as unknown as Config, cfg) : null, draftBy: draft?.updatedBy ?? null, draftAt: draft?.updatedAt ?? null, draftNotes: (draft?.notes ?? []) as string[], extra,
       // undo : l'état d'avant cette publication est connu, on peut l'annuler.
       versions: versions.map((v: any, i: number) => ({ ...v, undo: kept.some((k: any) => k.id === v.id) || (!v.interrupted && !!versions[i + 1] && !versions[i + 1].interrupted) })), defaults: callDefaults((c as any).meta?.numbering ?? null),
       closure: closure ? { at: closure.startedAt, untilLabel: closure.untilLabel, sound: closure.sound, actorName: closure.actorName, dest: ((closure.previous as any)?.dest ?? null) as Dest | null } : null };
   }
 
-  async saveDraft(user: AuthUser, id: string, data: Config) {
+  // seen : date du brouillon que l'écran avait sous les yeux. L'écran envoie le brouillon
+  // entier : sans ce contrôle, il effacerait ce que Synapse vient d'y écrire.
+  async saveDraft(user: AuthUser, id: string, data: Config, seen?: string | null) {
     const c = await this.clients.get(user, id);
     if (!data || !Array.isArray((data as any).grp) || !(data as any).plan) throw new BadRequestException('Brouillon illisible');
+    if (seen !== undefined) {
+      const cur = await this.db.configDraft.findUnique({ where: { clientId: c.id } });
+      if (cur?.updatedBy === 'Synapse' && (!seen || new Date(cur.updatedAt).getTime() > new Date(seen).getTime())) throw new ConflictException('Synapse vient de modifier ce brouillon : il a été rechargé, refais ta dernière modification');
+    }
     await this.db.configDraft.upsert({ where: { clientId: c.id }, create: { clientId: c.id, data, updatedById: user.id, updatedBy: user.name }, update: { data, updatedById: user.id, updatedBy: user.name } });
     return { ok: true };
   }
@@ -99,6 +126,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
             await this.db.configDraft.update({ where: { clientId: c.id }, data: { data: left as unknown as Prisma.InputJsonValue } });
             await this.prisma.client.update({ where: { id: c.id }, data: { meta: remapIds((c as any).meta ?? {}, ids) as Prisma.InputJsonValue } });
           }
+          if (done.length) await this.after((h) => h.partial(c.id, ids));
           if (done.length) await this.keepInterrupted(user, id, P, done);
           return { ok: false, done, failed: s.l, error: msg };
         }
@@ -108,6 +136,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
       await this.db.configVersion.create({ data: { clientId: c.id, actorName: user.name, changes: (changes ?? []).slice(0, 200), snapshot, before: P as unknown as Prisma.InputJsonValue } });
       await this.db.configDraft.deleteMany({ where: { clientId: c.id } });
       await this.audit.log({ actorId: user.id, actorName: user.name, action: `Publication : ${changes?.length ?? steps.length} changement(s)`, clientId: c.id, ip, after: { operations: done } });
+      await this.after((h) => h.done(c.id, remapIds(D, ids), ids));
       return { ok: true, done };
     } finally { this.running.delete(c.id); }
   }
