@@ -46,7 +46,7 @@
 .upv-amb{color:var(--ink);background:radial-gradient(130px 90px at 100% 0,var(--l1),transparent),radial-gradient(120px 70px at 60% 110%,var(--l2),transparent),var(--bg)}.upv-amb .u1{background:linear-gradient(var(--rm1),var(--rm3))}.upv.upv-amb u{background:linear-gradient(110deg,var(--g1),var(--g2),var(--g3))}
 /* Icônes Relief : leurs dégradés chauds tournent vers la couleur de l'ambiance */
 .sk-ocean{--tour:205deg}.sk-lagon{--tour:165deg}.sk-foret{--tour:110deg}.sk-amethyste{--tour:265deg}.sk-pivoine{--tour:325deg}.sk-ambre{--tour:28deg}.sk-aurore{--tour:150deg}.sk-ardoise{--tour:205deg}.sk-ardoise{--sat:.35}
-.app.app.sk-amb.ico-relief:not(.sk-braise) :is(.mi:not(.on),.lrow:not(.on) .lic,.lph .lic,.btn:not(.pri,.dang,.clbtn),.ucard,.ovc:not(:first-child),.pvt2,.ico) .so,.app.sk-amb:not(.sk-braise) .uic-relief .so{filter:hue-rotate(var(--tour)) saturate(var(--sat,1))}
+.app.app.sk-amb.ico-relief:not(.sk-braise) :is(.mi:not(.on),.lrow:not(.on) .lic,.lph .lic,.btn:not(.pri,.dang,.clbtn),.ucard,.ovc:not(:first-child),.ico) .so,.app.sk-amb:not(.sk-braise) .uic-relief .so{filter:hue-rotate(var(--tour)) saturate(var(--sat,1))}
 .app.sk-amb .uic-pastilles svg{background:linear-gradient(150deg,var(--a1,#e8693f),var(--a2,#b51f45))}
 /* Restes de rouge de la marque : ils prennent la couleur de l'ambiance */
 .app.app.sk-amb:not(.sk-braise){--glow:0 10px 30px -10px var(--glo)}
