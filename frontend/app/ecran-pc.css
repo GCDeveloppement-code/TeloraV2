@@ -1,0 +1,64 @@
+/* ===== Écran de PC (1366 à 1920 px et plus) : place utilisée, textes entiers, en-tête net ===== */
+
+/* L'en-tête collé en haut devient plein dès qu'on défile : plus de taches floues derrière le titre. */
+.app.app.app.sk-amb.sc :is(.chd,.hdr){background:color-mix(in srgb,var(--bg) 93%,var(--g1))!important;border-bottom:1px solid var(--line)}
+
+/* Le menu choisi est déjà rempli : pas de petit trait coupé par le bord. */
+.app.app.app.sk .rail .mi.on::before{display:none}
+
+/* Boutons côte à côte : jamais un choix sur deux lignes. */
+.app.app .seg button{white-space:nowrap}
+.app.app.app .lped .seg{display:inline-flex;max-width:100%}
+.app.app.app .lped .seg button{flex:1 0 auto;padding:0 13px}
+
+/* Petits textes remontés à 12 px. */
+.app.app.app :is(.mode,.beta,.hzw,.rsk-gc,.sb-tag,.bdx-sip,.pz-n,.edst,.lph .edst,.pk,.addl .pk,.rg,.pwz,.hzst,.bc .bh,.bc .bv,.chip.add,.refr>.chip,.pst-sum>.chip,.chip.pst-brand,.car .mono,.car b.mono,.pcy-dv small,.pcy-ci small,.wrul2 span,.cmdb kbd){font-size:12px}
+.app.app.app :is(.ul-l small,.dct small,.dpx small,.fkt small,.pz-t small,.sx-il small,.permN .nt small){font-size:12px}
+
+/* Champ de recherche : un seul contour, celui de la pastille. */
+.app.app.app :is(.srch,.lsrch,.fsearch) input:focus-visible{outline:0}
+.app.app.app :is(.srch,.lsrch):focus-within{outline:3px solid var(--foc,var(--ink));outline-offset:2px}
+.app.app.app .fsearch .in:focus-visible{outline:3px solid var(--foc,var(--ink))}
+
+/* Accueil : les deux listes démarrent à la même hauteur. */
+@media (min-width:861px){.app.app .body>.blk>h2{min-height:38px;display:flex;align-items:center;margin-bottom:12px}.app.app .body>.blk>.acth{min-height:38px;margin:0 0 12px}}
+
+/* Comptes et Affichage : toute la largeur. */
+.app.app .body.acb{grid-template-columns:minmax(0,1fr)}
+.app.app .ubody{max-width:none;grid-column:1/-1}
+
+/* Listes : plus larges sur un grand écran, les noms longs tiennent. */
+@media (min-width:1700px){.app.app .lp:not(.narrow) .llist{width:440px}}
+
+/* Fiche ouverte dans le panneau : pas de cadre dans le cadre ni de filets orphelins. */
+.app.app.app .lpan .ied{margin:0}
+.app.app.app .lpan .ied>.edw .edp{border:0;border-radius:0;box-shadow:none}
+.app.app.app .lpan .ied .eds{border-bottom:0}
+@media (min-width:1100px){.app.app.app .lpan .ied>.edw .edb:has(>.eds:nth-of-type(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* « Si personne ne répond », « Si pas de réponse en 20 s » : sur une ligne. */
+.app.app.app .lped .edr{grid-template-columns:minmax(170px,max-content) minmax(0,1fr) auto auto}
+.app.app.app .lped .edr .vol b{font-weight:600}
+
+/* Invitation : le symbole ne passe plus derrière la carte. */
+@media (min-width:761px){.app.app.br-gc .phx-gc{right:40px;width:min(38vw,460px)}}
+
+/* Poste à attribuer : le champ et son bouton à gauche, comme partout. */
+.app.app .lasg{align-items:flex-start}
+
+/* Ajouter quelqu'un à un groupe : recherche au-dessus des noms. */
+.app.app .srch.mo-q{flex:none;width:min(340px,100%);margin:0 max(0px,calc(100% - 340px)) 4px 0;height:36px}
+
+/* Cartes côte à côte : même départ, même hauteur. */
+.app.app.app .lbody>.lsec2:empty{display:none}
+.app.app.app .lbody>.lsec2.wide:has(>.dacc){margin-top:18px}
+.app.app .pcards{align-items:stretch}
+.app.app .rk-cols>section>.node.wide,.app.app .rk-cols .rk-risk{max-width:none}
+.app.app .maxfree{padding-right:9px}
+/* Annuaire vide : la consigne est dans une carte, comme le reste. */
+.app.app .abm0{margin:0;padding:28px;border:1px solid var(--line);border-radius:18px;background:var(--sf);text-align:center}
+
+/* Schéma : il descend jusqu'en bas de l'écran, sans défilement de la page. */
+.app.app .body:has(.sx-main),.app.app .cb2:has(.sx-main){padding-bottom:18px}
+/* Touches sur un petit portable : l'écran du poste rétrécit avant les noms. */
+@media (min-width:761px) and (max-width:1500px){.app.app .fam-sides .fkbody{grid-template-columns:minmax(0,1fr) minmax(180px,220px) minmax(0,1fr);gap:12px;padding:14px}}

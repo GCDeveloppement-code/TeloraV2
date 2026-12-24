@@ -28,7 +28,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       const pf=(p,n)=>norm(n).indexOf(norm(p))===0?n:p+' '+n;
       switch(d.t){case 'grp':return x?pf('Groupe',x.name):'Groupe supprimé';case 'files':return x?pf('File',x.name):'File supprimée';case 'svi':return x?pf('SVI',x.name):'SVI supprimé';
         case 'user':return x?x.who:'Utilisateur retiré';case 'vm':return x?x.name:'Boîte supprimée';case 'snd':return x?'Annonce '+x.name:'Annonce supprimée';
-        case 'raw':return d.label||'Destination Wazo';case 'ext':return d.num?'Vers le '+d.num:'Numéro à saisir';case 'hang':return 'Raccrocher';case 'dir':return 'Annuaire vocal';case 'plan':return 'Plan d’appel « Bureaux »';}return '';};
+        case 'raw':return d.label||'Destination Wazo';case 'ext':return d.num?'Vers le '+d.num:'Numéro à saisir';case 'hang':return 'Raccrocher';case 'dir':return 'Annuaire vocal';case 'plan':return 'Plan d’appel « Bureaux »';}return '';};
     const dtc=d=>d?DT[d.t][1]:'t-sec',dty=d=>d?DT[d.t][0]:'À choisir';
     const isT=d=>{const o={};TYS.forEach(t=>{o[t]=!!d&&d.t===t;});o.none=!d;return o;};
     const mohL=id=>{const x=byId('snd',id);return x?x.name:'Sonnerie classique';};
@@ -198,7 +198,7 @@ export function buildServices(env: any, s: any, setState: any): any {
         user:UX.map(u=>({id:u.key,l:u.who,sub:'Poste '+u.ext})),
         vm:SV.vm.map(v=>({id:v.id,l:v.name,sub:(v.kind==='grp'?'Boîte partagée':'Boîte personnelle')+' · '+v.ext})),
         snd:SV.snd.filter(x=>x.kind==='ann').map(x=>({id:x.id,l:x.name,sub:'Joue l’annonce puis raccroche · '+x.dur})),
-        hang:[{id:'',l:'Raccrocher',sub:'L’appel se termine'}],dir:[{id:'',l:'Annuaire vocal',sub:'L’appelant dit un nom'}],plan:[{id:'',l:'Plan d’appel « Bureaux »',sub:'Suit les horaires d’ouverture'}],ext:[]};
+        hang:[{id:'',l:'Raccrocher',sub:'L’appel se termine'}],dir:[{id:'',l:'Annuaire vocal',sub:'L’appelant dit un nom'}],plan:[{id:'',l:'Plan d’appel « Bureaux »',sub:'Suit les horaires d’ouverture'}],ext:[]};
       const items=(E[ty]||[]).map(x=>{const on=!!cur&&cur.t===ty&&(x.id?cur.id===x.id:true);return {l:x.l,sub:x.sub,cls:on?'on':'',cur:on?'true':'false',pick:()=>set(x.id?{t:ty,id:x.id}:{t:ty})};});
       const NL={grp:'Créer un groupe',files:'Créer une file',svi:'Créer un SVI',vm:'Créer une boîte vocale'};
       return {tc:tc,tp:tp,av:av,items:items,none:ty!=='ext'&&items.length===0,isExt:ty==='ext',extVal:cur&&cur.t==='ext'?(cur.num||''):'',setExt:e=>set({t:'ext',num:e.target.value}),

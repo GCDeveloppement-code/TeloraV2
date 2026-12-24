@@ -85,9 +85,9 @@ function Admin() {
     : !set.data ? (set.error ? <p className="err">{set.error}</p> : <Wait />)
     : sec === 'liaisons' ? <Links items={items.filter((s) => s.sec === 'liaisons')} draft={draft} set={put} hit={hit} reload={set.reload} say={say} />
     : sec === 'clients' ? <div className="adb"><Numbering {...p('clients.numbering')} labels={set.data.numLabels} />{plain(['clients.numbering'])}</div>
-    : sec === 'operateurs' ? <><Operators {...p('operators.models')} builtin={set.data.builtin} usage={set.data.usage} /><div className="adb">{plain(['operators.models'])}</div></>
-    : sec === 'postes' ? <><div className="adb">{plain(['phones.defaults'])}</div><PhoneDefaults {...p('phones.defaults')} cat={set.data.phones} /></>
-    : <div className="adb">{plain()}</div>;
+    : sec === 'operateurs' ? <><Operators {...p('operators.models')} builtin={set.data.builtin} usage={set.data.usage} /><div className="adb ad2">{plain(['operators.models'])}</div></>
+    : sec === 'postes' ? <><div className="adb ad2">{plain(['phones.defaults'])}</div><PhoneDefaults {...p('phones.defaults')} cat={set.data.phones} /></>
+    : <div className="adb ad2">{plain()}</div>;
   return (
     <div className="sh scr">
       <AdminSide me={me} cur={sec} onPal={openPal} mod={mod} leave={leave} />

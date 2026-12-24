@@ -140,12 +140,12 @@ export function Links({ items, draft, set, hit, reload, say }: { items: Setting[
     <section className="adb" key={what}><header className="adbh"><h3>{l}</h3>{r && r !== 'run' && <span className={`pill ${r.ok ? 'ok' : 'bad'}`}>{r.msg}{r.at ? ` : ${when(r.at)}` : ''}</span>}
       <button className="btn sm2" onClick={() => test(what)} disabled={r === 'run'}>{r === 'run' ? <Loader2 size={14} className="spin" /> : <PlugZap size={14} />}Tester</button></header>
       {items.filter((s) => s.k.startsWith(`${what}.`)).map((s) => <SettingRow key={s.k} s={s} draft={draft} set={set} hit={hit} />)}{extra}</section>); };
-  return <>
+  return <div className="adlk">
     {card('synapse', 'Synapse', key ? <div className="alink" role="status"><span className="ni"><KeyRound size={17} /></span><div className="alt2"><b>Nouvelle clé, à poser dans Synapse</b><small>Elle ne sera plus affichée.</small><code className="mono">{key}</code></div>
       <button className={`btn ${copied ? 'ok2' : 'pri'}`} onClick={async () => { await navigator.clipboard.writeText(key).catch(() => null); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copié' : 'Copier'}</button><button className="ico" onClick={() => setKey('')} aria-label="Fermer"><X size={16} /></button></div>
       : gen === null ? <button className="btn sm2 adgen" onClick={() => setGen('')}><KeyRound size={14} />Générer une clé</button>
       : <form className="dcode adgen" onSubmit={make}><input className="in" autoFocus inputMode="numeric" maxLength={6} value={gen} onChange={(e) => setGen(e.target.value.replace(/\D/g, ''))} placeholder="Code" aria-label="Code de double authentification pour la nouvelle clé" /><button className="btn pri" disabled={busy || gen.length !== 6}>Remplacer la clé</button><button type="button" className="btn ghost" onClick={() => setGen(null)}>Annuler</button></form>)}
-    {card('rps', 'Yealink RPS')}{card('discord', 'Discord')}</>;
+    {card('rps', 'Yealink RPS')}{card('discord', 'Discord')}</div>;
 }
 
 // ---------- état ----------
@@ -155,7 +155,7 @@ export function StateView() {
   if (!d) return error ? <p className="err">{error}</p> : <Wait />;
   const cards: [string, string, string, boolean | null][] = [['Wazo', d.wazo.msg, '', d.wazo.ok], ['Base de données', d.db.msg, d.db.mo !== undefined ? `${d.db.mo} Mo` : '', d.db.ok], ['Clients', String(d.clients ?? '?'), '', null], ['Comptes actifs', String(d.accounts ?? '?'), '', null], ['Telora en marche depuis', when(d.since), '', null]];
   return <><div className="adst">{cards.map(([l, v, s, ok]) => <div key={l} className="adsc"><small>{ok !== null && <span className={`dot ${ok ? 'ok' : 'fail'}`} />}{l}</small><b>{v}</b>{s && <small>{s}</small>}</div>)}</div>
-    <section className="adb"><header className="adbh"><h3>Fixé sur le serveur</h3></header>{d.server.map((x) => <Row key={x.k} k={x.k} l={x.l} q={`${x.k}, dans le fichier .env du serveur`}><code className="adv">{x.v}</code></Row>)}</section></>;
+    <section className="adb ad2"><header className="adbh"><h3>Fixé sur le serveur</h3></header>{d.server.map((x) => <Row key={x.k} k={x.k} l={x.l} q={`${x.k}, dans le fichier .env du serveur`}><code className="adv">{x.v}</code></Row>)}</section></>;
 }
 export const Wait = () => <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Chargement…</p>;
 
@@ -171,7 +171,7 @@ export function Journal() {
   const keys = c ? [...new Set([...Object.keys(flat(c.before)), ...Object.keys(flat(c.after))])] : [];
   return <>{err && <p className="err">{err}</p>}<LP panelKey={c?.id ?? null}
     tool={<><LSearch value={q} onChange={setQ} placeholder="Personne, action, client, adresse IP" /><button className={`chip pick ${failed ? 'on' : ''}`} aria-pressed={failed} onClick={() => setFailed(!failed)}>Échecs seulement</button></>}
-    list={!rows ? <Wait /> : <>{rows.map((r) => <LRow key={r.id} on={r.id === c?.id} onClick={() => setCur(r.id)} who={r.actorName} title={r.action} sub={[r.target, r.client].filter(Boolean).join(' · ') || r.actorName} mono={when(r.at).slice(0, 5) + when(r.at).slice(-6)} dot={r.ok ? undefined : 'fail'} />)}{!rows.length && <p className="mute">Rien ne correspond.</p>}{more && <button className="btn sm2 admore" onClick={next}>Plus ancien</button>}</>}
+    list={!rows ? <Wait /> : <>{rows.map((r) => <LRow key={r.id} on={r.id === c?.id} onClick={() => setCur(r.id)} who={r.actorName} title={r.action} sub={[r.target, r.client].filter(Boolean).join(' · ') || r.actorName} mono={when(r.at).slice(0, 5) + when(r.at).slice(-6)} dot={r.ok ? undefined : 'fail'} />)}{!rows.length && <p className="mute lnone">{q || failed ? 'Rien ne correspond.' : 'Aucune action pour l’instant.'}</p>}{more && <button className="btn sm2 admore" onClick={next}>Plus ancien</button>}</>}
     panel={c ? <><LHead big={null} kind={when(c.at)} title={c.action} state={!c.ok && <span className="pill bad">Échec</span>} />
       <dl className="addl"><dt>Par</dt><dd>{c.actorName}</dd>{c.target && <><dt>Sur</dt><dd>{c.target}</dd></>}{c.client && <><dt>Client</dt><dd><a href={`/clients/${c.clientId}`}>{c.client}</a></dd></>}{c.ip && <><dt>Adresse IP</dt><dd className="mono">{c.ip}</dd></>}</dl>
       {keys.length > 0 && <div className="adtw"><table className="adtb"><thead><tr><th /><th>Avant</th><th>Après</th></tr></thead><tbody>{keys.map((k) => <tr key={k}><th>{k}</th><td>{show(flat(c.before)[k])}</td><td>{show(flat(c.after)[k])}</td></tr>)}</tbody></table></div>}</> : null} /></>;

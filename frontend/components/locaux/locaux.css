@@ -1,7 +1,7 @@
 /* BETA « Locaux » : carte du site à gauche, réglages à droite. Seuls transform et opacity
    s'animent ; tout se coupe avec prefers-reduced-motion. */
 .lx{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
-.lxm{position:relative;height:calc(100vh - 220px);min-height:560px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--sf);box-shadow:var(--sh2);isolation:isolate;animation:lxIn .55s cubic-bezier(.2,.8,.2,1) both}
+.lxm{position:relative;height:calc(100vh - 340px);min-height:460px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--sf);box-shadow:var(--sh2);isolation:isolate;animation:lxIn .55s cubic-bezier(.2,.8,.2,1) both}
 .lxc{position:absolute;inset:0}
 .lxm .maplibregl-canvas:focus{outline:none}
 .lxm.t-pick .maplibregl-canvas,.lxm.t-place .maplibregl-canvas{cursor:crosshair}
@@ -70,7 +70,7 @@
 .app.night .lxm .maplibregl-ctrl-attrib-button{filter:invert(1)}
 
 /* Colonne de réglages */
-.lxs{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 220px);overflow-y:auto;padding-right:2px}
+.lxs{display:flex;flex-direction:column;gap:12px;max-height:max(460px,calc(100vh - 340px));overflow-y:auto;padding-right:2px}
 .lxsec{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--sf);animation:lxUp .5s cubic-bezier(.2,.8,.2,1) both}
 .lxsec:nth-child(2){animation-delay:.05s}.lxsec:nth-child(3){animation-delay:.1s}.lxsec:nth-child(4){animation-delay:.15s}.lxsec:nth-child(5){animation-delay:.2s}.lxsec:nth-child(6){animation-delay:.25s}.lxsec:nth-child(7){animation-delay:.3s}
 .lxsec h3{display:flex;align-items:center;gap:8px;margin:0;font-size:14.5px;font-weight:650}

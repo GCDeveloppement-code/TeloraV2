@@ -19,7 +19,7 @@
 .rk-trk .node{width:100%}
 .rk-trk .node .nt{flex:1}
 .rk-add{border-style:dashed!important;color:var(--acc);justify-content:center}
-.rk-cols>section>.node{display:flex;width:100%;max-width:640px}
+.rk-cols>section>.node{display:flex;width:100%}
 .rk-cols>section>.node.t-sec .nt{flex:1}
 .rk-warn{--tc:var(--bad)}
 .rk-allow{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px}

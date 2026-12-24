@@ -50,7 +50,7 @@
 @keyframes shtFadeO{to{opacity:0}}
 
 /* ===== Réglages par thème (au lieu des accordéons) ===== */
-.app .tnv{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.app .tnv{display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:16px;align-items:start}
 .app .tnv-n{display:flex;flex-direction:column;gap:2px;position:sticky;top:14px}
 .app .tnv-n button{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;padding:6px 10px;border-radius:11px;color:var(--mute);text-align:left;font-size:13.5px;transition:background .2s,color .2s}
 .app .tnv-n button:hover{background:var(--hov);color:var(--ink)}
