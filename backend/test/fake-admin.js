@@ -1,5 +1,7 @@
 // Page Admin : table Setting, journal et sections générales de Wazo en mémoire, pour les
 // tests unitaires et le parcours e2e de la CI. Réponses copiées des schémas de wazo-confd.
+const fs = require('node:fs');
+const path = require('node:path');
 const { BadGatewayException } = require('@nestjs/common');
 
 function fakeAdminDb({ clients = [], audit = [] } = {}) {
@@ -8,6 +10,7 @@ function fakeAdminDb({ clients = [], audit = [] } = {}) {
     settings,
     setting: {
       findMany: async () => [...settings.values()],
+      findUnique: async ({ where }) => settings.get(where.key) ?? null,
       upsert: async ({ where, create, update }) => { const cur = settings.get(where.key); const r = { updatedAt: new Date(), ...(cur ? { ...cur, ...update } : create) }; r.value = JSON.parse(JSON.stringify(r.value)); settings.set(where.key, r); return r; },
       deleteMany: async ({ where }) => ({ count: settings.delete(where.key) ? 1 : 0 }),
     },
@@ -21,7 +24,7 @@ function fakeAdminDb({ clients = [], audit = [] } = {}) {
 }
 
 const FEATURES = [['*8', 'pickup', '_*8.', false], ['*10', 'phonestatus', '*10'], ['*11', 'paging', '_*11.'], ['*20', 'fwdundoall', '*20'], ['*21', 'fwdunc', '_*21.'], ['*22', 'fwdrna', '_*22.'], ['*23', 'fwdbusy', '_*23.'], ['*25', 'enablednd', '*25'], ['*26', 'callrecord', '*26', false], ['*27', 'incallfilter', '*27'], ['*90', 'enablevm', '*90'], ['*98', 'vmusermsg', '*98']];
-function fakeWazoGlobal() {
+function fakeWazoGlobal(opt = {}) {
   const calls = [];
   const features = FEATURES.map(([, feature, exten, enabled = true], i) => ({ uuid: `0000000${(i + 1).toString(16)}-aaaa-4aaa-8aaa-000000000000`, feature, exten, enabled }));
   const sections = {
@@ -36,7 +39,7 @@ function fakeWazoGlobal() {
     get: async (path, tenant) => {
       calls.push(['GET', path, tenant ?? null]);
       if (path === '/confd/1.1/extensions/features') return { total: features.length, items: features.map((f) => ({ ...f })) };
-      if (path === '/confd/1.1/infos') return { uuid: 'x', wazo_version: '25.17' };
+      if (path === '/confd/1.1/infos') return { uuid: 'x', wazo_version: opt.version ?? '25.17' };
       if (path === '/confd/1.1/asterisk/pjsip/doc') return { global: { user_agent: {}, max_forwards: {}, debug: {} }, system: { timer_t1: {} } };
       const m = path.match(/^\/confd\/1\.1\/asterisk\/(.+)$/); if (m && sections[m[1]]) return { options: { ...sections[m[1]] } };
       throw new Error('route inattendue GET ' + path);
@@ -52,4 +55,7 @@ function fakeWazoGlobal() {
   };
   return { wazo, calls, features, sections };
 }
-module.exports = { fakeAdminDb, fakeWazoGlobal };
+// Vraies notes de version de Wazo (dépôt wazo-platform.org, 21/12/2026), copiées dans wazo-notes/.
+const noteFile = async (url) => { const f = path.join(__dirname, 'wazo-notes', path.basename(url)); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null; };
+const fakeReleases = () => require('../dist/settings/wazo-releases.js').readReleases(noteFile, new Date('2026-12-23T10:00:00Z'));
+module.exports = { fakeAdminDb, fakeWazoGlobal, fakeReleases, noteFile };

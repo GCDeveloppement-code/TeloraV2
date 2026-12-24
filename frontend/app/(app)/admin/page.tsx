@@ -12,6 +12,7 @@ import { useMe } from '@/components/Shell';
 import { ADMIN_ITEMS, adminCmd, AdminSide, type AdminSec } from '@/components/admin/AdminSide';
 import { numErr, same, type Setting, SettingRow } from '@/components/admin/fields';
 import { type Code, Codes, type Draft, Journal, Links, Numbering, Operators, PhoneDefaults, type PhoneCat, ServerSettings, type SrvDraft, type SrvSec, StateView, Wait, WeekHours } from '@/components/admin/sections';
+import { WazoUpdate } from '@/components/admin/WazoUpdate';
 
 interface Data { items: Setting[]; numLabels: Record<string, string>; builtin: string[]; usage: Record<string, number>; phones: PhoneCat }
 const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -78,7 +79,7 @@ function Admin() {
   const p = (k: string) => ({ s: by(k)!, draft, set: put, hit });
   const body = denied ? <p className="err">Cette page est réservée aux équipes GC.</p>
     : q ? <div className="adb adfound">{found.map((r) => <button key={`${r.sec}-${r.k}`} onClick={() => { setQ(''); if (r.sub) setAt(r.sub); setHit(r.k); router.push(`/admin?s=${r.sec}`); }}><span><b>{r.l}</b><small>{ADMIN_ITEMS.find((i) => i.k === r.sec)?.l}{r.sub ? ` · ${srv.data?.sections.find((s) => s.k === r.sub)?.l}` : ''}</small></span><ChevronRight size={16} /></button>)}{!found.length && <p className="mute">Aucun réglage ne correspond à « {q} ».</p>}</div>
-    : sec === 'etat' ? <StateView /> : sec === 'journal' ? <Journal />
+    : sec === 'etat' ? <StateView /> : sec === 'maj' ? <WazoUpdate say={say} /> : sec === 'journal' ? <Journal />
     : sec === 'codes' ? (cod.data ? <Codes list={cod.data.codes} draft={cd} set={putCode} hit={hit} /> : cod.error ? <p className="err">{cod.error}</p> : <Wait />)
     : sec === 'serveur' ? (srv.data ? <ServerSettings secs={srv.data.sections} draft={sd} set={putSrv} at={at} onAt={setAt} hit={hit} /> : srv.error ? <p className="err">{srv.error}</p> : <Wait />)
     : !set.data ? (set.error ? <p className="err">{set.error}</p> : <Wait />)
