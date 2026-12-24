@@ -39,17 +39,17 @@ export function Entry({ partner, first, token, onIn }: { partner: Partner; first
     setBusy(false);
   }
   const field = (label: string, v: string, set: (s: string) => void, auto: string) => (
-    <label className="esp-f"><span>{label}</span><input type={show ? 'text' : 'password'} required maxLength={200} autoComplete={auto} value={v} aria-describedby={err ? 'esp-err' : undefined} onChange={(e) => set(e.target.value)} /></label>);
+    <label className="esp-f"><span>{label}</span><input className="in" type={show ? 'text' : 'password'} required maxLength={200} autoComplete={auto} value={v} aria-describedby={err ? 'esp-err' : undefined} onChange={(e) => set(e.target.value)} /></label>);
 
   return (
     <Shell partner={partner}>
-      <section className="esp-in">
+      <section className="ovp esp-in">
         <h1 ref={title} tabIndex={-1}>{TITLE[step]}</h1>
         <form onSubmit={submit}>
           {(step === 'choose' || step === 'login') && <>
             {field(step === 'choose' ? 'Mot de passe (12 caractères au moins)' : 'Mot de passe', pwd, setPwd, step === 'choose' ? 'new-password' : 'current-password')}
             {step === 'choose' && field('Le même, une seconde fois', again, setAgain, 'new-password')}
-            <button type="button" className="esp-lk" aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}{show ? 'Masquer' : 'Afficher'}</button>
+            <button type="button" className="btn sm2" aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}{show ? 'Masquer' : 'Afficher'}</button>
           </>}
           {step === 'setup' && (qr ? <>
             <p>Scannez ce QR code avec une application comme Google Authenticator ou Microsoft Authenticator, puis saisissez le code affiché.</p>
@@ -58,9 +58,9 @@ export function Entry({ partner, first, token, onIn }: { partner: Partner; first
             : !err && <p className="esp-load"><span className="spin"><Loader2 size={18} /></span>Préparation…</p>)}
           {step === 'code' && <p>Ouvrez votre application d’authentification.</p>}
           {(step === 'code' || (step === 'setup' && qr)) &&
-            <label className="esp-f"><span>Code à 6 chiffres</span><input className="esp-code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code} aria-describedby={err ? 'esp-err' : undefined} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></label>}
+            <label className="esp-f"><span>Code à 6 chiffres</span><input className="in esp-code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code} aria-describedby={err ? 'esp-err' : undefined} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></label>}
           {err && <p id="esp-err" className="esp-err" role="alert">{err}</p>}
-          <button className="esp-b pri" disabled={busy || (step === 'setup' && !qr)}>{busy ? 'Vérification…' : step === 'code' ? 'Se connecter' : step === 'login' ? 'Continuer' : step === 'choose' ? 'Continuer' : 'Activer'}</button>
+          <button className="btn pri" disabled={busy || (step === 'setup' && !qr)}>{busy ? 'Vérification…' : step === 'code' ? 'Se connecter' : step === 'login' ? 'Continuer' : step === 'choose' ? 'Continuer' : 'Activer'}</button>
         </form>
       </section>
     </Shell>

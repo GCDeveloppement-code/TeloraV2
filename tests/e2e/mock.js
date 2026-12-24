@@ -170,9 +170,11 @@ function keysRoute(req, res, m, b) {
 const { PortalAccessService } = require(path.join(B, 'dist/portal/portal-access.service.js'));
 const { PortalService } = require(path.join(B, 'dist/portal/portal.service.js'));
 const pclient = { id: '11111111-1111-4111-8111-111111111111', name: 'Cabinet médical des Arcades', partnerId: 'p1', wazoTenantUuid: FW.T, meta: null, partner: { id: 'p1', name: 'VIP Telecom', color: '#3563C9' } };
-const FPO = require(path.join(B, 'test/fake-portal.js')).fakePortal({ clients: [pclient], published: () => ({ ...published, hor: published.hor.map((h) => ({ ...h, days: Array(7).fill([[0, 24]]), hol: [], exc: [], wz: [] })) }) }); // ouvert à toute heure : fermer et rouvrir se testent quand on veut
+const FPO = require(path.join(B, 'test/fake-portal.js')).fakePortal({ clients: [pclient], published: () => ({ ...published, users: U.map((u, i) => ({ ...u, key: `0000000${i + 1}-aaaa-4aaa-8aaa-00000000000${i + 1}` })), hor: published.hor.map((h) => ({ ...h, days: Array(7).fill([[0, 24]]), hol: [], exc: [], wz: [] })) }) }); // ouvert à toute heure : fermer et rouvrir se testent quand on veut
 const paccess = new PortalAccessService(FPO.db, auditLog, { get: async () => pclient });
-const portal = new PortalService(FPO.db, auditLog, FPO.cfg, fws, ops, fw);
+const CDR = require(path.join(B, 'test/fake-cdr.js')).fakeCdr();
+const { PortalCallsService } = require(path.join(B, 'dist/portal/portal-calls.service.js'));
+const portal = new PortalService(FPO.db, auditLog, FPO.cfg, fws, ops, new PortalCallsService({ get: async (p, t) => (p.startsWith('/call-logd/') ? CDR(p) : fw.get(p, t)) }));
 const PCK = '__Host-telora-espace';
 async function portalRoute(req, res, path0, b) {
   const M = req.method, ip = '127.0.0.1', raw = (new RegExp(`${PCK}=([\\w-]+)`).exec(req.headers.cookie ?? '') ?? [])[1] ?? '';
@@ -185,12 +187,17 @@ async function portalRoute(req, res, path0, b) {
   if (path0 === 'totp/setup') return wrap(res, paccess.setupTotp(p));
   if (path0 === 'totp/verify') return enter(paccess.verifyTotp(p, b.code));
   if (path0 === 'logout') return wrap(res, paccess.logout(p));
-  const [a, x, y, audio] = path0.split('/'), run = (f) => wrap(res, (async () => f())());
+  const [a, x, y, audio] = path0.split('?')[0].split('/'), run = (f) => wrap(res, (async () => f())());
   if (!a) return run(() => portal.home(p));
   if (a === 'close' || a === 'reopen') return run(() => portal[a](p));
   if (a === 'closures') return run(() => (M === 'POST' ? portal.addClosure(p, b) : portal.removeClosure(p, x)));
   if (a === 'forwards') return run(() => (x ? portal.setForward(p, x, b) : portal.forwards(p)));
   if (a === 'missed') return run(() => portal.missed(p));
+  const Q = Object.fromEntries(new URL(`http://x${req.url}`).searchParams);
+  if (a === 'stats') return run(() => portal.stats(p, Q.period));
+  if (a === 'live') return run(() => portal.live(p));
+  if (a === 'log' && x) return portal.exportCalls(p, Q.period, Q).then((f) => { res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="appels.csv"' }); res.end(f); });
+  if (a === 'log') return run(() => portal.calls(p, Q.period, Q, Number(Q.page ?? 0)));
   if (audio) return portal.recording(p, Number(x), y).then((f) => { res.writeHead(200, { 'Content-Type': f.type }); res.end(f.body); });
   return run(() => (x ? portal.deleteMessage(p, Number(x), y) : portal.messages(p)));
 }
