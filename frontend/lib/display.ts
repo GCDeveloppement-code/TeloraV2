@@ -1,7 +1,11 @@
 // Affichage choisi par la personne : design, icônes, lecture et confort. Il suit son compte
 // (colonne User.display) et vit aussi dans un cookie, lu par le serveur : la page arrive
 // directement avec le bon affichage. Mêmes listes que DisplayDto (backend/src/auth/dto.ts).
-export const SKINS = [['braise', 'Braise'], ['couleurs', 'Couleurs'], ['contraste', 'Contraste'], ['classique', 'Classique']] as const;
+export const SKINS = [['braise', 'Braise'], ['couleurs', 'Couleurs'], ['contraste', 'Contraste'], ['classique', 'Classique'],
+  ['ocean', 'Océan'], ['lagon', 'Lagon'], ['foret', 'Forêt'], ['amethyste', 'Améthyste'], ['pivoine', 'Pivoine'], ['ambre', 'Ambre'], ['aurore', 'Aurore'], ['ardoise', 'Ardoise']] as const;
+// Designs à part, avec leur propre style. Tous les autres sont des ambiances : même style que Braise, autres couleurs (ambiances.css).
+const OWN: readonly string[] = ['couleurs', 'contraste', 'classique'];
+export const isAmb = (s: Skin) => !OWN.includes(s);
 export const ICOS = [['pastilles', 'Pastilles'], ['relief', 'Relief'], ['pleines', 'Pleines'], ['lucide', 'Lucide']] as const;
 export const MODES = [['jour', 'Jour'], ['nuit', 'Nuit'], ['auto', 'Comme l’ordinateur']] as const;
 export const TXTS = [[100, 'Normal'], [112, 'Grand'], [125, 'Très grand']] as const;
@@ -37,4 +41,4 @@ export function readDisplay(get: (name: string) => string | undefined): Initial 
 // Taille du texte : l'application est agrandie d'un bloc (zoom). Ce qui se place d'après l'écran (fenêtres, glisser) divise par ce facteur.
 export const zoomOf = (el: Element | null | undefined) => Number((el?.closest('.app') as HTMLElement | null)?.style.getPropertyValue('--z')) || 1;
 
-export const displayCls = (d: Display) => ['sk', `sk-${d.skin}`, `ico-${d.ico}`, d.hc && 'a-hc', d.air && 'a-air', d.under && 'a-under', d.calm && 'no-anim a-calm', d.grand && 'a-grand', d.noico && 'a-noico', d.font === 'lisible' && 'a-font', d.txt > 100 && 'a-txt'].filter(Boolean).join(' ');
+export const displayCls = (d: Display) => ['sk', `sk-${d.skin}`, isAmb(d.skin) && 'sk-amb', `ico-${d.ico}`, d.hc && 'a-hc', d.air && 'a-air', d.under && 'a-under', d.calm && 'no-anim a-calm', d.grand && 'a-grand', d.noico && 'a-noico', d.font === 'lisible' && 'a-font', d.txt > 100 && 'a-txt'].filter(Boolean).join(' ');

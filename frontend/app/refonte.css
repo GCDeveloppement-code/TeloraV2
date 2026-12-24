@@ -11,7 +11,7 @@
 
 /* 2. Rail nuit ---------------------------------------------------------- */
 .app.app .side,.app.app .rail{--ink:#f6f1f7;--mute:#c8bccd;--line:#33203a;--hov:rgba(255,255,255,.07);--sf:#10071a;--bg:#10071a;--acc:#ff6b5e;background:#170b1f!important;color:var(--ink);border-color:#3a1f35!important;position:relative;isolation:isolate;clip-path:inset(0)}
-.app.app .side::before,.app.app .rail::before{content:"";position:fixed;left:-90px;bottom:0;width:360px;height:300px;border-radius:50%;background:#5c1035;transform-origin:50% 100%;opacity:.75;filter:blur(70px);z-index:-1;pointer-events:none;animation:rfRail 11s ease-in-out infinite alternate}
+.app.app .side::before,.app.app .rail::before{content:"";position:fixed;left:-90px;bottom:0;width:360px;height:300px;border-radius:50%;background:var(--halo,#5c1035);transform-origin:50% 100%;opacity:.75;filter:blur(70px);z-index:-1;pointer-events:none;animation:rfRail 11s ease-in-out infinite alternate}
 .app.app .side::after,.app.app .rail::after{content:"";position:fixed;left:110px;top:-50px;width:240px;height:220px;border-radius:50%;background:#c8323d;opacity:.28;filter:blur(60px);z-index:-1;pointer-events:none;animation:rfRail 8s ease-in-out infinite alternate-reverse}
 @keyframes rfRail{to{transform:translate(40px,-60px) scale(1.2)}}
 .app.app .side .sp.on,.app.app .rail .mi.on{background:linear-gradient(90deg,rgba(200,50,61,.45),rgba(200,50,61,.12) 70%,rgba(200,50,61,0))!important;color:#fff!important;box-shadow:inset 2px 0 0 #ff6b5e}
@@ -35,7 +35,7 @@
 
 /* 3. Pages : lueur discrète et en-têtes sobres ------------------------- */
 .app.app .main,.app.app .cm{position:relative;isolation:isolate}
-.app.app .main::before,.app.app .cm::before{content:"";position:absolute;left:-120px;top:-120px;width:min(520px,60vw);height:340px;border-radius:50%;background:#5c1035;opacity:.18;filter:blur(100px);z-index:-1;pointer-events:none}
+.app.app .main::before,.app.app .cm::before{content:"";position:absolute;left:-120px;top:-120px;width:min(520px,60vw);height:340px;border-radius:50%;background:var(--halo,#5c1035);opacity:.18;filter:blur(100px);z-index:-1;pointer-events:none}
 .app.app:not(.night) .main::before,.app.app:not(.night) .cm::before{opacity:.05}
 .app.app .hdr,.app.app .chd{background:linear-gradient(90deg,rgba(200,50,61,.45),var(--line) 26%) bottom/100% 1px no-repeat!important;border-bottom-color:transparent}
 .app.app .hdr::before,.app.app .chd::before,.app.app .chd::after{display:none}

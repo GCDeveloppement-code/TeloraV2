@@ -15,7 +15,7 @@ export class AcceptDto extends InviteDto {
 
 // Affichage d'un compte : listes fermées, rien d'autre n'est gardé en base.
 export class DisplayDto {
-  @IsIn(['braise', 'couleurs', 'contraste', 'classique']) skin: string;
+  @IsIn(['braise', 'couleurs', 'contraste', 'classique', 'ocean', 'lagon', 'foret', 'amethyste', 'pivoine', 'ambre', 'aurore', 'ardoise']) skin: string;
   @IsIn(['pastilles', 'relief', 'pleines', 'lucide']) ico: string;
   @IsIn(['jour', 'nuit', 'auto']) mode: string;
   @IsIn([100, 112, 125]) txt: number;

@@ -1,4 +1,4 @@
-# Telora sur le serveur de demo. Rien n'ecoute sur internet sauf nginx (hote) :
+# Telora sur le serveur de production. Rien n'ecoute sur internet sauf Apache ou nginx (hote) :
 # backend et frontend sont lies a 127.0.0.1, la base n'a aucun port publie.
 services:
   db:
@@ -21,7 +21,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       WAZO_CA_PATH: /run/wazo-ca.crt
     volumes: ["./secrets/wazo-ca.crt:/run/wazo-ca.crt:ro"]
-    ports: ["127.0.0.1:4101:3001"]
+    ports: ["127.0.0.1:${TELORA_BACK_PORT:-4101}:3001"]
     depends_on: { db: { condition: service_healthy } }
     read_only: true
     tmpfs: [/tmp]
@@ -31,7 +31,7 @@ services:
   frontend:
     build: ./frontend
     environment: { NODE_ENV: production }
-    ports: ["127.0.0.1:4100:3000"]
+    ports: ["127.0.0.1:${TELORA_FRONT_PORT:-4100}:3000"]
     depends_on: [backend]
     read_only: true
     tmpfs: [/tmp]

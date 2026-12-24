@@ -30,6 +30,8 @@ table ip wazonat {
 	chain prerouting {
 		type nat hook prerouting priority dstnat; policy accept;
 		iifname "$BRIDGE" return
+		# Seulement ce qui vise ce serveur : le trafic des autres conteneurs n'est pas détourné.
+		fib daddr type != local return
 		${SRC}tcp dport { 8667, 9498 } dnat to $WAZO
 		${SRC}udp dport { 5060, 10000-20000 } dnat to $WAZO
 	}
@@ -37,12 +39,31 @@ table ip wazonat {
 EOF
 [ "$FILTRE" = 1 ] && echo "Pare-feu du Wazo : seulement $BUREAUX" || echo "Pare-feu du Wazo : ouvert à toutes les IP (fail2ban dans le conteneur)"
 
+# Docker bloque par défaut ce qui traverse l'hôte : on laisse passer Wazo vers internet
+# et les ports redirigés ci-dessus vers Wazo. Rien d'autre : les conteneurs voisins
+# (Synapse sur le serveur partagé) ne sont pas joignables depuis Wazo par cette règle.
+WAN=$(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
+if [ -n "$WAN" ] && iptables -S DOCKER-USER >/dev/null 2>&1; then
+  regle() { iptables -C DOCKER-USER "$@" 2>/dev/null || iptables -I DOCKER-USER "$@"; }
+  regle -i "$BRIDGE" -o "$WAN" -j ACCEPT
+  regle -i "$WAN" -o "$BRIDGE" -m conntrack --ctstate DNAT,ESTABLISHED,RELATED -j ACCEPT
+fi
+
+# Si l'hôte refuse par défaut ce qui entre, le conteneur doit quand même obtenir son
+# adresse et résoudre les noms (DHCP et DNS d'incus sur le pont).
+if iptables -S INPUT 2>/dev/null | grep -x -- '-P INPUT DROP' >/dev/null; then
+  for r in "udp 67" "udp 53" "tcp 53"; do
+    set -- "${1:-}" $r
+    iptables -C INPUT -i "$BRIDGE" -p "$2" --dport "$3" -j ACCEPT 2>/dev/null || iptables -I INPUT -i "$BRIDGE" -p "$2" --dport "$3" -j ACCEPT
+  done
+fi
+
 if [ "${1:-}" = --install ]; then
   [ "$(readlink -f "$0")" = /usr/local/sbin/wazo-nat ] || install -m 755 "$0" /usr/local/sbin/wazo-nat
   cat > /etc/systemd/system/wazo-nat.service <<'U'
 [Unit]
 Description=Ports du Wazo ouverts sur l'hôte (table ip wazonat, deploy/wazo-nat.sh)
-After=network-pre.target docker.service incus.service hostfw.service
+After=network-pre.target netfilter-persistent.service nftables.service docker.service incus.service hostfw.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes

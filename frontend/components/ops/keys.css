@@ -141,7 +141,7 @@
 
 /* Même écran que la fiche du poste (tel.css) */
 .fkchassis{background:#120a14;border-radius:24px;padding:14px;border-color:rgba(255,255,255,.1);box-shadow:none}
-.fkchassis .fkscreen,.fam-touch .fkscreen{border-radius:16px;box-shadow:none;margin:0;color:#fff;background:radial-gradient(130% 120% at 85% 110%,#c9482f,#a82538 36%,#5c1035 70%,#260b26)}.fkscreen::after{display:none}
+.fkchassis .fkscreen,.fam-touch .fkscreen{border-radius:16px;box-shadow:none;margin:0;color:#fff;background:radial-gradient(130% 120% at 85% 110%,var(--e1,#c9482f),var(--e2,#a82538) 36%,var(--e3,#5c1035) 70%,var(--e4,#260b26))}.fkscreen::after{display:none}
 .s-mono .fkchassis .fkscreen{background:#cdd4d2;color:#14181a}.s-mono .fkpg .ico{color:#14181a}.s-mono .pgd{background:rgba(0,0,0,.3)}
 .fkchassis .fk.on,.night .fkchassis .fk.on{background:rgba(255,255,255,.13);border-color:transparent;color:#fff}.fkchassis .fk.on .fkt small{color:#e0d6e3}.fkchassis .fk.free{color:#c9bfcd;background:none;border-style:solid;border-color:rgba(255,255,255,.2)}
 .fkchassis .fk .fkn{color:#c9bfcd}.fkchassis .fk.self{border-color:#ff8f8a}.fkchassis .fk.self .fkt small{color:#ffb3ae}.fkchassis .fk.sel{border-color:#fff;box-shadow:0 0 0 2px #fff}

@@ -1,8 +1,7 @@
-# Déploiement continu sur le serveur de démonstration.
+# Déploiement continu en production (https://telora.appgcd.fr).
 # - Automatique quand develop reçoit du code, après une CI verte.
-# - À la main : onglet Actions, « Déploiement », « Run workflow », puis choisir la
-#   branche dans « Use workflow from » (par exemple une branche de fonctionnalité à
-#   montrer avant de la fusionner). La CI tourne sur cette même branche avant.
+# - À la main : onglet Actions, « Déploiement », « Run workflow », pour relancer develop.
+#   Une autre branche est refusée : c'est la production.
 # Le serveur n'accepte de cette clé qu'une seule commande : son script de
 # déploiement (deploy/telora-deploy.sh), qui vérifie la branche, met à jour,
 # contrôle que Telora répond et revient en arrière sinon.
@@ -17,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-demo
+  group: deploy-production
   cancel-in-progress: false   # jamais deux déploiements en même temps, ni un déploiement coupé en route
 
 jobs:
@@ -25,13 +24,14 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   deploy:
-    name: Serveur de démonstration
+    name: Production
     needs: ci
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
-      name: demo
-      url: https://telora.quentindurant.com
+      name: production
+      url: ${{ vars.TELORA_URL || 'https://telora.appgcd.fr' }}
     steps:
       - name: Branche à déployer
         id: ref
@@ -59,8 +59,10 @@ jobs:
           ssh -i ~/.ssh/deploy -p "${PORT:-22}" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 \
             "telora-deploy@$HOST" "$REF"
       - name: Vérification depuis internet
+        # Pour changer d'adresse : variable TELORA_URL dans l'environnement « production ».
+        env: { URL: "${{ vars.TELORA_URL || 'https://telora.appgcd.fr' }}" }
         run: |
-          for i in $(seq 1 12); do curl -fsS https://telora.quentindurant.com/api/health && exit 0; sleep 5; done
+          for i in $(seq 1 12); do curl -fsS "$URL/api/health" && exit 0; sleep 5; done
           echo "Telora ne répond pas depuis internet"; exit 1
       - name: Provisioning sans clé refusé
         # Le provisioning est ouvert à toutes les IP : seule la clé du client protège les
