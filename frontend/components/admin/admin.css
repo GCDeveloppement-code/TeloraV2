@@ -75,7 +75,7 @@
 /* Grand écran : les réglages sur deux colonnes, les liaisons côte à côte, plus de vide à droite. */
 @media (min-width:1500px){
   .app .adb.ad2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:44px;align-items:stretch}
-  .app .adb.ad2>.adr{align-content:center}.app .adb.ad2>.adr:nth-last-child(2):nth-child(odd){border-bottom:0}
+  .app .adb.ad2>.adr{align-content:center}.app .adb.ad2>.adr.wide{align-content:start}.app .adb.ad2>.adr:nth-last-child(2):nth-child(odd){border-bottom:0}
   .app .adb.ad2>:is(.adbh,:only-child){grid-column:1/-1}
   .app .adlk{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
