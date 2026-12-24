@@ -233,6 +233,15 @@ function exceptions(h: Hor, closed: any) {
   return [...h.hol.map((d) => one(d, '00:00')), ...h.exc.map((x) => one(x.d, x.mode === 'am' ? '12:00' : '00:00'))];
 }
 
+// Réglages d'une boîte vocale tels que Wazo les attend, à partir de ceux qu'il a déjà.
+function vmBody(cur: any, v: Vm) {
+  const mail = v.mail && !!v.email;
+  return { ...cur, name: v.name, number: DIGITS(v.ext) || cur.number, email: mail ? v.email : null, attach_audio: mail ? v.attach !== false : cur.attach_audio,
+    delete_messages: mail && v.attach !== false ? !!v.del : false, ask_password: v.ask ?? cur.ask_password ?? true, max_messages: v.maxm === undefined ? cur.max_messages ?? null : v.maxm || null, language: v.lang || cur.language };
+}
+// Une boîte neuve garde les réglages par défaut de Wazo tant que personne n'y a touché.
+const tuned = (v: Vm) => (v.mail && !!v.email) || v.ask !== undefined || v.maxm !== undefined || v.lang !== undefined;
+
 // Construit la liste ordonnée des appels à Wazo pour passer de P (publié) à D (brouillon).
 export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: Meta, closure: ClosureNow | null = null): { steps: Step[]; ids: Map<string, string>; meta: Meta } {
   const t = ctx.tenant, ids = new Map<string, string>(), steps: Step[] = [];
@@ -265,9 +274,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const o = byId(P.vm, v.id);
     if (o && !same({ ...o, owners: 0, greet: 0 }, { ...v, owners: 0, greet: 0 })) steps.push({ l: `Boîte vocale ${v.name}`, run: async () => {
       const cur = await w.get<any>(`/confd/1.1/voicemails/${v.id.slice(1)}`, t);
-      const mail = v.mail && !!v.email;
-      await w.put(`/confd/1.1/voicemails/${v.id.slice(1)}`, { ...cur, name: v.name, number: DIGITS(v.ext) || cur.number, email: mail ? v.email : null, attach_audio: mail ? v.attach !== false : cur.attach_audio,
-        delete_messages: mail && v.attach !== false ? !!v.del : false, ask_password: v.ask !== false, max_messages: v.maxm || null, language: v.lang || cur.language }, t); } });
+      await w.put(`/confd/1.1/voicemails/${v.id.slice(1)}`, vmBody(cur, v), t); } });
     if (v.kind === 'grp') { newMeta.vmOwners = { ...(newMeta.vmOwners ?? {}), [v.id]: v.owners }; if (v.greet) newMeta.vmGreet = { ...(newMeta.vmGreet ?? {}), [v.id]: v.greet }; }
   }
   // Messagerie personnelle activée ou retirée depuis la fiche utilisateur
@@ -275,8 +282,15 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
   for (const u of [...D.users.map((x) => x.key), ...D.xu.map((x) => x.key)]) {
     if (D.hid.includes(u)) continue;
     const a = persoOf(P, u), b = persoOf(D, u);
-    if (!a && b) steps.push({ l: `Messagerie de ${b.name}`, run: () => w.post(`/confd/1.1/users/${uuid(u)}/voicemails`, { name: b.name, number: DIGITS(b.ext) || DIGITS(users.get(u)?.ext ?? '') || '0', context: ctx.context }, t).catch(async () => {
-      const r = await w.post<any>('/confd/1.1/voicemails', { name: b.name, number: DIGITS(b.ext), context: ctx.context, language: 'fr_FR' }, t); await w.put(`/confd/1.1/users/${uuid(u)}/voicemails/${r.id}`, {}, t); }) });
+    if (!a && b) steps.push({ l: `Messagerie de ${b.name}`, run: async () => {
+      const number = DIGITS(b.ext) || DIGITS(users.get(u)?.ext ?? '') || '0';
+      const r = await w.post<any>(`/confd/1.1/users/${uuid(u)}/voicemails`, { name: b.name, number, context: ctx.context }, t).catch(async () => {
+        const v = await w.post<any>('/confd/1.1/voicemails', { name: b.name, number: DIGITS(b.ext), context: ctx.context, language: 'fr_FR' }, t); await w.put(`/confd/1.1/users/${uuid(u)}/voicemails/${v.id}`, {}, t); return v; });
+      if (!r?.id) return;
+      // La boîte existe : les liens du brouillon la visent, et ses réglages faits avant publication partent aussi.
+      ids.set(b.id, `v${r.id}`);
+      if (tuned(b)) await w.put(`/confd/1.1/voicemails/${r.id}`, vmBody(await w.get<any>(`/confd/1.1/voicemails/${r.id}`, t), b), t);
+    } });
     if (a && !b) steps.push({ l: `Messagerie de ${a.name} retirée`, run: async () => { await w.call('DELETE', `/confd/1.1/users/${uuid(u)}/voicemails`, { tenant: t }); await w.call('DELETE', `/confd/1.1/voicemails/${a.id.slice(1)}`, { tenant: t }).catch(() => null); } });
   }
 
