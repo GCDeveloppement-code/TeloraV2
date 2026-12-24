@@ -24,10 +24,10 @@ cd ../frontend && npm ci && npm run lint && npm run build
 
 ## Déploiement continu (`.github/workflows/deploy.yml`)
 
-- **Automatique** : chaque push sur `develop` relance toute la CI, puis déploie sur le
-  serveur de démonstration si elle est verte.
-- **À la main** : onglet Actions, « Déploiement », « Run workflow », choisir la branche
-  dans « Use workflow from ». Pratique pour montrer une branche avant de la fusionner.
+- **Automatique** : chaque push sur `develop` relance toute la CI, puis déploie en
+  production (https://telora.appgcd.fr) si elle est verte. Fusionner, c'est mettre en ligne.
+- **À la main** : onglet Actions, « Déploiement », « Run workflow », pour relancer `develop`.
+  Une autre branche n'est jamais déployée.
 
 GitHub se connecte en SSH avec le compte `telora-deploy`. Ce compte n'a pas de mot de
 passe et sa clé ne peut lancer qu'une commande : `/usr/local/sbin/telora-deploy`
@@ -50,11 +50,11 @@ Un seul déploiement à la fois (verrou côté serveur et côté GitHub). Journa
 Sur le serveur, en root, dans `/opt/telora/app` (après avoir récupéré cette branche) :
 
 ```bash
-sudo bash deploy/setup-cicd.sh 51.210.247.63 38517
+sudo bash deploy/setup-cicd.sh 57.129.161.129 715
 ```
 
 Le script affiche 4 secrets. Dans GitHub : dépôt > Settings > Environments > créer
-`demo`, puis ajouter dans ses « Environment secrets » : `DEPLOY_HOST`, `DEPLOY_PORT`,
+`production`, puis ajouter dans ses « Environment secrets » : `DEPLOY_HOST`, `DEPLOY_PORT`,
 `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY`. La clé privée n'est gardée nulle part sur le
 serveur. Relancer le script plus tard change la clé (rotation) : il faut alors
 remettre `DEPLOY_SSH_KEY` dans GitHub.
@@ -63,7 +63,7 @@ Conseillé dans GitHub :
 
 - Settings > Branches : protéger `develop` (pull request obligatoire, CI verte
   obligatoire). C'est ce qui empêche un push direct d'arriver sur le serveur.
-- Environment `demo` : « Required reviewers » si chaque déploiement doit être validé
+- Environment `production` : « Required reviewers » si chaque déploiement doit être validé
   par quelqu'un.
 
 ### Annonce sur Discord
