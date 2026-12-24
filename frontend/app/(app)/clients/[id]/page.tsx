@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BarChart3, ChevronRight, Clock, ExternalLink, Eye, GitFork, Home, Loader2, Lock, Pencil, Phone,
   RefreshCw, RotateCcw, ScrollText, Shield, SlidersHorizontal, Star, Upload, Users, Voicemail, X,
-  PackagePlus,
+  Layers, PackagePlus, Save,
 } from '@/components/icons';
 import { Sheet } from '@/components/Sheet';
 import { api } from '@/lib/api';
@@ -16,6 +16,7 @@ import { CmdButton, CmdPalette, useCmdK, type CmdItem } from '@/components/CmdPa
 import { SubTabs, UserBlock } from '@/components/RailParts';
 import { useMe, type Partner } from '@/components/Shell';
 import { ClientForm } from '@/components/directory/forms';
+import { ApplyTemplate, SaveTemplate, TemplateTodo, useTemplates } from '@/components/templates/TemplateSheets';
 import { Lockup, WazoPill } from '@/components/Brand';
 import { buildServices, hueOf, iniOf } from '@/components/services/engine';
 import { OpsTab, OPS_TABS } from '@/components/ops/OpsTab';
@@ -73,6 +74,7 @@ const SEC = Object.fromEntries(GR.flatMap(([, it]) => it.flatMap(([k, , , subs])
 
 function ClientView({ id }: { id: string }) {
   const me = useMe();
+  const { data: tpls } = useTemplates(me?.kind === 'GC');
   const { pview, setPview, night } = useTheme();
   // Lectures en cache : une fiche déjà ouverte (ou lue d'avance au survol dans
   // l'accueil) s'affiche tout de suite, puis se met à jour en arrière-plan.
@@ -130,6 +132,10 @@ function ClientView({ id }: { id: string }) {
   const openPal = useCallback(() => setPal(true), []);
   useCmdK(openPal);
   const saveT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Modèles d'installation (équipes GC) : volet ouvert, avec le modèle déjà choisi depuis un client vide.
+  const [tpl, setTpl] = useState<{ k: 'apply' | 'save'; first?: string } | null>(null);
+  // Le serveur part du brouillon enregistré : les derniers changements y sont envoyés d'abord.
+  const flush = async () => { if (!saveT.current) return; clearTimeout(saveT.current); saveT.current = null; await api(`/clients/${id}/draft`, { method: 'PUT', body: { data: s.draft } }); };
 
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); }, []);
   // Téléphone : l'entrée active du menu horizontal reste visible.
@@ -156,7 +162,7 @@ function ClientView({ id }: { id: string }) {
       see: () => { const p = postes?.find((x) => x.ext === u.ext); if (p) { setState({ tab: 'postes' }); setSel(p); } } }));
     const persist = (d: any) => {
       if (saveT.current) clearTimeout(saveT.current);
-      saveT.current = setTimeout(() => api(`/clients/${id}/draft`, { method: 'PUT', body: { data: d } }).catch((e) => say(`Brouillon non enregistré : ${e.message}`)), 600);
+      saveT.current = setTimeout(() => { saveT.current = null; api(`/clients/${id}/draft`, { method: 'PUT', body: { data: d } }).catch((e) => say(`Brouillon non enregistré : ${e.message}`)); }, 600);
     };
     const publish = async (changes: { s: string; l: string }[]) => {
       if (saveT.current) { clearTimeout(saveT.current); saveT.current = null; }
@@ -220,6 +226,14 @@ function ClientView({ id }: { id: string }) {
 
   const tab = s.tab as string;
   const isGc = me.kind === 'GC';
+  const D = s.draft ?? cfg?.published;
+  const empty = !!D && !D.users.some((u: any) => !D.hid.includes(u.key)) && ![D.xu, D.grp, D.files, D.svi].some((l) => l.length) && !D.plan.open;
+  const known = D ? [...D.users.filter((u: any) => !D.hid.includes(u.key)).map((u: any) => ({ key: u.key, who: D.uo[u.key]?.who ?? u.who, ext: D.uo[u.key]?.ext ?? u.ext })), ...D.xu.filter((x: any) => !D.users.some((u: any) => u.key === x.key))] : [];
+  const applied = async (name: string) => {
+    const prev = JSON.parse(JSON.stringify(D)); setTpl(null); await loadCfg(); loadLogs(); say(`Modèle « ${name} » dans le brouillon`);
+    setState((st: any) => ({ undo: { d: prev, l: `Modèle ${name}`, n: (st.undo?.n || 0) + 1, cid: id }, undoT: Date.now() })); setTimeout(() => setState((st: any) => (st.undo && Date.now() - (st.undoT || 0) > 6500 ? { undo: null } : null)), 7000);
+  };
+  const todoDone = (i: number) => { const d = JSON.parse(JSON.stringify(s.draft)); d.tpl.todo.splice(i, 1); env?.persist(d); setState({ draft: d }); };
   const menu = grFor(isGc), entries = menu.flatMap(([, it]) => it);
   const G = entries.find((g) => g[3].some((x) => x[0] === tab)) ?? entries[0];
   const sub = G[3].find((x) => x[0] === tab) ?? G[3][0];
@@ -288,10 +302,14 @@ function ClientView({ id }: { id: string }) {
         {c?.synapseImport && c.synapseImport.warnings?.length > 0 && cfg?.draftBy === 'Synapse' && (
           <details className="syni"><summary><ExternalLink size={15} /><b>Importé de Synapse</b>{c.synapseImport.warnings.length} point{c.synapseImport.warnings.length > 1 ? 's' : ''} à reprendre avant de publier<ChevronRight size={14} className="chv2" /></summary>
             <ul>{c.synapseImport.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>)}
+        {tpl && c && D && <Sheet title={tpl.k === 'apply' ? 'Partir d’un modèle' : 'Enregistrer comme modèle'} width={680} onClose={() => setTpl(null)}>
+          {tpl.k === 'apply' ? <ApplyTemplate id={id} known={known} empty={empty} first={tpl.first} before={flush} onCancel={() => setTpl(null)} onDone={applied} />
+            : <SaveTemplate id={id} name={c.name} before={flush} onCancel={() => setTpl(null)} onDone={(n) => { setTpl(null); say(`Modèle « ${n} » enregistré`); }} />}</Sheet>}
         {c?.internalNote && <div className="notei"><Lock size={16} /><b>Note interne GC</b>{c.internalNote}</div>}
 
         <div className="cb2">
           {SX && <TopBarsView V={V} />}
+          {isGc && s.draft?.tpl?.todo?.length > 0 && <TemplateTodo tpl={s.draft.tpl} done={todoDone} />}
           {err && !c && <p className="err">{err}</p>}
           {G[3].length > 1 && <SubTabs items={G[3].map((x) => x[0])} cur={tab} onPick={go} render={(t) => { const x = G[3].find((y) => y[0] === t)!; return <>{x[1]}{BETA.has(t) && <span className="beta">BETA</span>}{x[2] && <Mode k={x[2]} short />}</>; }} />}
           {cfg?.draftBy && cfg.draftBy !== me.name && SX?.pb.n > 0 && <p className="mute" style={{ fontSize: 12.5, margin: '-10px 0 14px' }}>Brouillon en cours, modifié en dernier par {cfg.draftBy}.</p>}
@@ -307,6 +325,7 @@ function ClientView({ id }: { id: string }) {
             {needsCfg && !SX && (cfgErr ? <p className="err">{cfgErr}</p> : <p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture de la configuration dans Wazo…</p>)}
 
             {tab === 'ov' && SX && (<>
+              {isGc && empty && !!tpls?.length && <div className="tpv"><b>Partir d’un modèle</b>{tpls.map((t) => <button key={t.id} className="btn" onClick={() => setTpl({ k: 'apply', first: t.id })}>{t.l}</button>)}</div>}
               <div className="ovg stg">
                 <button className="ovc" onClick={() => go('postes')}><span className="ovk"><Phone size={15} />Postes enregistrés</span><b className="num">{postes ? `${reg} / ${total}` : '…'}</b><span className="ovs">{(() => { const n = (postes ?? []).filter((p) => syncIsProblem(p.sync)).length, w = (postes ?? []).filter((p) => p.sync?.state === 'envoye').length;
                   return n ? `${n} poste${n > 1 ? 's' : ''} pas à jour` : w ? `${w} envoi${w > 1 ? 's' : ''} en cours` : 'Voir les postes'; })()} <ChevronRight size={13} /></span></button>
@@ -326,6 +345,7 @@ function ClientView({ id }: { id: string }) {
                 <button className="btn" onClick={() => go('hor')}><Clock size={15} />Changer les horaires</button>
                 <button className="btn" onClick={() => go('vm')}><Voicemail size={15} />Régler une messagerie</button>
                 {SX.cl.off ? <button className="btn clbtn" onClick={SX.cl.toggle}><Lock size={14} />Fermer maintenant</button> : <button className="btn" onClick={SX.cl.reopen}><RefreshCw size={14} />Rouvrir maintenant</button>}
+                {isGc && !empty && <><button className="btn" onClick={() => setTpl({ k: 'apply' })}><Layers size={15} />Partir d’un modèle</button><button className="btn" onClick={() => setTpl({ k: 'save' })}><Save size={15} />Enregistrer comme modèle</button></>}
               </div>
             </>)}
 

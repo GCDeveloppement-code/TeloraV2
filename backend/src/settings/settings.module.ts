@@ -5,5 +5,5 @@ import { AdminService } from './admin.service';
 import { WazoAdminService } from './wazo-admin.service';
 import { WazoUpdateService } from './wazo-update.service';
 
-@Module({ imports: [AuthModule], controllers: [AdminController], providers: [AdminService, WazoAdminService, WazoUpdateService] })
+@Module({ imports: [AuthModule], controllers: [AdminController], providers: [AdminService, WazoAdminService, WazoUpdateService], exports: [AdminService] })
 export class SettingsModule {}

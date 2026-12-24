@@ -98,7 +98,7 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
           return { ok: false, done, failed: s.l, error: msg };
         }
       }
-      const snapshot = remapIds(D, ids);
+      const { tpl: _tpl, ...snapshot } = remapIds(D, ids);
       await this.prisma.client.update({ where: { id: c.id }, data: { meta: remapIds(meta, ids) as Prisma.InputJsonValue } });
       await this.db.configVersion.create({ data: { clientId: c.id, actorName: user.name, changes: (changes ?? []).slice(0, 200), snapshot } });
       await this.db.configDraft.deleteMany({ where: { clientId: c.id } });

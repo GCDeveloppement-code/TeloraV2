@@ -1,7 +1,7 @@
 'use client';
 // Colonne commune à la page Admin et aux comptes (équipes GC seulement).
 import Link from 'next/link';
-import { Activity, Bell, Building2, Cable, Hash, Link2, MonitorSmartphone, PhoneForwarded, RefreshCw, ScrollText, Server, ShieldCheck, UserPlus, Users } from '@/components/icons';
+import { Activity, Bell, Building2, Cable, Hash, Layers, Link2, MonitorSmartphone, PhoneForwarded, RefreshCw, ScrollText, Server, ShieldCheck, UserPlus, Users } from '@/components/icons';
 import { useApi } from '@/lib/cache';
 import { CmdButton, type CmdItem } from '@/components/CmdPalette';
 import { UserBlock } from '@/components/RailParts';
@@ -9,10 +9,10 @@ import type { Me } from '@/components/Shell';
 import { Lockup } from '@/components/Brand';
 import './admin.css';
 
-export type AdminSec = 'clients' | 'appels' | 'operateurs' | 'postes' | 'codes' | 'serveur' | 'maj' | 'alertes' | 'securite' | 'liaisons' | 'etat' | 'journal';
+export type AdminSec = 'clients' | 'modeles' | 'appels' | 'operateurs' | 'postes' | 'codes' | 'serveur' | 'maj' | 'alertes' | 'securite' | 'liaisons' | 'etat' | 'journal';
 export const ADMIN_NAV: { l: string; items: { k: AdminSec; l: string; i: React.ComponentType<{ size?: number }> }[] }[] = [
   { l: 'Téléphonie', items: [
-    { k: 'clients', l: 'Nouveaux clients', i: UserPlus }, { k: 'appels', l: 'Appels', i: PhoneForwarded }, { k: 'operateurs', l: 'Opérateurs', i: Cable }, { k: 'postes', l: 'Postes', i: MonitorSmartphone },
+    { k: 'clients', l: 'Nouveaux clients', i: UserPlus }, { k: 'modeles', l: 'Modèles', i: Layers }, { k: 'appels', l: 'Appels', i: PhoneForwarded }, { k: 'operateurs', l: 'Opérateurs', i: Cable }, { k: 'postes', l: 'Postes', i: MonitorSmartphone },
     { k: 'codes', l: 'Codes de service', i: Hash }, { k: 'serveur', l: 'Serveur téléphonique', i: Server }, { k: 'maj', l: 'Mise à jour Wazo', i: RefreshCw }] },
   { l: 'Telora', items: [
     { k: 'alertes', l: 'Alertes', i: Bell }, { k: 'securite', l: 'Sécurité', i: ShieldCheck }, { k: 'liaisons', l: 'Liaisons', i: Link2 }, { k: 'etat', l: 'État', i: Activity }, { k: 'journal', l: 'Journal', i: ScrollText }] },

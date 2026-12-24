@@ -504,6 +504,61 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Nouveau groupe').first.click(); pg.wait_for_timeout(900)
     check('Dans l’ordre · 45 s' in pg.locator('.lrow.on').inner_text(), 'un groupe créé chez un client prend les valeurs de l’Admin'); shot('groupe_defaut_admin')
 
+    # ===== Modèles d'installation : créer un client prêt, ajuster, garder comme modèle =====
+    pg.goto(BASE + '/'); pg.wait_for_selector('.side'); pg.wait_for_timeout(600)
+    pg.get_by_role('button', name='Nouveau client').first.click(); pg.wait_for_selector('.tpc')
+    pg.locator('.sht select').first.select_option(label='VIP Telecom'); pg.get_by_label('Nom du client').fill('Cabinet du Lac'); pg.get_by_label('Ville').fill('Cholet'); pg.get_by_label('Numéro principal').fill('0241556677')
+    check(pg.get_by_role('radio', name='Aucun').get_attribute('aria-checked') == 'true' and pg.locator('.tpl').count() == 0, 'modèle facultatif à la création')
+    pg.get_by_role('radio', name='École').click(); check(pg.locator('.tpl').count() == 3, 'École : une ligne par rôle')
+    pg.get_by_label('Nom, personne 1').fill('Léa Martin')
+    pg.get_by_role('radio', name='Cabinet').click()
+    check(pg.get_by_label('Nom, personne 1').input_value() == 'Léa Martin' and pg.locator('.tpl').count() == 3, 'changer de modèle garde les noms saisis')
+    pg.get_by_label('Nom, personne 2').evaluate("""(e) => { const d = new DataTransfer(); d.setData('text', 'Dr Paul Roy\\t112\\nDr Anne Le Goff\\nTom Petit\\tSecrétariat\\n'); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }""")
+    check([pg.get_by_label(f'Nom, personne {i}').input_value() for i in (2, 3, 4)] == ['Dr Paul Roy', 'Dr Anne Le Goff', 'Tom Petit'] and pg.get_by_label('Rôle, personne 4').input_value() == 'secretariat', 'liste collée d’un tableur : noms, numéros et rôles')
+    pg.wait_for_timeout(500); shot('modele_creation'); jour('modele_creation_jour')
+    pg.locator('.tpr').evaluate("e => e.scrollIntoView({ block: 'center' })"); pg.wait_for_timeout(300); shot('modele_personnes')
+    pg.get_by_role('button', name='Créer le client').click(); pg.wait_for_selector('.sht [role=alert]'); al = pg.locator('.sht [role=alert]').inner_text()
+    check('Client créé' in al and 'urgence' in al and pg.get_by_label('Nom du client').is_disabled(), f'numéro d’urgence refusé, le client n’est pas créé deux fois ({al})')
+    pg.get_by_label('Numéro interne, personne 2').fill('110'); pg.get_by_role('button', name='Poser le modèle').click()
+    pg.wait_for_url('**/clients/*', timeout=8000); pg.wait_for_selector('.tpt'); pg.wait_for_timeout(1000)
+    check('Modèle Cabinet' in pg.locator('.tpt').inner_text() and 'chez Cabinet du Lac' in pg.locator('.tpt').inner_text(), 'annonce à enregistrer rappelée, avec le nom du client')
+    n = int(pg.locator('.ovc', has_text='Brouillon').locator('b').inner_text()); check(n >= 8, f'tout est dans le brouillon ({n} changements)'); shot('modele_client'); jour('modele_client_jour')
+    neuf = pg.url
+    sub('Utilisateurs'); check(all(pg.locator('.lrow', has_text=x).count() == 1 for x in ('Léa Martin', 'Dr Paul Roy', 'Dr Anne Le Goff', 'Tom Petit')), 'les quatre personnes sont créées'); shot('modele_utilisateurs')
+    sub('Plan d’appel', 'Chemin des appels'); pg.wait_for_timeout(700); shot('modele_plan'); check('Accueil' in pg.locator('.tab2').inner_text(), 'le chemin des appels passe par le menu du modèle')
+    sub('Plan d’appel', 'Groupes'); pg.locator('.lrow', has_text='Praticiens').click(); pg.wait_for_timeout(500); check(pg.locator('.lped .chip.pers').count() == 2, 'groupe Praticiens : ses deux membres')
+    pg.locator('.lped .seg button', has_text='30 s').click(); pg.wait_for_timeout(900); pg.reload(); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(1000)
+    check(pg.locator('.tpt').count() == 1, 'le brouillon se modifie sans perdre la liste')
+    pg.locator('.tpt li button').first.click(); pg.wait_for_timeout(900); check(pg.locator('.tpt').count() == 0, 'point fait : retiré de la liste')
+    pg.get_by_role('button', name='Enregistrer comme modèle').click(); pg.get_by_label('Nom du modèle').fill('Cabinet dentaire'); pg.wait_for_timeout(400); shot('modele_enregistrer')
+    pg.locator('.sht').get_by_role('button', name='Enregistrer', exact=True).click(); pg.wait_for_timeout(900); check('Cabinet dentaire' in ' '.join(pg.locator('.toast').all_inner_texts()), 'client enregistré comme modèle')
+
+    # Client déjà en service : le modèle s'ajoute, le chemin des appels ne change que sur demande.
+    pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(900); avant = int(pg.locator('.ovc', has_text='Brouillon').locator('b').inner_text())
+    pg.get_by_role('button', name='Partir d’un modèle').click(); pg.wait_for_selector('.tpc'); pg.get_by_role('radio', name='EHPAD').click()
+    check(pg.get_by_role('switch', name='Remplacer le chemin des appels et les horaires').get_attribute('aria-checked') == 'false', 'client en service : chemin des appels gardé par défaut')
+    pg.get_by_label('Rôle de Dr Morin').select_option(label='Garde'); pg.wait_for_timeout(400); shot('modele_existant'); pg.get_by_role('button', name='Mettre dans le brouillon').click(); pg.wait_for_timeout(1300)
+    apres = int(pg.locator('.ovc', has_text='Brouillon').locator('b').inner_text()); check(apres >= avant + 4, f'groupes et messagerie ajoutés au brouillon ({avant} puis {apres})')
+    pg.get_by_role('button', name='Annuler', exact=True).first.click(); pg.wait_for_timeout(900); check(int(pg.locator('.ovc', has_text='Brouillon').locator('b').inner_text()) == avant, 'pose du modèle annulée d’un clic')
+
+    # Page Admin : le modèle enregistré y est, sans nom de personne, et tout s'y règle.
+    pg.goto(BASE + '/admin?s=modeles'); pg.wait_for_selector('.tpe'); pg.wait_for_timeout(500)
+    pg.locator('.lrow', has_text='Cabinet dentaire').click(); pg.wait_for_timeout(600); check('Paul' not in pg.locator('.lpan').inner_text() and pg.locator('.tpe .tpb').count() >= 5, 'modèle enregistré : la structure, sans les noms')
+    pg.locator('.lrow', has_text='École').click(); pg.wait_for_timeout(700); shot('admin_modeles'); jour('admin_modeles_jour')
+    pg.get_by_role('region', name='Messageries partagées').get_by_role('button', name='Supprimer Absences').click()
+    check(pg.get_by_label('Touche 1 : destination').input_value() == '', 'élément supprimé : ce qui y menait est à choisir')
+    pg.get_by_label('Touche 1 : destination').select_option(label='Vie scolaire'); pg.get_by_role('button', name='Lun : copier sur les autres jours ouverts').click()
+    check(pg.get_by_label('Mer, tranche 2, fin').input_value() == '16.5', 'horaires copiés d’un jour à l’autre')
+    pg.get_by_role('button', name='Dupliquer').click(); pg.get_by_label('Nom du modèle').fill('Collège')
+    pg.locator('.adbar').get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(900); check(pg.locator('.adbar').count() == 0, 'modèles enregistrés')
+    pg.reload(); pg.wait_for_selector('.tpe'); pg.wait_for_timeout(500); check(pg.locator('.lrow', has_text='Collège').count() == 1, 'le nouveau modèle est gardé')
+    pg.get_by_role('button', name='Valeurs d’origine').click(); pg.locator('.adbar').get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(900); check(pg.locator('.lrow').count() == 5, 'retour aux modèles d’origine')
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(500); shot('mobile_admin_modeles'); check(pg.evaluate('document.documentElement.scrollWidth') <= 392, 'Admin modèles : pas de défilement horizontal sur mobile')
+    pg.goto(BASE + '/'); pg.wait_for_selector('.side'); pg.wait_for_timeout(600); pg.get_by_role('button', name='Nouveau client').first.click(); pg.wait_for_selector('.tpc'); pg.get_by_role('radio', name='Cabinet').click(); pg.wait_for_timeout(600)
+    pg.locator('.tpr').scroll_into_view_if_needed(); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(SHOTS, 'mobile_modele.png'))
+    check(pg.evaluate("[...document.querySelectorAll('.shtp *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length") == 0, 'création avec modèle : rien ne sort de l’écran sur mobile')
+    pg.set_viewport_size({'width': 1440, 'height': 900})
+
     # ===== Téléphone fixe et sans fil : deux familles, deux fiches =====
     pg.goto(URL); pg.wait_for_selector('.rail .mi'); pg.wait_for_timeout(600); sub('Postes')
     heads = [re.sub(r'\d+$', '', x).strip() for x in pg.locator('.lgh').all_inner_texts()]
@@ -595,7 +650,7 @@ with sync_playwright() as p:
 
 # Le 403 du mauvais code de double authentification est attendu (testé plus haut).
 # De même pour les 400 et 409 des réglages refusés dans l'Admin.
-errs = [e for e in errs if '/reveal' not in e and '/admin/' not in e and not (e.startswith('console: Failed to load resource') and any(c in e for c in ('403', '400', '409')))]
+errs = [e for e in errs if '/reveal' not in e and '/admin/' not in e and not e.endswith('/template') and not (e.startswith('console: Failed to load resource') and any(c in e for c in ('403', '400', '409')))]
 check(not errs, 'aucune erreur dans la console du navigateur' + (f' ({errs[:3]})' if errs else ''))
 print(f'\n{len(fails)} échec(s)')
 sys.exit(1 if fails else 0)
