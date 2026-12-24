@@ -95,7 +95,8 @@ let published = {
   // Numéro présenté, e-mail et mobile : tels que readConfig les lit dans Wazo.
   uo: Object.fromEntries(U.map((x) => [x.key, { cid: 'default', email: x.key === 'u1' ? 'accueil@arcades.fr' : '', mob: '' }])),
 };
-let display = null, draft = null, versions = [], closure = null, audit = [];
+const { restoreDraft } = require(path.join(B, 'dist/config/restore.js'));
+let display = null, draft = null, draftNotes = [], versions = [], closure = null, audit = [];
 const ME = { id: 'u-gc', name: 'Quentin', kind: process.env.KIND || 'GC', partnerId: process.env.KIND === 'PARTNER' ? 'p1' : null };
 const ops = new OpsService({ client: { update: async ({ data }) => { cmeta = data.meta; } } }, fw, { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) },
   { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta, mainNumber: '02 41 87 30 12' }), postes: async () => FW.postes() });
@@ -257,13 +258,13 @@ http.createServer((req, res) => {
     if (u.startsWith('/audit')) return send(res, 200, audit);
     if (u === `/clients/${client.id}`) return send(res, 200, client);
     if (u.endsWith('/postes')) return send(res, 200, [...U.map((x, i) => ({ lineId: i + 1, deviceId: i ? 'd'.repeat(31) + (i % 4) : 'a'.repeat(32), fam: 'fixe', userUuid: `0000000${i + 1}-aaaa-4aaa-8aaa-00000000000${i + 1}`, ext: x.ext, who: x.who, model: x.model, mac: '80:5E:C0:00:00:0' + i, ip: '10.0.0.' + i, st: 'ok', detail: 'Enregistré' })), ...DECT]);
-    if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, versions, closure, defaults: callDefaults(null) });
+    if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, draftNotes: draft ? draftNotes : [], versions: versions.map(({ snapshot, before, ...v }) => ({ ...v, interrupted: false, undo: true })), closure, defaults: callDefaults(null) });
     if (u.endsWith('/draft') && req.method === 'PUT') { draft = b.data; return send(res, 200, { ok: true }); }
     if (u.endsWith('/draft') && req.method === 'DELETE') { draft = null; return send(res, 200, { ok: true }); }
-    if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify(draft); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }
+    if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify(draft); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); const before = published; published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published, before }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }
     if (u.endsWith('/closure') && req.method === 'POST') { closure = { at: new Date().toISOString(), untilLabel: 'jusqu’à 14 h', sound: b.sound, actorName: 'Quentin' }; return send(res, 200, { ok: true }); }
     if (u.endsWith('/closure') && req.method === 'DELETE') { closure = null; return send(res, 200, { ok: true }); }
-    if (u.includes('/restore')) { draft = versions.find((v) => u.includes(v.id))?.snapshot ?? null; return send(res, 200, { ok: true }); }
+    if (u.includes('/restore')) { const v = versions.find((x) => u.includes(x.id)), back = restoreDraft(b.undo ? v.before : v.snapshot, published); draft = back.draft; draftNotes = back.notes; return send(res, 200, { ok: true, nothing: false, notes: draftNotes }); }
     send(res, 404, { message: 'introuvable ' + u });
   });
 }).listen(+(process.env.API_PORT || 3001), () => console.log('mock 3001'));

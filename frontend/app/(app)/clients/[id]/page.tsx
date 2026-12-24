@@ -43,7 +43,7 @@ const Locaux = dynamic(() => import('@/components/locaux/Locaux'), {
 
 interface Client { id: string; name: string; city: string; mainNumber: string | null; partner: { id: string; name: string; color: string }; internalNote: string | null; synapseId: string | null; synapseUrl: string | null; synapseImport: { at: string; warnings: string[] } | null; sites: { id: string; name: string }[] }
 interface Log { id: string; at: string; actorName: string; action: string; target: string | null; ok: boolean }
-interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[] }[]; closure: any | null; defaults: any }
+interface CfgResp { published: any; draft: any | null; draftBy: string | null; draftAt: string | null; versions: { id: string; at: string; actorName: string; changes: { s: string; l: string }[]; interrupted?: boolean; undo?: boolean }[]; draftNotes?: string[]; closure: any | null; defaults: any }
 type Ic = React.ComponentType<{ size?: number }>;
 
 // Navigation : 8 entrées, rangées par ce que l'on configure. Chaque sous-partie dit si elle part
@@ -175,10 +175,23 @@ function ClientView({ id }: { id: string }) {
     };
     return {
       cv: { id, name: c.name, num: c.mainNumber ?? '' }, U, wz: { q: { agents: [], calls: [] } }, PUBC,
-      versions: cfg.versions.map((v) => ({ id: v.id, t: new Date(v.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), n: v.changes.length, diff: v.changes, who: v.actorName })),
+      versions: cfg.versions.map((v) => ({ id: v.id, t: new Date(v.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), n: v.changes.length, diff: v.changes, who: v.actorName, cut: !!v.interrupted, undo: !!v.undo })),
       closure: cfg.closure, defaults: cfg.defaults, persist, publish, say, log: () => undefined,
       discard: () => api(`/clients/${id}/draft`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Brouillon abandonné, retour à la version publiée'); }).catch((e) => say(e.message)),
-      restore: (vid: string) => api(`/clients/${id}/versions/${vid}/restore`, { method: 'POST', body: {} }).then(() => { loadCfg(); loadLogs(); say('Version remise dans le brouillon, publie pour l’appliquer'); }).catch((e) => say(e.message)),
+      restore: async (vid: string, undo: boolean) => {
+        // Un enregistrement en attente écraserait la version remise dans le brouillon.
+        if (saveT.current) { clearTimeout(saveT.current); saveT.current = null; }
+        setState({ vask: null, vbusy: true });
+        try {
+          const r = await api<{ nothing: boolean }>(`/clients/${id}/versions/${vid}/restore`, { method: 'POST', body: { undo } });
+          await loadCfg(); loadLogs();
+          setState({ undo: null, ed: null, pubErr: '', pbOpen: false });
+          // La barre du brouillon entre en glissant : la liste s'accroche à elle une fois en place.
+          if (!r.nothing) setTimeout(() => setState({ pbOpen: true }), 600);
+          say(r.nothing ? 'Le client est déjà dans cet état' : 'Remis dans le brouillon, publie pour l’appliquer');
+        } catch (e: any) { say(`Échec : ${e.message}`); }
+        setState({ vbusy: false });
+      },
       close: (until: string, sound: string, dest?: { t: string; id: string } | null) => api(`/clients/${id}/closure`, { method: 'POST', body: { until, sound: sound || undefined, dest: dest || undefined } }).then(() => { loadCfg(); loadLogs(); say('Fermé : les appels suivent la branche « Fermé »'); }).catch((e) => say(`Échec : ${e.message}`)),
       reopen: () => api(`/clients/${id}/closure`, { method: 'DELETE' }).then(() => { loadCfg(); loadLogs(); say('Rouvert : le plan d’appel suit à nouveau les horaires'); }).catch((e) => say(`Échec : ${e.message}`)),
       pickSound: (sid: string | null) => setState({ tab: 'snd', up: { kind: 'ann', name: '', replace: sid }, ed: null }),
@@ -291,6 +304,9 @@ function ClientView({ id }: { id: string }) {
         {c?.internalNote && <div className="notei"><Lock size={16} /><b>Note interne GC</b>{c.internalNote}</div>}
 
         <div className="cb2">
+          {(cfg?.draftNotes?.length ?? 0) > 0 && SX?.pb.n > 0 && (
+            <details className="syni" open><summary><RotateCcw size={15} /><b>Retour à une version</b>{cfg!.draftNotes!.length} point{cfg!.draftNotes!.length > 1 ? 's' : ''} à connaître<ChevronRight size={14} className="chv2" /></summary>
+              <ul>{cfg!.draftNotes!.map((w, i) => <li key={i}>{w}</li>)}</ul></details>)}
           {SX && <TopBarsView V={V} />}
           {err && !c && <p className="err">{err}</p>}
           {G[3].length > 1 && <SubTabs items={G[3].map((x) => x[0])} cur={tab} onPick={go} render={(t) => { const x = G[3].find((y) => y[0] === t)!; return <>{x[1]}{BETA.has(t) && <span className="beta">BETA</span>}{x[2] && <Mode k={x[2]} short />}</>; }} />}
@@ -391,11 +407,19 @@ function ClientView({ id }: { id: string }) {
                 const cur = SX.vers.find((v: any) => v.id === s.vsel) ?? SX.vers[0];
                 const first = cur === SX.vers[0];
                 return <LP panelKey={cur.id}
-                  list={SX.vers.map((v: any, i: number) => <LRow key={v.id} i={i} on={v.id === cur.id} onClick={() => setState({ vsel: v.id })} icon={<RotateCcw size={17} />} title={v.what} sub={`${v.who} · ${v.diff.length} changement${v.diff.length > 1 ? 's' : ''}`} mono={v.t} dot={i === 0 ? 'ok' : ''} />)}
+                  list={SX.vers.map((v: any, i: number) => <LRow key={v.id} i={i} on={v.id === cur.id} onClick={() => setState({ vsel: v.id, vask: null })} icon={<RotateCcw size={17} />} title={v.what} sub={v.who} mono={v.t} dot={v.cut ? 'fail' : i === 0 ? 'ok' : ''} />)}
                   panel={<>
                     <LHead big={<span className="lic big"><RotateCcw size={21} /></span>} kind={`${cur.t} · ${cur.who}`} title={cur.what}
-                      state={first ? <span className="chip">Version actuelle</span> : <button className="btn pri vrb" onClick={cur.restore}><RotateCcw size={14} />Restaurer</button>} />
-                    <div className="lbody"><LSec wide label="Ce qui a changé"><div className="diffs">{cur.diff.map((d: any, j: number) => <span key={j} className={`df ${d.cls}`}><b className="mono">{d.s}</b>{d.l}</span>)}</div></LSec></div>
+                      state={first && !cur.cut ? <span className="chip">Version actuelle</span> : undefined} />
+                    <div className="lbody"><LSec wide><div className="vback">
+                      {s.vask === cur.id ? <>
+                        <p role="alert">Le brouillon en cours ({SX.pb.n} changement{SX.pb.n > 1 ? 's' : ''}) sera remplacé.</p>
+                        <button className="btn pri" onClick={cur.back}><RotateCcw size={14} />Remplacer le brouillon</button>
+                        <button className="btn" onClick={() => setState({ vask: null })}>Garder le brouillon</button>
+                      </> : <button className="btn pri" disabled={!!s.vbusy || !!s.pubing || ((first || cur.cut) && !cur.undo)} onClick={() => (SX.pb.n > 0 ? setState({ vask: cur.id }) : cur.back())}
+                        title={(first || cur.cut) && !cur.undo ? 'L’état d’avant cette publication n’a pas été gardé' : undefined}>
+                        {s.vbusy ? <span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={14} /></span> : <RotateCcw size={14} />}{first ? 'Annuler cette publication' : cur.cut ? 'Revenir juste avant' : 'Revenir à cette version'}</button>}
+                    </div></LSec><LSec wide label="Ce qui a changé"><div className="diffs">{cur.diff.map((d: any, j: number) => <span key={j} className={`df ${d.cls}`}><b className="mono">{d.s}</b>{d.l}</span>)}</div></LSec></div>
                   </>} />;
               })()}
             </>)}
