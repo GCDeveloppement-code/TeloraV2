@@ -20,7 +20,11 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       WAZO_CA_PATH: /run/wazo-ca.crt
-    volumes: ["./secrets/wazo-ca.crt:/run/wazo-ca.crt:ro"]
+    # /run/maj : demande de mise à jour de Wazo déposée ici, lue par l'hôte (deploy/telora-maj-wazo.py).
+    volumes:
+      - ./secrets/wazo-ca.crt:/run/wazo-ca.crt:ro
+      - /var/lib/telora-maj/demande:/run/maj/demande
+      - /var/lib/telora-maj/etat:/run/maj/etat:ro
     ports: ["127.0.0.1:${TELORA_BACK_PORT:-4101}:3001"]
     depends_on: { db: { condition: service_healthy } }
     read_only: true

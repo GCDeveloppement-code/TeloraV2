@@ -60,6 +60,18 @@ const wupd = new WazoUpdateService(FADM.fakeAdminDb(), WG.wazo); wupd.fetchRelea
 const { ParcService } = require(path.join(B, 'dist/parc/parc.service.js'));
 const FPC = require(path.join(B, 'test/fake-parc.js')).createParc();
 const parc = new ParcService(FPC.prisma, FPC.wazo, fullAudit);
+// Bouton « Mettre à jour » : un faux hôte prend la demande et avance d'une étape toutes les 2 s.
+const { WazoUpgradeService } = require(path.join(B, 'dist/settings/wazo-upgrade.service.js'));
+const fs = require('node:fs'); const MAJ = process.env.TELORA_MAJ_DIR = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'maj-')); fs.mkdirSync(path.join(MAJ, 'demande')); fs.mkdirSync(path.join(MAJ, 'etat'));
+const wupg = new WazoUpgradeService(FADM.fakeAdminDb(), fullAudit, { confirmCode: async (_u, code) => { if (code !== '123456') throw Object.assign(new Error('Code incorrect'), { getStatus: () => 403 }); } }, wupd);
+let majE = {}; const majStep = ['telechargement', 'sauvegarde', 'installation', 'controle'];
+const majTour = () => {
+  const now = new Date().toISOString(), f = path.join(MAJ, 'demande', 'demande.json');
+  if (majE.phase === 'encours') { const s = majStep[majStep.indexOf(majE.etape) + 1]; majE = s ? { ...majE, etape: s } : { ...majE, phase: 'fini', resultat: 'ok', message: '', fin: now }; }
+  else if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); if (d.quand <= now) { fs.rmSync(f); majE = { id: d.id, vers: d.vers, de: '25.17', debut: now, phase: 'encours', etape: majStep[0] }; } }
+  fs.writeFileSync(path.join(MAJ, 'etat', 'etat.json'), JSON.stringify({ ...majE, vu: now }));
+};
+majTour(); setInterval(majTour, 2000);
 function adminRoute(req, res, [, a, x], b) {
   const put = req.method === 'PUT', ip = '127.0.0.1';
   if (a === 'settings') return wrap(res, put ? admin.save(ME, b.values, b.seen ?? {}, b.code, ip) : admin.read(ME));
@@ -67,6 +79,7 @@ function adminRoute(req, res, [, a, x], b) {
   if (a === 'test') return wrap(res, admin.test(ME, b.what));
   if (a === 'state') return wrap(res, admin.state(ME));
   if (a === 'update') return wrap(res, req.method === 'POST' ? wupd.checkNow(ME) : wupd.view(ME));
+  if (a === 'upgrade') return wrap(res, req.method === 'POST' ? wupg.plan(ME, b, ip) : req.method === 'DELETE' ? wupg.cancel(ME, ip) : wupg.view(ME));
   if (a === 'codes') return wrap(res, put ? wadmin.setCode(ME, x, b, ip) : wadmin.codes(ME));
   return wrap(res, put ? wadmin.setSection(ME, x, b.set, b.del, ip) : wadmin.server(ME));
 }
@@ -99,7 +112,8 @@ let published = {
   // Numéro présenté, e-mail et mobile : tels que readConfig les lit dans Wazo.
   uo: Object.fromEntries(U.map((x) => [x.key, { cid: 'default', email: x.key === 'u1' ? 'accueil@arcades.fr' : '', mob: '' }])),
 };
-let display = null, draft = null, versions = [], closure = null, audit = [];
+const { restoreDraft } = require(path.join(B, 'dist/config/restore.js'));
+let display = null, draft = null, draftNotes = [], versions = [], closure = null, audit = [];
 const ME = { id: 'u-gc', name: 'Quentin', kind: process.env.KIND || 'GC', partnerId: process.env.KIND === 'PARTNER' ? 'p1' : null };
 const ops = new OpsService({ client: { update: async ({ data }) => { cmeta = data.meta; } } }, fw, { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true }) },
   { get: async () => ({ id: '11111111-1111-4111-8111-111111111111', wazoTenantUuid: FW.T, meta: cmeta, mainNumber: '02 41 87 30 12' }), postes: async () => FW.postes() });
@@ -186,6 +200,12 @@ function locauxRoute(req, res, m, b, raw) {
   if (a === 'batiments') return wrap(res, locaux.buildings(ME, 'x', b));
   return wrap(res, M === 'DELETE' ? locaux.remove(ME, 'x', a, ip) : locaux.save(ME, 'x', a, b, ip));
 }
+// Modèles d'installation : le vrai service. Un client créé à l'écran a sa propre configuration, vide au départ.
+const { TemplatesService } = require(path.join(B, 'dist/config/templates.service.js'));
+const own = {};
+const mine = (id) => (FD.clients.some((c) => c.id === id) ? (own[id] ??= { draft: null, published: { grp: [], files: [], svi: [], vm: [], snd: published.snd, nums: [], plan: { open: null, closed: null, hor: 'new-h-bureaux' }, hor: [{ id: 'new-h-bureaux', name: 'Bureaux', days: [[], [], [], [], [], [], []], hol: [], exc: [] }], users: [], uo: {}, xu: [], hid: [] } }) : null);
+const tpls = new TemplatesService({ get: async (_u, id) => ({ ...(mine(id) ?? { published, draft }), defaults: callDefaults(null) }), saveDraft: async (_u, id, d) => { const m = mine(id); if (m) m.draft = d; else draft = d; } },
+  { get: async (_u, id) => ({ meta: null, ...(FD.clients.find((c) => c.id === id) ?? client) }) }, admin, fullAudit);
 const client = { id: '11111111-1111-4111-8111-111111111111', name: 'Cabinet médical des Arcades', city: 'Angers', mainNumber: '02 41 87 30 12', partner: { id: 'p1', name: 'VIP Telecom', color: '#3563C9' }, internalNote: null };
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 http.createServer((req, res) => {
@@ -258,18 +278,23 @@ http.createServer((req, res) => {
     if (u === '/auth/invitation/check') return wrap(res, authS.checkInvitation(b.token));
     if (u === '/auth/invitation/accept') return wrap(res, authS.acceptInvitation(b.token, b.password, '127.0.0.1', '').then((r) => ({ next: r.next })));
     if (u === '/auth/totp/setup') return send(res, 200, { qr: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', secret: 'JBSWY3DPEHPK3PXP' });
-    let ad; if ((ad = u.match(/^\/admin\/(settings|synapse-key|test|state|update|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
+    let ad; if ((ad = u.match(/^\/admin\/(settings|synapse-key|test|state|update|upgrade|codes|server)(?:\/([\w-]+))?$/))) return adminRoute(req, res, ad, b);
     if (u.startsWith('/audit/all')) { const q = new URL('http://x' + u).searchParams, w = (q.get('q') ?? '').toLowerCase(); return send(res, 200, { rows: audit.filter((a) => (!w || `${a.actorName} ${a.action} ${a.target}`.toLowerCase().includes(w)) && (!q.get('failed') || !a.ok)), more: false }); }
     if (u.startsWith('/audit')) return send(res, 200, audit);
     if (u === `/clients/${client.id}`) return send(res, 200, client);
     if (u.endsWith('/postes')) return send(res, 200, [...U.map((x, i) => ({ lineId: i + 1, deviceId: i ? 'd'.repeat(31) + (i % 4) : 'a'.repeat(32), fam: 'fixe', userUuid: `0000000${i + 1}-aaaa-4aaa-8aaa-00000000000${i + 1}`, ext: x.ext, who: x.who, model: x.model, mac: '80:5E:C0:00:00:0' + i, ip: '10.0.0.' + i, st: 'ok', detail: 'Enregistré' })), ...DECT]);
-    if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, versions, closure, defaults: callDefaults(null) });
+    if (u === '/templates') return wrap(res, (async () => tpls.list(ME))());
+    let tm; if ((tm = u.match(/^\/clients\/([\w-]+)\/template(\/save)?$/))) return wrap(res, tm[2] ? tpls.save(ME, tm[1], b, '127.0.0.1') : tpls.apply(ME, tm[1], b, '127.0.0.1'));
+    const om = u.match(/^\/clients\/([\w-]+)\/(config|draft)$/), o = om && mine(om[1]);
+    if (o && om[2] === 'config') return send(res, 200, { ...o, draftBy: o.draft ? 'Quentin' : null, draftAt: null, versions: [], closure: null, defaults: callDefaults(null) });
+    if (o) { o.draft = req.method === 'PUT' ? b.data : null; return send(res, 200, { ok: true }); }
+    if (u.endsWith('/config')) return send(res, 200, { published, draft, draftBy: draft ? 'Quentin' : null, draftAt: null, draftNotes: draft ? draftNotes : [], versions: versions.map(({ snapshot, before, ...v }) => ({ ...v, interrupted: false, undo: true })), closure, defaults: callDefaults(null) });
     if (u.endsWith('/draft') && req.method === 'PUT') { draft = b.data; return send(res, 200, { ok: true }); }
     if (u.endsWith('/draft') && req.method === 'DELETE') { draft = null; return send(res, 200, { ok: true }); }
-    if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify(draft); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }
+    if (u.endsWith('/publish')) { setTimeout(() => { const ids = new Map(); let s = JSON.stringify({ ...draft, tpl: undefined }); s = s.replace(/"new-([a-z]+)-([a-z0-9]+)"/g, (m, t, r) => `"${t[0]}${900 + Math.floor(Math.random() * 99)}"`); const before = published; published = JSON.parse(s); versions.unshift({ id: '22222222-2222-4222-8222-' + String(Date.now()).padStart(12, '0').slice(-12), at: new Date().toISOString(), actorName: 'Quentin', changes: b.changes, snapshot: published, before }); audit.unshift({ id: String(Date.now()), at: new Date().toISOString(), actorName: 'Quentin', action: `Publication : ${b.changes.length} changement(s)`, target: null, ok: true }); draft = null; send(res, 200, { ok: true, done: [] }); }, 900); return; }
     if (u.endsWith('/closure') && req.method === 'POST') { closure = { at: new Date().toISOString(), untilLabel: 'jusqu’à 14 h', sound: b.sound, actorName: 'Quentin' }; return send(res, 200, { ok: true }); }
     if (u.endsWith('/closure') && req.method === 'DELETE') { closure = null; return send(res, 200, { ok: true }); }
-    if (u.includes('/restore')) { draft = versions.find((v) => u.includes(v.id))?.snapshot ?? null; return send(res, 200, { ok: true }); }
+    if (u.includes('/restore')) { const v = versions.find((x) => u.includes(x.id)), back = restoreDraft(b.undo ? v.before : v.snapshot, published); draft = back.draft; draftNotes = back.notes; return send(res, 200, { ok: true, nothing: false, notes: draftNotes }); }
     send(res, 404, { message: 'introuvable ' + u });
   });
 }).listen(+(process.env.API_PORT || 3001), () => console.log('mock 3001'));

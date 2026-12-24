@@ -6,6 +6,9 @@ import { useState } from 'react';
 import { Building2, Check, Link2, Loader2, Plus } from '@/components/icons';
 import { api } from '@/lib/api';
 import type { Partner } from '@/components/Shell';
+import { TemplateFields } from '@/components/templates/TemplateFields';
+import { useTemplates } from '@/components/templates/TemplateSheets';
+import { people, type Pick } from '@/components/templates/templates';
 
 // Teintes sobres et lisibles en mode jour comme en mode nuit.
 export const PARTNER_COLORS = ['#C8323D', '#B4367A', '#7A3FC2', '#5B45C9', '#2F6FD6', '#0E7F73', '#3E7D2B', '#A86300', '#8A5A44', '#4B5563'];
@@ -59,6 +62,10 @@ export interface ClientFormValue { id?: string; name: string; city: string; part
 
 export function ClientForm({ partners, initial, onDone, onCancel }: { partners: Partner[]; initial?: ClientFormValue; onDone: (id: string, msg: string) => void; onCancel: () => void }) {
   const [f, setF] = useState<ClientFormValue>(initial ?? { name: '', city: '', partnerId: partners.length === 1 ? partners[0].id : '', mainNumber: '', internalNote: '', synapseId: '' });
+  const { data: tpls } = useTemplates(!initial);
+  const [t, setT] = useState<Pick>({ tpl: '', rows: [], roles: {}, wire: true });
+  // Client déjà créé, mais modèle refusé : on reste ici pour corriger, sans le créer deux fois.
+  const [made, setMade] = useState<{ id: string; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const num = digits(f.mainNumber);
@@ -72,7 +79,12 @@ export function ClientForm({ partners, initial, onDone, onCancel }: { partners: 
     try {
       const body = { name: f.name.trim(), city: f.city.trim(), partnerId: f.partnerId, mainNumber: f.mainNumber, internalNote: f.internalNote, synapseId: f.synapseId };
       if (f.id) { await api(`/clients/${f.id}`, { method: 'PATCH', body }); onDone(f.id, 'Fiche client mise à jour'); }
-      else { const r = await api<{ id: string; existing: boolean }>('/clients', { method: 'POST', body }); onDone(r.id, r.existing ? 'Ce client existait déjà (même identifiant Synapse)' : `${body.name} créé dans Wazo`); }
+      else {
+        const r = made ? { id: made.id, existing: false } : await api<{ id: string; existing: boolean }>('/clients', { method: 'POST', body });
+        const msg = r.existing ? 'Ce client existait déjà (même identifiant Synapse)' : `${body.name} créé dans Wazo`;
+        if (t.tpl && !r.existing) { setMade({ id: r.id, msg }); await api(`/clients/${r.id}/template`, { method: 'POST', body: { template: t.tpl, people: people(t), wire: true } }); }
+        onDone(r.id, msg);
+      }
     } catch (x: any) { setErr(x.message); }
     setBusy(false);
   }
@@ -80,6 +92,7 @@ export function ClientForm({ partners, initial, onDone, onCancel }: { partners: 
     <form className="acf dirf" onSubmit={submit} style={p ? ({ ['--acc' as any]: p.color } as React.CSSProperties) : undefined}>
       <div className="dirh"><span className="mg pv" style={{ background: p?.color ?? 'var(--line)' }}>{p?.name.charAt(0) ?? '·'}</span>
         <div><b>{f.id ? 'Modifier la fiche client' : 'Nouveau client'}</b></div></div>
+      <fieldset className="tpfs" disabled={!!made}>
       <label className="fl"><span>Partenaire</span><select className="in" value={f.partnerId} onChange={(e) => setF({ ...f, partnerId: e.target.value })} autoFocus={!f.id && !f.partnerId}>
         <option value="">Choisir le partenaire</option>{partners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <label className="fl"><span>Nom du client</span><input className="in" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus={!!f.partnerId && !f.id} maxLength={120} placeholder="Boulangerie Martin" /></label>
@@ -88,10 +101,12 @@ export function ClientForm({ partners, initial, onDone, onCancel }: { partners: 
         {!numOk && <small className="hint err">10 chiffres attendus.</small>}</label>
       <SynapseField value={f.synapseId} onChange={(v) => setF({ ...f, synapseId: v })} />
       <label className="fl"><span>Note interne GC <em className="opt">jamais vue par le partenaire</em></span><input className="in" value={f.internalNote} onChange={(e) => setF({ ...f, internalNote: e.target.value })} maxLength={500} placeholder="Bornes DECT au 1er étage" /></label>
-      {err && <p className="hint err full" role="alert">{err}</p>}
+      </fieldset>
+      {!f.id && !!tpls?.length && <div className="fl full"><span>Modèle d’installation</span><TemplateFields list={tpls} v={t} set={setT} none={!made} /></div>}
+      {err && <p className="hint err full" role="alert">{made ? `Client créé, modèle pas encore posé. ${err}` : err}</p>}
       <div className="acfa">
-        <button type="button" className="btn ghost" onClick={onCancel} disabled={busy}>Annuler</button>
-        <button type="submit" className="btn pri" disabled={!ok || busy}>{busy ? <><Loader2 size={15} className="spin" />{f.id ? 'Enregistrement…' : 'Création dans Wazo…'}</> : <>{f.id ? <Check size={15} /> : <Plus size={15} />}{f.id ? 'Enregistrer' : 'Créer le client'}</>}</button>
+        {made ? <button type="button" className="btn ghost" onClick={() => onDone(made.id, made.msg)} disabled={busy}>Ouvrir sans modèle</button> : <button type="button" className="btn ghost" onClick={onCancel} disabled={busy}>Annuler</button>}
+        <button type="submit" className="btn pri" disabled={!ok || busy}>{busy ? <><Loader2 size={15} className="spin" />{f.id ? 'Enregistrement…' : made ? 'Pose du modèle…' : 'Création dans Wazo…'}</> : <>{f.id ? <Check size={15} /> : <Plus size={15} />}{f.id ? 'Enregistrer' : made ? 'Poser le modèle' : 'Créer le client'}</>}</button>
       </div>
     </form>);
 }
