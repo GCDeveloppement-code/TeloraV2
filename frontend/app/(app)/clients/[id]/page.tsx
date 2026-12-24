@@ -171,14 +171,19 @@ function ClientView({ id }: { id: string }) {
   useEffect(() => { if (me) loadCfg(true); }, [me, loadCfg]);
   useEffect(() => { setErr(cSt === 404 ? 'Client introuvable.' : cErr || pErr || ''); }, [cSt, cErr, pErr]);
   const goRef = useRef<(t: string) => void>(() => {});
+  // Écran demandé par l'adresse (« Précédent », « Suivant ») : il ne se réécrit pas dans l'historique,
+  // sinon deux appuis rapides le mélangent.
+  const byUrl = useRef('');
   useEffect(() => {
+    const from = byUrl.current; byUrl.current = '';
+    if (from === s.tab) return;
     const u = new URL(window.location.href);
     if ((u.searchParams.get('v') ?? 'ov') === s.tab) return;
     if (s.tab === 'ov') u.searchParams.delete('v'); else u.searchParams.set('v', s.tab);
     window.history.pushState(null, '', u.pathname + u.search);
   }, [s.tab]);
   const tabRef = useRef(s.tab); tabRef.current = s.tab;
-  useEffect(() => { const t = v && SEC[v] ? v : 'ov'; if (t !== tabRef.current && (new URLSearchParams(window.location.search).get('v') ?? 'ov') === t) goRef.current(t); }, [v]);
+  useEffect(() => { const t = v && SEC[v] ? v : 'ov'; if (t !== tabRef.current && (new URLSearchParams(window.location.search).get('v') ?? 'ov') === t) { byUrl.current = t; goRef.current(t); } }, [v]);
   useEffect(() => { const t = setTimeout(() => { loadPlan().catch(() => null); loadLines().catch(() => null); }, 1500); return () => clearTimeout(t); }, []);
   const tl = GR.flatMap(([, it]) => it.flatMap(([, , , subs]) => subs)).find((x) => x[0] === s.tab)?.[1];
   useTitle(tl, hd?.name);

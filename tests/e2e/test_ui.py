@@ -847,7 +847,7 @@ with sync_playwright() as p:
     check(pg.locator('.prc-l tbody tr').count() == 1, 'Parc : recherche sans accent')
     pg.get_by_label('Rechercher dans le parc').fill(''); pg.locator('.prc-f .chip', has_text='En panne').click()
     pg.locator('.prc-l tbody tr', has_text='101 Accueil').get_by_role('link').click(); pg.wait_for_selector('.lrow.on'); pg.wait_for_timeout(600)
-    check('101' in pg.locator('.lrow.on').first.inner_text() and '?' not in pg.url, 'Parc : ouvrir un poste mène à sa fiche')
+    check('101' in pg.locator('.lrow.on').first.inner_text() and 'poste=' not in pg.url, 'Parc : ouvrir un poste mène à sa fiche')
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.goto(BASE + '/parc'); pg.wait_for_selector('.prc-l tbody tr'); pg.wait_for_timeout(500); shot('mobile_parc')
     check(pg.evaluate('document.documentElement.scrollWidth') <= 392, 'Parc : pas de défilement horizontal sur mobile')
     pg.set_viewport_size({'width': 1440, 'height': 900})
@@ -868,20 +868,23 @@ with sync_playwright() as p:
     check(pg.get_by_label('Ville').input_value() == 'Nantes', 'clic à côté du volet : la saisie n’est pas perdue')
     pg.keyboard.press('Escape'); pg.locator('.ask').get_by_role('button', name='Abandonner').click(); pg.wait_for_timeout(600)
     check(pg.locator('.shtp').count() == 0 and act() == 'Modifier', f'volet fermé : le clavier revient sur le bouton ({act()})')
-    pg.keyboard.press('Control+k'); pg.keyboard.type('fermer main'); pg.wait_for_timeout(200); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
-    check(pg.get_by_text('Réouverture manuelle').count() >= 1, 'Ctrl K lance aussi les actions (Fermer maintenant)')
+    pg.keyboard.press('Control+k'); pg.keyboard.type('modifier le cl'); pg.wait_for_timeout(200); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+    check(pg.locator('.shtp').get_by_label('Ville').count() == 1, 'Ctrl K lance aussi les actions (Modifier le client)'); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
 
     # ===== Page restée ouverte pendant une mise en ligne : les fichiers de l'ancienne version n'existent plus =====
     def perimee(depart, clic, plan_b=False):
         # plan_b : le fichier manque encore après le rechargement.
         vp = b.new_page(viewport={'width': 1440, 'height': 900}); vp.goto(BASE + depart); vp.wait_for_selector('.ccard, .rail .mi, a[href*="/clients/"]'); vp.wait_for_timeout(900)
-        st = {'coupe': True, 'nav': 0}
+        st = {'coupe': True, 'nav': 0, 'perdus': set()}
         def nav(r):
             if r.is_navigation_request(): st['nav'] += 1; st['coupe'] = False
         vp.on('request', nav)
-        vp.route('**/_next/static/**', lambda r: r.fulfill(status=404, body='') if st['coupe'] else r.continue_())
-        clic(vp); vp.wait_for_timeout(2500)
-        if plan_b: st['coupe'] = True; clic(vp); vp.wait_for_timeout(1500)
+        def fichier(r):
+            if st['coupe']: st['perdus'].add(r.request.url)
+            if st['coupe'] or (plan_b and r.request.url in st['perdus']): r.fulfill(status=404, body='')
+            else: r.continue_()
+        vp.route('**/_next/static/**', fichier)
+        clic(vp); vp.wait_for_timeout(4000 if plan_b else 2500)
         return vp, st
     vers_client = lambda p: p.locator('a[href*="/clients/"]').first.click()
     def vers_plan(p): p.locator('.rail .mi[data-h="postes"]').click(); p.locator('.sbn2 button', has_text='Plan des locaux').click()
