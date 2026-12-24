@@ -9,6 +9,7 @@ import { ALERT_KEYS, DEFAULT_ALERTS } from '../ops/ops.service';
 import { PRESETS, SAFE_PRESETS } from '../ops/raccordement.rules';
 import { BASE_CODECS, CODECS, HOST_RE, MODELS, type ModelDef } from '../ops/trunk.rules';
 import { DEF, type NumKey } from './store';
+import { type Room, WEBHOOK_RE } from '../alerts/discord';
 
 export type SecKey = 'clients' | 'appels' | 'operateurs' | 'postes' | 'alertes' | 'securite' | 'liaisons';
 export type SettingT = 'int' | 'bool' | 'text' | 'choice' | 'list' | 'secret' | 'json';
@@ -38,6 +39,10 @@ const listOf = (l: string, allowed: string[], min: number, max = allowed.length)
 
 const choice = (k: string, l: string, o: [string, string][], def: string, q?: string): SettingDef => ({
   k, sec: 'appels', l, t: 'choice', o, def, q, check: (v) => (o.some(([x]) => x === v) ? v : bad(`${l} : choix inconnu`)),
+});
+const room = (r: Room, l: string, q: string): SettingDef => ({
+  k: `discord.${r}`, sec: 'liaisons', l, t: 'secret', code: true, def: '', q: `${q} Adresse à copier dans Discord : Modifier le salon, Intégrations, Webhooks.`,
+  check: (v) => { const s = str(l, v); return WEBHOOK_RE.test(s) ? s : bad(`${l} : adresse https://discord.com/api/webhooks/… attendue`); },
 });
 const yes = (l: string) => (v: unknown) => (typeof v === 'boolean' ? v : bad(`${l} : oui ou non attendu`));
 
@@ -124,5 +129,7 @@ export const SETTINGS: SettingDef[] = [
     check: (v) => { const s = str('Domaine RPS', v, 253).toLowerCase(); return HOST_RE.test(s) && /^[a-z0-9.-]+\.yealink\.com$/.test(s) ? s : bad('Domaine RPS : adresse en .yealink.com attendue, sans https://'); } },
   { k: 'rps.keyId', sec: 'liaisons', l: 'Identifiant de clé', t: 'secret', code: true, env: envText('RPS_AccessKey_ID'), def: '', check: (v) => str('Identifiant de clé', v, 200) },
   { k: 'rps.keySecret', sec: 'liaisons', l: 'Secret', t: 'secret', code: true, env: envText('RPS_AccessKey_Secret'), def: '', check: (v) => str('Secret', v, 400) },
+  room('security', 'Salon sécurité', 'Comptes bloqués, force brute, comptes créés ou désactivés, liaisons modifiées.'),
+  room('infra', 'Salon infra', 'Wazo ou base qui ne répond plus, disque presque plein, puis retour à la normale.'),
 ];
 export const settingOf = (k: string) => SETTINGS.find((s) => s.k === k);

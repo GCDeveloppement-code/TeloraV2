@@ -1,6 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
@@ -16,14 +16,16 @@ import { RpsModule } from './rps/rps.module';
 import { LocauxModule } from './locaux/locaux.module';
 import { SettingsModule } from './settings/settings.module';
 import { HealthController } from './health/health.controller';
+import { AlertsModule } from './alerts/alerts.module';
+import { AlertThrottlerGuard } from './auth/alert-throttler.guard';
 import { SessionGuard } from './auth/session.guard';
 import { OriginMiddleware } from './common/origin.middleware';
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), PrismaModule, AuditModule, AuthModule, SettingsModule, WazoModule, ClientsModule, ConfigModule, OpsModule, AccountsModule, PhonebookModule, DevicesModule, SyncModule, RpsModule, LocauxModule],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), PrismaModule, AuditModule, AuthModule, SettingsModule, WazoModule, ClientsModule, ConfigModule, OpsModule, AccountsModule, PhonebookModule, DevicesModule, SyncModule, RpsModule, LocauxModule, AlertsModule],
   controllers: [HealthController],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AlertThrottlerGuard },
     // Tout est ferme par defaut : une route n'est publique que si elle le dit.
     { provide: APP_GUARD, useClass: SessionGuard },
   ],

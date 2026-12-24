@@ -11,7 +11,7 @@
 | Parcours dans un navigateur | Next + `tests/e2e/mock.js` (le vrai `OpsService` branché sur le faux Wazo), puis `tests/e2e/test_ui.py` avec Playwright : brouillon, glisser-déposer, horaires, publication, fermeture, versions, les 21 écrans d'exploitation et leurs actions, affichage mobile. Les captures d'écran sont gardées 7 jours dans l'onglet Actions. |
 | Images Docker | `docker build` du backend et du frontend |
 
-Aucun secret n'est utilisé par la CI.
+Aucun secret n'est utilisé par la CI (l'annonce Discord est dans `deploy.yml`).
 
 Lancer les mêmes contrôles sur sa machine :
 
@@ -70,6 +70,12 @@ Conseillé dans GitHub :
   obligatoire). C'est ce qui empêche un push direct d'arriver sur le serveur.
 - Settings > Environments, `production` : « Required reviewers » si chaque déploiement doit être validé
   par quelqu'un.
+
+### Annonce sur Discord
+
+Chaque déploiement (réussi, en échec, bloqué par la CI) est annoncé dans le salon ci-cd si le secret
+`DISCORD_WEBHOOK_URL` existe : dépôt > Settings > Secrets and variables > Actions > New repository
+secret. Voir [alertes-discord.md](alertes-discord.md).
 
 ### Limites
 

@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { stored } from '../settings/store';
+import { alert, plain } from '../alerts/discord';
 
 // Synapse appelle Telora de serveur à serveur avec une clé de service, jamais
 // avec un compte humain. La clé se règle dans Admin (chiffrée en base)
@@ -18,6 +19,7 @@ export class SyncKeyGuard implements CanActivate {
     const got = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
     if (!got || !timingSafeEqual(sha(got), sha(key))) {
       this.log.warn(`Clé Synapse refusée depuis ${req.ip}`);
+      void alert('security', 'LIAISON SYNAPSE', `Clé refusée depuis l’IP ${plain(req.ip, 45)}`, { once: `synapse ${req.ip}` });
       throw new UnauthorizedException();
     }
     return true;

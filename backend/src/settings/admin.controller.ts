@@ -20,7 +20,7 @@ class SectionDto {
   @IsObject() set: Record<string, unknown>;
   @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(64, { each: true }) del: string[];
 }
-class TestDto { @IsIn(['rps', 'synapse']) what: 'rps' | 'synapse'; }
+class TestDto { @IsIn(['rps', 'synapse', 'discord']) what: 'rps' | 'synapse' | 'discord'; }
 
 // Page Admin : réservée aux équipes GC (contrôlé dans chaque service), tout est tracé.
 @Controller('admin')

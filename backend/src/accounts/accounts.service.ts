@@ -48,7 +48,7 @@ export class AccountsService {
     }
     const inv = await this.invite();
     const r = await this.prisma.user.create({ data: { email, name, kind: b.kind, partnerId: partner?.id ?? null, invitedBy: u.name, ...inv.data } });
-    await this.audit.log({ actorId: u.id, actorName: u.name, action: 'Compte créé', target: `${name} (${email})`, ip, after: { type: b.kind === 'GC' ? 'GC' : `Partenaire ${partner!.name}` } });
+    await this.audit.log({ alert: 'COMPTES', actorId: u.id, actorName: u.name, action: 'Compte créé', target: `${name} (${email})`, ip, after: { type: b.kind === 'GC' ? 'GC' : `Partenaire ${partner!.name}` } });
     return { id: r.id, link: this.link(inv.token), expiresAt: inv.data.inviteExpiresAt };
   }
 
@@ -62,7 +62,7 @@ export class AccountsService {
       this.prisma.user.update({ where: { id }, data: { ...inv.data, invitedBy: u.name, totpEnabled: false, totpSecretEnc: null, failedLogins: 0, lockedUntil: null } }),
       this.prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
-    await this.audit.log({ actorId: u.id, actorName: u.name, action: 'Nouveau lien d’accès (accès réinitialisé)', target: `${r.name} (${r.email})`, ip });
+    await this.audit.log({ alert: 'COMPTES', actorId: u.id, actorName: u.name, action: 'Nouveau lien d’accès (accès réinitialisé)', target: `${r.name} (${r.email})`, ip });
     return { id, link: this.link(inv.token), expiresAt: inv.data.inviteExpiresAt };
   }
 
@@ -75,7 +75,7 @@ export class AccountsService {
       this.prisma.user.update({ where: { id }, data: { active } }),
       ...(active ? [] : [this.prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } })]),
     ]);
-    await this.audit.log({ actorId: u.id, actorName: u.name, action: active ? 'Compte réactivé' : 'Compte désactivé', target: `${r.name} (${r.email})`, ip });
+    await this.audit.log({ alert: 'COMPTES', actorId: u.id, actorName: u.name, action: active ? 'Compte réactivé' : 'Compte désactivé', target: `${r.name} (${r.email})`, ip });
     return { ok: true };
   }
 }

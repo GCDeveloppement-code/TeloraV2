@@ -35,14 +35,15 @@ export class AuthService {
     const ok = await verify(user?.passwordHash ?? dummyHash, password).catch(() => false);
 
     if (!user || !user.active || locked || !ok) {
+      let lock = false;
       if (user && !locked) {
-        const fails = user.failedLogins + 1;
+        const fails = user.failedLogins + 1; lock = fails >= maxFails();
         await this.prisma.user.update({
           where: { id: user.id },
           data: { failedLogins: fails, lockedUntil: fails >= maxFails() ? new Date(Date.now() + lockMs()) : null },
         });
       }
-      await this.audit.log({ actorId: user?.id, actorName: user?.name ?? email, action: 'Connexion refusée', ip, ok: false, after: locked ? { raison: 'compte verrouillé' } : undefined });
+      await this.audit.log({ actorId: user?.id, actorName: user?.name ?? email, action: 'Connexion refusée', ip, ok: false, after: locked ? { raison: 'compte verrouillé' } : undefined, alert: lock ? 'COMPTE BLOQUÉ' : undefined });
       // Un seul message pour tous les cas : rien ne dit si l'adresse existe.
       throw new UnauthorizedException('Adresse ou mot de passe incorrect');
     }
@@ -96,7 +97,7 @@ export class AuthService {
       const fails = user.failedLogins + 1;
       await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: fails, lockedUntil: fails >= maxFails() ? new Date(Date.now() + lockMs()) : null } });
       if (fails >= maxFails()) await this.prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
-      await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Code de double authentification refusé', ip, ok: false });
+      await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Code de double authentification refusé', ip, ok: false, alert: fails >= maxFails() ? 'COMPTE BLOQUÉ' : undefined });
       throw new UnauthorizedException('Code incorrect');
     }
     await this.prisma.$transaction([
@@ -115,7 +116,7 @@ export class AuthService {
       const fails = user.failedLogins + 1;
       await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: fails, lockedUntil: fails >= maxFails() ? new Date(Date.now() + lockMs()) : null } });
       if (fails >= maxFails()) await this.prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
-      await this.audit.log({ actorId: user.id, actorName: user.name, action: `Code refusé : ${what}`, ip, ok: false });
+      await this.audit.log({ actorId: user.id, actorName: user.name, action: `Code refusé : ${what}`, ip, ok: false, alert: fails >= maxFails() ? 'COMPTE BLOQUÉ' : undefined });
       throw new ForbiddenException('Code incorrect'); // 403 et non 401 : l'interface ne doit pas croire la session expirée
     }
     if (user.failedLogins) await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0 } });
