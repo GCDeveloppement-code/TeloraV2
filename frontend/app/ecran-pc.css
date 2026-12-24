@@ -80,3 +80,7 @@
   .app.app .tpe .tpq{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
 }
 @media (min-width:1800px){.app.app .tpe .tpb+.tpb,.app.app .tpe .tpb:has(+.tpb){grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Simulation : les huit jours sur une ligne. */
+@media (min-width:761px){.app.app.app .sx-side .sx-days{display:flex;flex-wrap:nowrap}.app.app.app .sx-side .sx-days button{flex:1 1 auto;min-width:0;padding:0 5px}}
+/* Info : toute la largeur, comme les autres pages. */
+.app.app .inf{max-width:none}

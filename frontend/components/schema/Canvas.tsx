@@ -80,7 +80,12 @@ export function Canvas(P: CanvasProps) {
   useEffect(() => {
     if (!P.path || !lay) return;
     const ids = [...P.path.nodes].map((id) => ({ id }));
-    const t = setTimeout(() => rf.fitView({ nodes: ids, padding: 0.18, maxZoom: 1, minZoom: 0.45, duration: 500 }), 80);
+    const t = setTimeout(() => {
+      // Le volet de simulation recouvre la droite du schéma : le trajet se cale dans la place restante.
+      const c = document.querySelector(`[data-sx="${P.store}"]`)?.getBoundingClientRect(), v = document.querySelector<HTMLElement>('.sx-side .edp')?.offsetWidth;
+      const left = innerWidth - (v ?? 0), hid = c && v && left > c.left + 300 ? Math.max(0, c.right - left) : 0;
+      rf.fitView({ nodes: ids, padding: { x: '40px', y: '40px', right: `${Math.round(hid + 40)}px` }, maxZoom: 1, minZoom: 0.45, duration: 500 });
+    }, 80);
     return () => clearTimeout(t);
   }, [P.path, lay, rf]);
   const onDropOn = useCallback((id: string, out: string | null, d: Drag) => P.onDrop?.(id, out, d), [P]);
