@@ -522,7 +522,7 @@ with sync_playwright() as p:
         gap = max((abs(a - b) for x, y in zip(g, ref) for a, b in zip(x, y)), default=0)
         check(len(g) == len(ref) and gap <= 1, f'design {skin} : même disposition (écart {gap} px)')
     # Chaque design, jour et nuit : textes lisibles (WCAG AA) sur ses fonds et sur ses boutons.
-    faibles = """() => { const a = document.querySelector('.app'), t = a.appendChild(document.createElement('i')), c = document.createElement('canvas').getContext('2d');
+    faibles = """() => { const a = document.querySelector('.app'), t = a.appendChild(document.createElement('i')), c = document.createElement('canvas').getContext('2d'); t.style.setProperty('transition', 'none', 'important');
       const lum = (v) => { t.style.color = v; c.clearRect(0, 0, 1, 1); c.fillStyle = getComputedStyle(t).color; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((x) => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
       const duo = [['ink', 'bg'], ['ink', 'sf'], ['mute', 'bg'], ['mute', 'sf'], ['acc', 'sf'], ['ok', 'sf'], ['bad', 'sf'], ['warn', 'sf']].map(([x, y]) => [`var(--${x})`, `var(--${y})`]);
       if (a.classList.contains('sk-amb')) duo.push(['#fff', 'var(--p1)'], ['#fff', 'var(--p2)']);
@@ -531,7 +531,7 @@ with sync_playwright() as p:
     for mode in ('Jour', 'Nuit'):
         pg.get_by_role('button', name=mode, exact=True).click(); pg.wait_for_timeout(300)
         for card in pg.locator('.ucards').first.locator('.ucard').all():
-            card.click(); pg.wait_for_timeout(350); nom = card.locator('span').last.inner_text().split('\n')[0]; vus.add(re.search(r'sk-(?!amb)\w+', root()).group())
+            card.click(); pg.wait_for_timeout(350); nom = card.locator('span').last.inner_text().split('\n')[0]; vus.add(re.search(r'sk-(?!amb\b)\w+', root()).group())
             bad = pg.evaluate(faibles); check(not bad, f'design {nom}, {mode.lower()} : textes lisibles {bad or ""}')
     check(len(vus) == 12, f'douze designs au choix ({len(vus)})')
     pg.locator('.ucard', has_text='Braise').click(); pg.wait_for_timeout(900)
