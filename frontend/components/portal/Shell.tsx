@@ -1,6 +1,5 @@
 'use client';
-// Cadre de l'espace client : couleur du partenaire, rendue lisible sur fond clair comme sombre.
-import { useDisplay } from '@/components/DisplayProvider';
+// Cadre de l'entrée de l'espace client, avant la connexion.
 import { ReadingButton } from '@/components/Affichage';
 import { ThemeToggle } from '@/components/AppRoot';
 import { iniOf } from '@/components/services/engine';
@@ -12,16 +11,15 @@ const ratio = (a: Rgb, b: Rgb) => { const [x, y] = [lum(a), lum(b)].sort((p, q) 
 // Fonce ou éclaircit la couleur jusqu'à un contraste de `min` avec le fond.
 function readable(c: Rgb, bg: Rgb, to: number, min: number) { let k = 0, r = c; while (ratio(r, bg) < min && k < 1) { k += 0.04; r = c.map((v) => Math.round(v + (to - v) * k)) as Rgb; } return `rgb(${r.join(',')})`; }
 
-export function Shell({ partner, client, right, children }: { partner?: { name: string; color: string }; client?: string; right?: React.ReactNode; children: React.ReactNode }) {
-  const { night, d } = useDisplay();
-  const c = hex(partner?.color ?? ''), min = d.hc ? 7.5 : 5;
-  const style = { '--brand': readable(c, [255, 255, 255], 0, min), '--accent': night ? readable(c, [30, 36, 48], 255, min) : readable(c, [240, 243, 248], 0, min) } as React.CSSProperties;
+// La couleur du partenaire ne sert qu'à sa pastille : tout le reste suit le design choisi.
+export const brandStyle = (color?: string) => ({ '--brand': readable(hex(color ?? ''), [255, 255, 255], 0, 5) }) as React.CSSProperties;
+
+export function Shell({ partner, children }: { partner?: { name: string; color: string }; children: React.ReactNode }) {
   return (
-    <div className={`esp ${night ? 'esp-n' : ''}`} style={style}>
+    <div className="esp main" style={brandStyle(partner?.color)}>
       <header className="esp-hd">
-        {partner && <span className="esp-mg" aria-hidden="true">{iniOf(partner.name)}</span>}
-        {partner && <span className="esp-nm">{client && <b>{client}</b>}{client ? <small>{partner.name}</small> : <b>{partner.name}</b>}</span>}
-        <span className="esp-tools"><ReadingButton /><ThemeToggle />{right}</span>
+        {partner && <div className="esp-br"><span className="mg2" aria-hidden="true">{iniOf(partner.name)}</span><b>{partner.name}</b></div>}
+        <span className="esp-tools"><ReadingButton /><ThemeToggle /></span>
       </header>
       <main id="contenu" tabIndex={-1}>{children}</main>
     </div>

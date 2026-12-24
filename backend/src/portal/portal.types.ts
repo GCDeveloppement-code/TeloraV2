@@ -1,12 +1,17 @@
 import type { AuthUser } from '../auth/auth.types';
 
 // Ce que GC peut ouvrir ou fermer à un client, un par un (onglet Info).
-export const PERMS = ['open', 'exc', 'fwd', 'vm', 'miss'] as const;
+// people : tout ce qui désigne un salarié (nom, ligne directe, chiffres par personne). Coupé par défaut.
+export const PERMS = ['stats', 'log', 'people', 'miss', 'open', 'exc', 'fwd', 'vm'] as const;
 export type Perm = (typeof PERMS)[number];
 export type Perms = Record<Perm, boolean>;
-export const ALL_PERMS: Perms = { open: true, exc: true, fwd: true, vm: true, miss: true };
-// Une permission absente ou illisible est fermée.
-export const readPerms = (v: unknown): Perms => Object.fromEntries(PERMS.map((k) => [k, (v as any)?.[k] === true])) as Perms;
+export const ALL_PERMS: Perms = { stats: true, log: true, people: false, miss: true, open: true, exc: true, fwd: true, vm: true };
+// Une permission absente ou illisible est fermée. Seule exception : les accès créés avant les
+// chiffres et le journal les reçoivent, sans ce qui concerne les salariés.
+export const readPerms = (v: unknown): Perms => {
+  const x: any = v && typeof v === 'object' && typeof (v as any).open === 'boolean' ? { stats: true, log: true, ...v } : v;
+  return Object.fromEntries(PERMS.map((k) => [k, x?.[k] === true])) as Perms;
+};
 
 export const PORTAL_COOKIE = '__Host-telora-espace';
 
