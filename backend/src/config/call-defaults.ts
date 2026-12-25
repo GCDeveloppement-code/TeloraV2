@@ -14,6 +14,8 @@ export const HOLIDAYS = DAYS.map(([k, l]) => [k, l] as [string, string]);
 export const ALL_HOLIDAYS = HOLIDAYS.map(([k]) => k);
 const picked = () => { const on = stored<string[]>('calls.holidays') ?? ALL_HOLIDAYS; return DAYS.filter(([k]) => on.includes(k)); };
 
+const PENTECOTE = 50;
+
 // Dimanche de Pâques (calendrier grégorien, algorithme de Meeus).
 export function easter(y: number) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
@@ -22,11 +24,23 @@ export function easter(y: number) {
 }
 const dm = (d: Date) => d.toISOString().slice(5, 10).split('-').reverse().join('/');
 const moving = (y: number, gap: number) => new Date(easter(y).getTime() + gap * 86_400_000);
-// Prochaine date de chaque jour choisi : les fêtes mobiles passées prennent l'année suivante.
+// Année des fêtes mobiles à programmer : la suivante dès que la dernière, la Pentecôte, est passée.
+// Les trois changent ensemble, pour ne toucher aux horaires d'un client qu'une fois par an.
+function season(now: Date) {
+  const y = now.getUTCFullYear();
+  return moving(y, PENTECOTE).getTime() >= Date.UTC(y, now.getUTCMonth(), now.getUTCDate()) ? y : y + 1;
+}
 export function holidayDates(now = new Date()): string[] {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()), y = now.getUTCFullYear();
-  return picked().map(([, , d]) => (typeof d === 'string' ? d : dm(moving(y, d).getTime() >= today ? moving(y, d) : moving(y + 1, d))))
+  const y = season(now);
+  return picked().map(([, , d]) => (typeof d === 'string' ? d : dm(moving(y, d))))
     .sort((a, b) => a.slice(3).localeCompare(b.slice(3)) || a.localeCompare(b));
+}
+// Un jour férié est rangé sans année dans Wazo : la date d'une fête mobile revient donc l'année
+// d'après, au mauvais jour. Dates des deux années passées, avec celle qui les remplace.
+export function movedHolidays(now = new Date()) {
+  const y = season(now), gaps = DAYS.flatMap(([, l, d]) => (typeof d === 'number' ? [{ l, d }] : []));
+  const good = new Set([...DAYS.map(([, , d]) => d), ...gaps.map((g) => dm(moving(y, g.d)))]);
+  return { y, days: [y - 1, y - 2].flatMap((o) => gaps.map(({ l, d }) => ({ from: dm(moving(o, d)), to: dm(moving(y, d)), l, y: o }))).filter((x) => !good.has(x.from)) };
 }
 export const fixedHolidays = () => picked().map(([, , d]) => d).filter((d): d is string => typeof d === 'string');
 
@@ -57,6 +71,6 @@ export function callDefaults(n: Numbering | null, now?: Date) {
     first: n ? { user: at(n.user, 20), grp: at(n.group, 2), files: at(n.queue, 1), svi: at(n.queue, 1) } : { user: 120, grp: 602, files: 651, svi: 701 },
     grp: { strat: stored<string>('calls.groupStrat') ?? 'all', ring: num('calls.groupRing') },
     files: { strat: stored<string>('calls.queueStrat') ?? 'long', max: num('calls.queueMax'), pos: stored<boolean>('calls.queuePos') ?? true },
-    over: stored<string>('calls.over') ?? 'vm', holidays: holidayDates(now),
+    over: stored<string>('calls.over') ?? 'vm', holidays: holidayDates(now), moved: movedHolidays(now),
   };
 }

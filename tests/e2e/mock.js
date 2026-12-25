@@ -48,7 +48,7 @@ process.env.TELORA_SECRET_KEY = process.env.TELORA_SECRET_KEY || Buffer.alloc(32
 const { AdminService } = require(path.join(B, 'dist/settings/admin.service.js'));
 const { WazoAdminService } = require(path.join(B, 'dist/settings/wazo-admin.service.js'));
 const { WazoUpdateService } = require(path.join(B, 'dist/settings/wazo-update.service.js'));
-const { callDefaults } = require(path.join(B, 'dist/config/call-defaults.js'));
+const { callDefaults, movedHolidays } = require(path.join(B, 'dist/config/call-defaults.js'));
 const FADM = require(path.join(B, 'test/fake-admin.js'));
 const WG = FADM.fakeWazoGlobal();
 const fullAudit = { log: async (e) => audit.unshift({ id: String(Date.now() + Math.random()), at: new Date().toISOString(), actorName: e.actorName, action: e.action, target: e.target, ok: e.ok ?? true, ip: e.ip ?? null, before: e.before ?? null, after: e.after ?? null, client: null, clientId: null }) };
@@ -127,7 +127,7 @@ let published = {
   snd: FSN.list(),
   nums: [{ id: 'n1', num: '02 41 87 30 12', type: 'Principal', d: { t: 'plan' }, sch: { hor: 'h1', closed: { t: 'vm', id: 'v8' } } }, { id: 'n2', num: '02 41 87 30 13', type: 'Ligne directe', d: { t: 'user', id: 'u2' } }, { id: 'n3', num: '02 41 87 30 21', type: 'Ligne directe', d: { t: 'svi', id: 'i1' } }],
   plan: { open: { t: 'grp', id: 'g1' }, closed: { t: 'vm', id: 'v8' }, hor: 'h1' },
-  hor: [{ id: 'h1', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? [[9, 12.5], [14, 17.5]] : [])), hol: ['01/01', '01/05', '08/05', '14/07', '15/08', '01/11', '11/11', '25/12'], exc: [{ id: 'x02/01', d: '02/01', l: 'Inventaire', mode: 'closed' }],
+  hor: [{ id: 'h1', name: 'Bureaux', days: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? [[9, 12.5], [14, 17.5]] : [])), hol: ['01/01', '01/05', '08/05', '14/07', '15/08', '01/11', '11/11', '25/12', ...movedHolidays().days.slice(0, 3).map((m) => m.from)], exc: [{ id: 'x02/01', d: '02/01', l: 'Inventaire', mode: 'closed' }],
     wz: [{ k: 'c:aout', open: false, l: '10 au 20 août', from: '00:00', to: '23:59', wd: [1, 2, 3, 4, 5, 6, 7], md: Array.from({ length: 11 }, (_, i) => i + 10), m: [8] },
       { k: 'c:noel', open: false, l: '24 déc.', from: '16:00', to: '23:59', wd: [1, 2, 3, 4, 5, 6, 7], md: [24], m: [12], d: { t: 'grp', id: 'g1' } }] }],
   users: U, xu: [], hid: [],
