@@ -197,6 +197,13 @@ test('admin : valeurs d’appel proposées à la création, horaires et jours f�
   assert.deepEqual([2024, 2025, 2026, 2027, 2038].map((y) => C.easter(y).toISOString().slice(0, 10)), ['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2038-04-25']);
   assert.deepEqual(C.holidayDates(at('2026-01-02')), ['01/01', '06/04', '01/05', '08/05', '14/05', '25/05', '14/07', '15/08', '01/11', '11/11', '25/12']);
   assert.deepEqual(C.holidayDates(at('2026-12-22')).slice(1, 6), ['29/03', '01/05', '06/05', '08/05', '17/05'], 'fêtes mobiles passées : dates de 2027');
+  assert.deepEqual(C.holidayDates(at('2027-05-17')), C.holidayDates(at('2027-01-02')), 'mêmes dates jusqu’au lundi de Pentecôte compris');
+  assert.equal(C.holidayDates(at('2027-05-18'))[1], '17/04', 'puis celles de 2028');
+  // Fêtes mobiles des années passées : Wazo les répéterait chaque année au mauvais jour.
+  const M = C.movedHolidays(at('2026-12-25')); assert.equal(M.y, 2027);
+  assert.deepEqual(M.days.filter((m) => m.y === 2026), [{ from: '06/04', to: '29/03', l: 'Lundi de Pâques', y: 2026 }, { from: '14/05', to: '06/05', l: 'Ascension', y: 2026 }, { from: '25/05', to: '17/05', l: 'Lundi de Pentecôte', y: 2026 }]);
+  assert.deepEqual(C.movedHolidays(at('2026-04-10')).days.filter((m) => m.y === 2026), [], 'les dates de l’année en cours ne sont jamais signalées');
+  for (let y = 2024; y < 2060; y++) { const now = at(`${y}-12-25`), good = C.holidayDates(now); assert.ok(C.movedHolidays(now).days.every((m) => !good.includes(m.from) && good.includes(m.to)), `${y} : une bonne date n’est jamais remplacée`); }
   let d = C.callDefaults(null); assert.deepEqual([d.first.grp, d.grp.strat, d.grp.ring, d.files.max, d.files.pos, d.over], [602, 'all', 20, 2, true, 'vm']);
   await x.save({ 'calls.groupRing': 30, 'calls.groupStrat': 'seq', 'calls.queuePos': false, 'calls.over': 'hang', 'calls.holidays': ['jan1', 'paques'], 'calls.hours': { days: [5, 0], bands: [[8, 18.25]] } });
   d = C.callDefaults({ user: ['2000', '2999'], group: ['6000', '6001'], queue: ['7000', '7999'], conference: ['8000', '8999'] });

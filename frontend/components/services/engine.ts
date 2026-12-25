@@ -364,16 +364,20 @@ export function buildServices(env: any, s: any, setState: any): any {
       copy:DAYS.map((d,i)=>({l:DAB[i],hide:i===HS.day,show:i!==HS.day,go:()=>putH(h=>{h.days[i]=h.days[HS.day].map(b=>b.slice());},'hb:'+HSEL.id+':'+i)})),
       copyWk:()=>{putH(h=>{[0,1,2,3,4].forEach(i=>{h.days[i]=h.days[HS.day].map(b=>b.slice());});});mark('hb:'+HSEL.id+':0');env.say('Horaires du '+DAYS[HS.day].toLowerCase()+' recopiés du lundi au vendredi');}}:{on:false};
     const FERIES=env.defaults.holidays;
+    const byDate=(a,b)=>a.slice(3).localeCompare(b.slice(3))||a.localeCompare(b);
+    /* fêtes mobiles restées à la date d'une année passée : from, to, nom et année */
+    const MOVED=env.defaults.moved||{y:0,days:[]};const oldY=o=>[...new Set(o.map(m=>m.y))].sort().join(' et ');const oldH=h=>MOVED.days.filter(m=>h.hol.includes(m.from));
+    const toYear=h=>{oldH(h).forEach(m=>{h.hol=h.hol.filter(d=>d!==m.from);if(!h.hol.includes(m.to))h.hol.push(m.to);});h.hol.sort(byDate);};
     const hz={sets:SV.hor.map(h=>({l:h.name,cls:h.id===HSEL.id?'on':'',cur:h.id===HSEL.id?'true':'false',plan:h.id===SV.plan.hor,pick:()=>setState({hid2:h.id,hsel:null})})),
       name:HSEL.name,setName:e=>{const v=e.target.value;putH(h=>{h.name=v;});},isPlan:HSEL.id===SV.plan.hor,notPlan:HSEL.id!==SV.plan.hor,
       usePlan:()=>{put(D=>{D.plan.hor=HSEL.id;});mark('p:open');env.say('Le plan d’appel suit maintenant « '+HSEL.name+' »');},
       addSet:()=>{const id='new-h-'+Math.random().toString(36).slice(2,8);put(D=>{const c=J(HSEL);delete c.wz;delete c.wzx;c.id=id;c.name='Horaires '+(D.hor.length+1);D.hor.push(c);});setState({hid2:id,hsel:null});env.say('Nouveau jeu d’horaires créé à partir de « '+HSEL.name+' »');},
       canDel:SV.hor.length>1&&HSEL.id!==SV.plan.hor,delSet:()=>{put(D=>{D.hor=D.hor.filter(h=>h.id!==HSEL.id);});setState({hid2:SV.plan.hor,hsel:null});},
       week:wkH,band:bandEd,chg:CHG['hor:'+HSEL.id]?'chg':'',sum:sumTxt(HSEL),planSum:sumTxt(HPLAN),planName:HPLAN.name,nowL:nowL,open:OPEN,dayPct:Math.round(hNow/24*1000)/10,
-      hol:HSEL.hol.map(d=>({d:d,l:dL(d),fr:fr('hd:'+d),rm:()=>putH(h=>{h.hol=h.hol.filter(x=>x!==d);})})),nHol:HSEL.hol.length,
+      hol:HSEL.hol.map(d=>({d:d,l:dL(d),old:(m=>m?m.l+' '+m.y:'')(oldH(HSEL).find(m=>m.from===d)),fr:fr('hd:'+d),rm:()=>putH(h=>{h.hol=h.hol.filter(x=>x!==d);})})),nHol:HSEL.hol.length,nOld:oldH(HSEL).length,oldTxt:(o=>o.length+' date'+(o.length>1?'s':'')+' de '+oldY(o))(oldH(HSEL)),oldYear:MOVED.y,toYear:()=>{putH(toYear);env.say('Fêtes mobiles passées aux dates de '+MOVED.y);},
       holIn:s.holIn||'',setHolIn:e=>setState({holIn:e.target.value}),
-      addHol:()=>{const v=s.holIn||'';const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);if(!m){env.say('Choisis une date');return;}const d=m[3]+'/'+m[2];putH(h=>{if(h.hol.indexOf(d)<0){h.hol.push(d);h.hol.sort((a,b)=>a.slice(3).localeCompare(b.slice(3))||a.localeCompare(b));}},'hd:'+d);setState({holIn:''});},
-      addFr:()=>{putH(h=>{FERIES.forEach(d=>{if(h.hol.indexOf(d)<0)h.hol.push(d);});h.hol.sort((a,b)=>a.slice(3).localeCompare(b.slice(3))||a.localeCompare(b));});env.say('Jours fériés français ajoutés');},
+      addHol:()=>{const v=s.holIn||'';const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);if(!m){env.say('Choisis une date');return;}const d=m[3]+'/'+m[2];putH(h=>{if(h.hol.indexOf(d)<0){h.hol.push(d);h.hol.sort(byDate);}},'hd:'+d);setState({holIn:''});},
+      addFr:()=>{putH(h=>{toYear(h);FERIES.forEach(d=>{if(h.hol.indexOf(d)<0)h.hol.push(d);});h.hol.sort(byDate);});env.say('Jours fériés français ajoutés');},
       exc:HSEL.exc.map(x=>({d:dL(x.d),l:x.l,modeL:x.mode==='am'?'Ouvert de 9h à 12h':'Fermé toute la journée',am:x.mode==='am',fr:fr('ex:'+x.id),rm:()=>putH(h=>{h.exc=h.exc.filter(y=>y.id!==x.id);})})),
       wz:(HSEL.wz||[]).map(p=>({k:p.k,l:p.l,s:wzL(p),
         rm:()=>putH(h=>{h.wz=(h.wz||[]).filter(x=>x.k!==p.k);h.wzx=(h.wzx||[]).concat([p.k]);})})),
@@ -426,6 +430,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     SV.files.forEach(q=>{if(!q.agents.length)PRB.push({lvl:'warn',l:'File '+q.name+' : aucun agent',go:()=>openEd('files',q.id)});});
     SV.vm.forEach(v=>{if(v.kind==='grp'&&!v.owners.length)PRB.push({lvl:'warn',l:'Boîte '+v.name+' : personne ne la consulte',go:()=>openEd('vm',v.id)});});
     (SV.hor||[]).forEach(h=>{if(!h.days.some(d=>d.length))PRB.push({lvl:'warn',l:'Horaires '+h.name+' : jamais ouvert, tous les appels iront sur « Fermé »',go:()=>setState({tab:'hor',hid2:h.id})});});
+    (SV.hor||[]).forEach(h=>{const o=oldH(h);if(o.length)PRB.push({lvl:'warn',l:'Horaires '+h.name+' : '+[...new Set(o.map(m=>m.l))].join(', ')+' aux dates de '+oldY(o),go:()=>setState({tab:'hor',hid2:h.id})});});
     Object.keys(SV.uo||{}).forEach(k=>{if(SV.hid.indexOf(k)>=0||!uBy(k))return;const e=userLineErrors(SV.uo[k]);[e.cid,e.email,e.mob].filter(Boolean).forEach(m=>PRB.push({lvl:'err',l:uBy(k).who+' : '+m.replace(/\.$/,''),go:()=>openEd('user',k)}));});
     const nErr=PRB.filter(p=>p.lvl==='err').length,nWarn=PRB.length-nErr;
     const STEPS=['Vérification de la configuration','Envoi des changements à Wazo','Rechargement du plan d’appel','Publié'];
