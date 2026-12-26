@@ -1,5 +1,6 @@
 'use client';
 // Parties de la page Admin qui ont leur propre éditeur.
+import { RingPlay } from '@/components/ops/RingPlay';
 import { useEffect, useState } from 'react';
 import { Cable, Check, Copy, KeyRound, Loader2, Lock, Phone, PlugZap, Plus, RotateCcw, Trash2, TriangleAlert, X } from '@/components/icons';
 import { api } from '@/lib/api';
@@ -82,6 +83,7 @@ export function PhoneDefaults({ cat, ...p }: P & { cat: PhoneCat }) {
     <Row key={f.k} k={f.k} l={f.l} q={f.q} err={f.t === 'int' && v.set[f.k] ? numErr(v.set[f.k], f.min, f.max) : null}>
       {f.t === 'sel' || f.t === 'bool' ? <select className="in" value={v.set[f.k] ?? ''} onChange={(e) => put(f.k, e.target.value)} aria-label={f.l}><option value="">Valeur de Wazo</option>{(f.o ?? [['1', 'Oui'], ['0', 'Non']]).map(([x, l]) => <option key={x} value={x}>{l}</option>)}</select>
         : <input className="in" value={v.set[f.k] ?? ''} placeholder="Valeur de Wazo" onChange={(e) => put(f.k, e.target.value)} aria-label={f.l} />}
+      {f.k === 'y_ring' && <RingPlay file={v.set.y_ring ?? ''} />}
     </Row>))}</> })),
   { k: 'raw', l: 'Paramètres bruts', icon: <Phone size={14} />, n: v.raw.length, tag: <span className="adt">Yealink</span>, body: <>
     {v.raw.map((r, i) => <div key={i} className="adkv"><input className="in mono" value={r.k} placeholder="features.dnd.allow" onChange={(e) => raw(v.raw.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)))} aria-label={`Paramètre ${i + 1}`} /><input className="in mono" value={r.v} placeholder="Valeur" onChange={(e) => raw(v.raw.map((x, j) => (j === i ? { ...x, v: e.target.value } : x)))} aria-label={`Valeur ${i + 1}`} />

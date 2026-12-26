@@ -25,6 +25,10 @@
 @keyframes pstmoon{0%,100%{transform:rotate(0)}50%{transform:rotate(-18deg)}}
 @media (prefers-reduced-motion:reduce){.pst-sum .chip,.chip.pst-night svg,.pst-apply svg,.sx-lines .sx-edit svg{animation:none!important;transition:none}}
 
+/* Sonnerie Telora : écoute à côté du choix. */
+.pst-ring{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.pst-ring .rk-lbl{flex:1;min-width:0}
+
 /* Fenêtre de réglages : centrée, en-tête, contenu défilant, pied fixe. */
 .pst-ov{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,12,18,.55);animation:pstfade .2s ease both}
 .pst-dlg{display:flex;flex-direction:column;width:min(960px,100%);max-height:min(88vh,860px);background:var(--sf);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.45);overflow:hidden;animation:pstup .28s cubic-bezier(.2,.8,.2,1) both}

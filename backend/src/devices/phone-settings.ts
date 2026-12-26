@@ -17,6 +17,7 @@
 // la valeur du niveau au-dessus.
 import { HOST_RE } from '../ops/trunk.rules';
 import { stored } from '../settings/store';
+import { DEFAULT_RING, ringLines, TELORA_RINGS } from './ringtones';
 
 // fam : réglage réservé aux téléphones fixes (touches, port PC, écran) ou aux combinés sans fil. Absent : les deux.
 export type Family = 'fixe' | 'sansfil';
@@ -37,7 +38,7 @@ export const DEFAULT_LOCALE = 'fr_FR';
 // seule fois sur les anciens clients, sans écraser ce qui a été choisi), puis modifiables.
 export const DEFAULT_SET: Record<string, string> = {
   locale: DEFAULT_LOCALE, y_call_waiting: '1', y_call_waiting_tone: '1', y_transfer: '1',
-  y_time_format: '1', y_date_format: '3', y_web_lang: 'French', y_tones: 'France',
+  y_time_format: '1', y_date_format: '3', y_web_lang: 'French', y_tones: 'France', y_ring: DEFAULT_RING,
 };
 export const DEFAULTS_MARK = 'X_telora_defaults';
 // Réglages de départ d'un nouveau client : page Admin, sinon les valeurs d'origine.
@@ -77,7 +78,7 @@ export const GROUPS: Group[] = [
     fixe(yn('y_led_vm', 'Voyant pour les messages vocaux', undefined, 'phone_setting.mail_power_led_flash_enable')),
     fixe(yn('y_led_missed', 'Voyant pour les appels manqués', undefined, 'phone_setting.missed_call_power_led_flash.enable'))] },
   { k: 'ysnd', l: 'Sonneries et tonalités', brand: 'yealink', f: [
-    fixe(sel('y_ring', 'Sonnerie', [...['1', '2', '3', '4', '5', '6', '7', '8'].map((n): [string, string] => [`Ring${n}.wav`, `Sonnerie ${n}`]), ['Silent.wav', 'Silencieux']], undefined, 'phone_setting.ring_type')),
+    fixe(sel('y_ring', 'Sonnerie', [...TELORA_RINGS, ...['1', '2', '3', '4', '5', '6', '7', '8'].map((n): [string, string] => [`Ring${n}.wav`, `Yealink ${n}`]), ['Silent.wav', 'Silencieux']], undefined, 'phone_setting.ring_type')),
     sel('y_tones', 'Tonalités du pays', [['France', 'France'], ['Belgium', 'Belgique'], ['Switzerland', 'Suisse'], ['Great Britain', 'Royaume-Uni'], ['Germany', 'Allemagne'], ['Italy', 'Italie'], ['Spain', 'Espagne'], ['United States', 'États-Unis']], undefined, 'voice.tone.country')] },
   // Clés du guide d'administration Yealink W60P (réglages appliqués à tous les combinés de la borne).
   { k: 'ycomb', l: 'Combinés', brand: 'yealink', fam: 'sansfil', f: [
@@ -162,7 +163,7 @@ function provdValue(f: SField, s: string): unknown {
 // Lignes Yealink (guidées puis brutes : la dernière valeur l'emporte dans le fichier).
 export function yealinkLines(v: Values, raw: Row[]): string {
   const l: string[] = [];
-  for (const f of FIELDS) if (f.y && v[f.k] !== undefined) l.push(`${f.y} = ${v[f.k]}`);
+  for (const f of FIELDS) if (f.y && v[f.k] !== undefined) l.push(...(f.k === 'y_ring' ? ringLines(v[f.k]) : []), `${f.y} = ${v[f.k]}`);
   // Sans cette ligne, la borne ne transmet pas ces réglages à ses combinés.
   if (FIELDS.some((f) => f.y?.startsWith('custom.handset.') && v[f.k] !== undefined)) l.unshift('auto_provision.handset_configured.enable = 1');
   for (const r of raw) l.push(`${r.k} = ${r.v}`);
