@@ -19,6 +19,10 @@ type Db = PrismaService & { configDraft: any; configVersion: any; closure: any }
 
 const UNTIL: Record<string, string> = { '1h': 'pendant 1 heure', '14': 'jusqu’à 14 h', dem: 'jusqu’à demain à l’ouverture', man: 'jusqu’à réouverture manuelle' };
 
+// Fermé jusqu'à réouverture manuelle : tous les jours, toute la journée, sans date de fin.
+const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+const always = (destination: any) => ({ hours_start: '00:00', hours_end: '23:59', week_days: range(7), month_days: range(31), months: range(12), destination });
+
 // Ce qui suit une publication sans en faire partie (liaison Synapse). Une erreur ici ne
 // change jamais le résultat de la publication, déjà faite dans Wazo.
 export interface PublishHook {
@@ -183,13 +187,13 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     const now = new Date(Date.now()), end = this.untilDate(until, now, cfg);
     // Destination choisie pour la fermeture, sinon celle de la branche « Fermé » du plan.
     const target = dest ? fromDest(dest, ctx, new Map()) : sch.closed_destination;
-    const added = this.dayPeriods(now, end, target);
+    const added = end ? this.dayPeriods(now, end, target) : [always(target)];
     const path = sound ? ctx.sndPath.get(sound) ?? null : null;
     const planNums = cfg.nums.filter((n) => n.d?.t === 'plan').map((n) => n.id.slice(1));
     const greetings: Record<string, string | null> = {};
     await this.wazo.put(`/confd/1.1/schedules/${sid}`, { ...sch, exceptional_periods: [...(sch.exceptional_periods ?? []), ...added] }, ctx.tenant);
     if (path) for (const n of planNums) { const inc = await this.wazo.get<any>(`/confd/1.1/incalls/${n}`, ctx.tenant); greetings[n] = inc.greeting_sound ?? null; await this.wazo.put(`/confd/1.1/incalls/${n}`, { ...inc, greeting_sound: path }, ctx.tenant); }
-    await this.db.closure.create({ data: { clientId: c.id, until: until === 'man' ? null : end, untilLabel: label, sound, actorName: user.name, scheduleId: sid, previous: { periods: sch.exceptional_periods ?? [], added, greetings, dest: dest ?? null } } });
+    await this.db.closure.create({ data: { clientId: c.id, until: end, untilLabel: label, sound, actorName: user.name, scheduleId: sid, previous: { periods: sch.exceptional_periods ?? [], added, greetings, dest: dest ?? null } } });
     await this.audit.log({ actorId: user.id, actorName: user.name, action: `Fermeture immédiate, ${label}`, clientId: c.id, ip });
     return { ok: true };
   }
@@ -232,14 +236,15 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     return new Date(guess.getTime() - (asParis - guess.getTime()));
   }
 
-  private untilDate(u: string, now: Date, cfg: Config) {
+  private untilDate(u: string, now: Date, cfg: Config): Date | null {
+    if (u === 'man') return null;
     const d = new Date(now);
     if (u.startsWith('m:')) return new Date(now.getTime() + +u.slice(2) * 60_000);
     if (u.startsWith('at:')) { const e = this.parisDate(u.slice(3)); if (e <= now) throw new BadRequestException('La date de fin est déjà passée'); if (e.getTime() - now.getTime() > 90 * 86400_000) throw new BadRequestException('Fermeture limitée à 90 jours'); return e; }
     if (u === '1h') return new Date(now.getTime() + 3600_000);
     if (u === '14') { d.setHours(14, 0, 0, 0); return d <= now ? new Date(now.getTime() + 3600_000) : d; }
     if (u === 'dem') { const h = cfg.hor.find((x) => x.id === cfg.plan.hor); d.setDate(d.getDate() + 1); const wd = (d.getDay() + 6) % 7; const first = h?.days[wd]?.[0]?.[0] ?? 9; d.setHours(Math.floor(first), Math.round((first % 1) * 60), 0, 0); return d; }
-    d.setDate(d.getDate() + 7); d.setHours(23, 59, 0, 0); return d;
+    throw new BadRequestException('Durée inconnue');
   }
 
   // Une période exceptionnelle par jour entre maintenant et la fin, vers la destination « Fermé ».
