@@ -21,9 +21,10 @@ export async function ensureClientCfg(w: Provd, tenant: string): Promise<string>
     await w.provd('POST', '/cfg_mgr/configs', { config: { id, label: `Telora client ${tenant}`, X_type: 'internal', parent_ids: [ROOT],
       raw_config: { ...applyLevel({}, 'client', def.set, def.raw), [DEFAULTS_MARK]: 1 }, deletable: true } });
   } else if (!cur.config.raw_config?.[DEFAULTS_MARK]) {
-    // Ancien client : les valeurs par défaut passent sous ce qui a déjà été choisi.
-    const lv = readLevel(cur.config.raw_config);
-    const next = { ...applyLevel(cur.config.raw_config, 'client', { ...DEFAULT_SET, ...lv.set }, lv.raw), [DEFAULTS_MARK]: 1 };
+    // Ancien client : les valeurs par défaut passent sous ce qui a déjà été choisi. Sa
+    // sonnerie ne change pas toute seule : la sonnerie Telora est pour les nouveaux clients.
+    const lv = readLevel(cur.config.raw_config); const { y_ring: _ring, ...def } = DEFAULT_SET;
+    const next = { ...applyLevel(cur.config.raw_config, 'client', { ...def, ...lv.set }, lv.raw), [DEFAULTS_MARK]: 1 };
     await w.provd('PUT', `/cfg_mgr/configs/${id}`, { config: { ...cur.config, raw_config: next } }).catch(() => undefined);
   }
   return id;

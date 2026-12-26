@@ -23,6 +23,17 @@ groupe « Combinés », envoyé à la borne et appliqué à tous ses combinés, 
 familles, chaque réglage réservé à une seule le dit. Clés tirées du guide
 d'administration du W60P ; à vérifier sur une W70B et un W80DM réels.
 
+### Sonneries Telora
+
+Le réglage « Sonnerie » propose dix sonneries Telora (liste dans `ringtones.ts`, fichiers dans
+`frontend/public/sonneries/`) puis celles de Yealink. **Onde** est posée d'office chez les clients
+créés ensuite (Admin, Postes, réglages de départ) ; un client existant garde la sienne.
+Pour une sonnerie Telora, le poste reçoit `ringtone.url`, qui lui fait télécharger le fichier,
+puis `phone_setting.ring_type`. Le fichier vient de `https://prov.appgcd.fr/sonneries/`
+(`TELORA_RINGS_URL` pour une autre adresse), public et sans clé. Les combinés sans fil n'ont pas ce réglage.
+Ajouter une sonnerie : un WAV PCMU 8 kHz mono de 100 Ko au plus et une ligne dans la liste (vérifiés par les tests).
+À vérifier sur un vrai poste : téléchargement et volume.
+
 ### Trois étages
 
 | Étage | Marques | Comment ça arrive au poste |

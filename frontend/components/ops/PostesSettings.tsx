@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { Braces, CheckCircle2, ChevronDown, Cpu, Languages, Loader2, Lock, MonitorSmartphone, Moon, Network, PhoneCall, Plus, Save, ScrollText, Search, ShieldCheck, SlidersHorizontal, Smartphone, Trash2, Volume2, X, XCircle, Zap } from '@/components/icons';
 import { api } from '@/lib/api';
 import { Lbl, Q } from './rk-ui';
+import { RingPlay } from './RingPlay';
 import './raccordement.css';
 import './postes-settings.css';
 
@@ -192,8 +193,9 @@ function FieldS({ f, v, upv, put }: { f: F; v: string; upv?: string; put: (k: st
   const inh = upv !== undefined ? `Client : ${label(f, upv)}` : 'Défaut Wazo';
   if (f.t === 'bool' || f.t === 'sel') {
     const o: [string, string][] = f.t === 'bool' ? [['1', 'Oui'], ['0', 'Non']] : f.o!;
-    return <Lbl l={f.l} k={f.y} q={f.q}><select className={`in ${v ? 'rk-set' : ''}`} value={v} onChange={(e) => put(f.k, e.target.value)}>
+    const field = <Lbl l={f.l} k={f.y} q={f.q}><select className={`in ${v ? 'rk-set' : ''}`} value={v} onChange={(e) => put(f.k, e.target.value)}>
       <option value="">{inh}</option>{o.map(([x, l]) => <option key={x} value={x}>{l}</option>)}</select></Lbl>;
+    return f.k === 'y_ring' ? <div className="pst-ring">{field}<RingPlay file={v || upv || ''} /></div> : field;
   }
   return <Lbl l={f.l} k={f.y} q={f.q}><input className={`in mono ${v ? 'rk-set' : ''}`} value={v} spellCheck={false} inputMode={f.t === 'int' ? 'numeric' : undefined} maxLength={f.t === 'int' ? 5 : 253}
     placeholder={upv ?? (f.t === 'int' ? `${f.min} à ${f.max}` : 'Défaut Wazo')} onChange={(e) => put(f.k, f.t === 'int' ? e.target.value.replace(/\D/g, '') : e.target.value.trim())} /></Lbl>;

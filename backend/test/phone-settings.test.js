@@ -130,3 +130,31 @@ test('réglages des combinés : la borne est autorisée à les transmettre', () 
   assert.equal(yealinkLines({ y_hs_keys: '0' }, []), 'auto_provision.handset_configured.enable = 1\ncustom.handset.keypad_tone.enable = 0');
   assert.ok(!yealinkLines({ y_backlight: '30' }, []).includes('handset_configured'), 'rien de plus sur un téléphone fixe');
 });
+
+test('sonneries Telora : fichier au bon format, téléchargé par le poste, Onde par défaut', async () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const { TELORA_RINGS } = require('../dist/devices/ringtones.js');
+  const dir = path.join(__dirname, '../../frontend/public/sonneries');
+  assert.deepEqual(fs.readdirSync(dir).sort(), TELORA_RINGS.map(([f]) => f).sort(), 'chaque choix a son fichier');
+  for (const [f] of TELORA_RINGS) {
+    const b = fs.readFileSync(path.join(dir, f)); const i = b.indexOf('fmt ');
+    assert.ok(b.length <= 100 * 1024, `${f} : 100 Ko au plus`);
+    assert.deepEqual([b.readUInt16LE(i + 8), b.readUInt16LE(i + 10), b.readUInt32LE(i + 12)], [7, 1, 8000], `${f} : PCMU, mono, 8 kHz`);
+    assert.deepEqual(S.checkValues({ y_ring: f }), { y_ring: f });
+  }
+  assert.equal(S.yealinkLines({ y_ring: 'Telora-Onde.wav' }, []), 'ringtone.url = https://prov.appgcd.fr/sonneries/Telora-Onde.wav\nphone_setting.ring_type = Telora-Onde.wav');
+  assert.equal(S.yealinkLines({ y_ring: 'Ring2.wav' }, []), 'phone_setting.ring_type = Ring2.wav', 'sonnerie Yealink : rien à télécharger');
+  assert.equal(S.DEFAULT_SET.y_ring, 'Telora-Onde.wav');
+  assert.throws(() => S.checkValues({ y_ring: 'Telora-Pirate.wav' }), /non proposée/);
+});
+
+test('sonnerie : Onde chez un nouveau client, rien ne change chez un ancien', async () => {
+  const { ensureClientCfg } = require('../dist/devices/provd-chain.js');
+  const cfg = {}; const w = { provd: async (m, p, b) => { if (m === 'GET') { const c = cfg[p.split('/').pop()]; if (!c) throw new Error('404'); return { config: c }; } cfg[b.config.id] = b.config; } };
+  await ensureClientCfg(w, 'neuf');
+  assert.match(cfg['telora-cli-neuf'].raw_config.X_telora_extra_client, /ring_type = Telora-Onde\.wav/);
+  cfg['telora-cli-vieux'] = { id: 'telora-cli-vieux', raw_config: { locale: 'fr_FR' } };
+  await ensureClientCfg(w, 'vieux');
+  assert.doesNotMatch(cfg['telora-cli-vieux'].raw_config.X_telora_extra_client, /ring/);
+  assert.match(cfg['telora-cli-vieux'].raw_config.X_telora_extra_client, /voice\.tone\.country = France/);
+});
