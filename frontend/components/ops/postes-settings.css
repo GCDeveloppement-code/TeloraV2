@@ -28,6 +28,7 @@
 /* Sonnerie Telora : écoute à côté du choix. */
 .pst-ring{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
 .pst-ring .rk-lbl{flex:1;min-width:0}
+.pst-ring>.btn{height:38px;margin-bottom:5px}
 
 /* Fenêtre de réglages : centrée, en-tête, contenu défilant, pied fixe. */
 .pst-ov{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,12,18,.55);animation:pstfade .2s ease both}
