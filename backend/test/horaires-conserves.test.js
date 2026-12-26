@@ -70,7 +70,7 @@ test('publier sans toucher aux horaires ne les réécrit pas, malgré l’ordre 
 test('publier pendant une fermeture immédiate : tout rouvre, sans jour férié en trop', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 24, 14, 20) });
   const x = setup([exc([25], [12]), exc([1], [1])]);
-  await x.cfg.close(U, 'c1', 'man', null, '');
+  await x.cfg.close(U, 'c1', 'm:10080', null, '');
   assert.equal(x.sch.exceptional_periods.length, 10);
   assert.deepEqual((await x.cfg.get(U, 'c1')).published.hor[0].hol, ['25/12', '01/01']);
   await edit(x, (D) => { D.hor[0].days[0] = [[10, 17]]; D.hor[1].name = 'Atelier 2'; });
@@ -79,6 +79,21 @@ test('publier pendant une fermeture immédiate : tout rouvre, sans jour férié 
   await assert.rejects(edit(x, (D) => { D.plan.hor = 'h2'; }), /rouvre-le/);
   await x.cfg.reopen(U, 'c1');
   assert.deepEqual(x.sch.exceptional_periods.map(day), ['25/12 00:00', '1/1 00:00'], 'Noël, pendant la fermeture, reste férié');
+});
+
+test('fermé jusqu’à réouverture manuelle : toujours fermé après des mois, puis tout rouvre', async () => {
+  const x = setup([exc([25], [12]), exc(all(5), [8])]);
+  await x.cfg.close(U, 'c1', 'man', null, '', { t: 'vm', id: 'v8' });
+  assert.equal(x.st.closure.until, null, 'aucune réouverture automatique');
+  const forever = x.sch.exceptional_periods.slice(2);
+  assert.deepEqual(forever.map((p) => [p.hours_start, p.hours_end, p.week_days, p.month_days, p.months, p.destination.voicemail_id]), [['00:00', '23:59', all(7), all(31), all(12), 8]]);
+  const h = (await x.cfg.get(U, 'c1')).published.hor[0];
+  assert.deepEqual([h.hol, h.wz.map((p) => p.l)], [['25/12'], ['1 au 5 août']], 'la fermeture n’apparaît pas dans les horaires');
+  await edit(x, (D) => { D.hor[0].days[0] = [[10, 17]]; });
+  assert.equal(x.sch.exceptional_periods.length, 3, 'toujours fermé après une publication');
+  await x.cfg.reopen(U, 'c1');
+  assert.deepEqual(x.sch.exceptional_periods.map(day).sort(), ['1.2.3.4.5/8 00:00', '25/12 00:00']);
+  await assert.rejects(x.cfg.close(U, 'c1', 'toujours', null, ''), /Durée inconnue/);
 });
 
 test('chaque numéro porte l’horaire que Wazo lui applique', async () => {
