@@ -186,9 +186,9 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
     for (const e of exceptional) {
       if (!ownExc(e, full.closed_destination)) continue;
       const d = `${pad(e.month_days[0])}/${pad(e.months[0])}`;
-      const lbl = meta.exc?.[`h${s.id}:${d}`];
-      if (e.hours_start === '12:00') exc.push({ id: `x${d}`, d, l: lbl || 'Fermeture exceptionnelle', mode: 'am' });
-      else if (lbl) exc.push({ id: `x${d}`, d, l: lbl, mode: 'closed' });
+      const lbl = meta.exc?.[`h${s.id}:${d}`], y = meta.excY?.[`h${s.id}:${d}`], year = y ? { y } : {};
+      if (e.hours_start === '12:00') exc.push({ id: `x${d}`, d, l: lbl || 'Fermeture exceptionnelle', mode: 'am', ...year });
+      else if (lbl) exc.push({ id: `x${d}`, d, l: lbl, mode: 'closed', ...year });
       else hol.push(d);
     }
     const only = wazoOnly(full, exceptional);
@@ -413,7 +413,10 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
       const added = closure && String(closure.scheduleId) === id ? closure.added : [];
       const only = wazoOnly(cur, withoutAdded(cur.exceptional_periods, added), h.wzx);
       await w.put(`/confd/1.1/schedules/${id}`, { ...cur, name: h.name, timezone: cur.timezone || 'Europe/Paris', closed_destination: closed, open_periods: [...periods(h), ...only.open], exceptional_periods: [...exceptions(h, closed), ...only.exc, ...added], enabled: true }, t); } });
-    h.exc.forEach((x) => { newMeta.exc = { ...(newMeta.exc ?? {}), [`${h.id}:${x.d}`]: x.l }; });
+    // Le motif d'une fermeture retirée part avec elle : sinon un jour férié ajouté à la même date le reprendrait.
+    const others = <T>(m: Record<string, T> = {}) => Object.fromEntries(Object.entries(m).filter(([k]) => !k.startsWith(`${h.id}:`)));
+    newMeta.exc = { ...others(newMeta.exc), ...Object.fromEntries(h.exc.map((x) => [`${h.id}:${x.d}`, x.l])) };
+    newMeta.excY = { ...others(newMeta.excY), ...Object.fromEntries(h.exc.flatMap((x) => (x.y ? [[`${h.id}:${x.d}`, x.y]] : []))) };
   }
   const sameNum = (n: { d: Dest | null }) => n.d?.t === 'plan';
   for (const n of D.nums) {

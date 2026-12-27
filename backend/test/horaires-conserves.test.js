@@ -100,3 +100,14 @@ test('chaque numéro porte l’horaire que Wazo lui applique', async () => {
   const x = setup([]); const n = (await x.cfg.get(U, 'c1')).published.nums[0];
   assert.deepEqual(n.sch, { hor: 'h1', closed: { t: 'vm', id: 'v8' } });
 });
+
+test('fermeture exceptionnelle : l’année est gardée, et part avec la fermeture', async () => {
+  const x = setup([]);
+  await edit(x, (D) => { D.hor[0].exc = [{ id: 'a', d: '26/12', l: 'Pont', mode: 'closed', y: 2026 }, { id: 'b', d: '24/12', l: 'Réveillon', mode: 'am', y: 2026 }, { id: 'c', d: '02/01', l: 'Inventaire', mode: 'closed' }]; });
+  const read = async () => (await x.cfg.get(U, 'c1')).published.hor[0];
+  assert.deepEqual((await read()).exc.map((e) => [e.d, e.l, e.mode, e.y]), [['26/12', 'Pont', 'closed', 2026], ['24/12', 'Réveillon', 'am', 2026], ['02/01', 'Inventaire', 'closed', undefined]]);
+  assert.deepEqual(x.sch.exceptional_periods.map(day), ['26/12 00:00', '24/12 12:00', '2/1 00:00'], 'Wazo reçoit les dates sans année');
+  await edit(x, (D) => { D.hor[0].exc = D.hor[0].exc.filter((e) => e.y !== 2026); D.hor[0].hol = ['26/12']; });
+  const h = await read();
+  assert.deepEqual([h.hol, h.exc.map((e) => e.l)], [['26/12'], ['Inventaire']], 'le férié ajouté ensuite n’hérite pas de l’ancien motif');
+});
