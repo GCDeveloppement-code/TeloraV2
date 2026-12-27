@@ -367,6 +367,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     const byDate=(a,b)=>a.slice(3).localeCompare(b.slice(3))||a.localeCompare(b);
     /* fêtes mobiles restées à la date d'une année passée : from, to, nom et année */
     const MOVED=env.defaults.moved||{y:0,days:[]};const oldY=o=>[...new Set(o.map(m=>m.y))].sort().join(' et ');const oldH=h=>MOVED.days.filter(m=>h.hol.includes(m.from));
+    const TODAY=nowD.getFullYear()+pad(nowD.getMonth()+1)+pad(nowD.getDate());const goneX=x=>!!x.y&&x.y+x.d.slice(3)+x.d.slice(0,2)<TODAY;const exL=x=>dL(x.d)+(x.y?' '+x.y:'');const nGone=HSEL.exc.filter(goneX).length;
     const toYear=h=>{oldH(h).forEach(m=>{h.hol=h.hol.filter(d=>d!==m.from);if(!h.hol.includes(m.to))h.hol.push(m.to);});h.hol.sort(byDate);};
     const hz={sets:SV.hor.map(h=>({l:h.name,cls:h.id===HSEL.id?'on':'',cur:h.id===HSEL.id?'true':'false',plan:h.id===SV.plan.hor,pick:()=>setState({hid2:h.id,hsel:null})})),
       name:HSEL.name,setName:e=>{const v=e.target.value;putH(h=>{h.name=v;});},isPlan:HSEL.id===SV.plan.hor,notPlan:HSEL.id!==SV.plan.hor,
@@ -378,13 +379,14 @@ export function buildServices(env: any, s: any, setState: any): any {
       holIn:s.holIn||'',setHolIn:e=>setState({holIn:e.target.value}),
       addHol:()=>{const v=s.holIn||'';const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);if(!m){env.say('Choisis une date');return;}const d=m[3]+'/'+m[2];putH(h=>{if(h.hol.indexOf(d)<0){h.hol.push(d);h.hol.sort(byDate);}},'hd:'+d);setState({holIn:''});},
       addFr:()=>{putH(h=>{toYear(h);FERIES.forEach(d=>{if(h.hol.indexOf(d)<0)h.hol.push(d);});h.hol.sort(byDate);});env.say('Jours fériés français ajoutés');},
-      exc:HSEL.exc.map(x=>({d:dL(x.d),l:x.l,modeL:x.mode==='am'?'Ouvert de 9h à 12h':'Fermé toute la journée',am:x.mode==='am',fr:fr('ex:'+x.id),rm:()=>putH(h=>{h.exc=h.exc.filter(y=>y.id!==x.id);})})),
+      nGone:nGone,goneTxt:nGone+(nGone>1?' fermetures passées':' fermeture passée'),rmGone:()=>{putH(h=>{h.exc=h.exc.filter(x=>!goneX(x));});env.say(nGone>1?'Fermetures passées retirées':'Fermeture passée retirée');},
+      exc:HSEL.exc.map(x=>({d:exL(x),gone:goneX(x),l:x.l,modeL:x.mode==='am'?'Ouvert de 9h à 12h':'Fermé toute la journée',am:x.mode==='am',fr:fr('ex:'+x.id),rm:()=>putH(h=>{h.exc=h.exc.filter(y=>y.id!==x.id);})})),
       wz:(HSEL.wz||[]).map(p=>({k:p.k,l:p.l,s:wzL(p),
         rm:()=>putH(h=>{h.wz=(h.wz||[]).filter(x=>x.k!==p.k);h.wzx=(h.wzx||[]).concat([p.k]);})})),
       noExc:!HSEL.exc.length&&!(HSEL.wz||[]).length,exD:s.exD||'',exL:s.exL||'',exM:s.exM||'closed',setExD:e=>setState({exD:e.target.value}),setExL:e=>setState({exL:e.target.value}),
       exModes:[['closed','Fermé'],['am','Ouvert le matin']].map(o=>({l:o[1],cls:(s.exM||'closed')===o[0]?'on':'',cur:(s.exM||'closed')===o[0]?'true':'false',pick:()=>setState({exM:o[0]})})),
       addExc:()=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s.exD||'');if(!m){env.say('Choisis la date de la fermeture');return;}const id='x'+(Date.now()%1000000).toString(36);
-        putH(h=>{h.exc.push({id:id,d:m[3]+'/'+m[2],l:(s.exL||'').trim()||'Fermeture exceptionnelle',mode:s.exM||'closed'});},'ex:'+id);setState({exD:'',exL:''});}};
+        const d=m[3]+'/'+m[2];putH(h=>{h.exc=h.exc.filter(x=>x.d!==d).concat([{id:id,d:d,y:+m[1],l:(s.exL||'').trim()||'Fermeture exceptionnelle',mode:s.exM||'closed'}]);},'ex:'+id);setState({exD:'',exL:''});}};
     /* fermeture immédiate : s'applique tout de suite, hors brouillon */
     /* le choix de la durée, de la destination et de l'annonce se fait dans ClosePanel */
     const GR=[['grp','Groupes'],['files','Files d’attente'],['svi','Menus vocaux'],['vm','Boîtes vocales']];
@@ -431,6 +433,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     SV.vm.forEach(v=>{if(v.kind==='grp'&&!v.owners.length)PRB.push({lvl:'warn',l:'Boîte '+v.name+' : personne ne la consulte',go:()=>openEd('vm',v.id)});});
     (SV.hor||[]).forEach(h=>{if(!h.days.some(d=>d.length))PRB.push({lvl:'warn',l:'Horaires '+h.name+' : jamais ouvert, tous les appels iront sur « Fermé »',go:()=>setState({tab:'hor',hid2:h.id})});});
     (SV.hor||[]).forEach(h=>{const o=oldH(h);if(o.length)PRB.push({lvl:'warn',l:'Horaires '+h.name+' : '+[...new Set(o.map(m=>m.l))].join(', ')+' aux dates de '+oldY(o),go:()=>setState({tab:'hor',hid2:h.id})});});
+    (SV.hor||[]).forEach(h=>{const g=h.exc.filter(goneX);if(g.length)PRB.push({lvl:'warn',l:'Horaires '+h.name+' : '+g.map(exL).join(', ')+(g.length>1?', fermetures passées qui reviendront':', fermeture passée qui reviendra')+' chaque année',go:()=>setState({tab:'hor',hid2:h.id})});});
     Object.keys(SV.uo||{}).forEach(k=>{if(SV.hid.indexOf(k)>=0||!uBy(k))return;const e=userLineErrors(SV.uo[k]);[e.cid,e.email,e.mob].filter(Boolean).forEach(m=>PRB.push({lvl:'err',l:uBy(k).who+' : '+m.replace(/\.$/,''),go:()=>openEd('user',k)}));});
     const nErr=PRB.filter(p=>p.lvl==='err').length,nWarn=PRB.length-nErr;
     const STEPS=['Vérification de la configuration','Envoi des changements à Wazo','Rechargement du plan d’appel','Publié'];

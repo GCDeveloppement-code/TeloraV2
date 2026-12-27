@@ -13,7 +13,8 @@ export interface Snd { id: string; name: string; kind: 'moh' | 'ann'; dur: strin
 // sch : horaire que Wazo applique vraiment à ce numéro (null : aucun). Lu seulement, pour le
 // diagnostic et la simulation ; la publication ne le compare pas.
 export interface Num { id: string; num: string; type: string; d: Dest | null; sch?: { hor: string; closed: Dest | null } | null }
-export interface Exc { id: string; d: string; l: string; mode: 'closed' | 'am' }
+// y : année choisie. Wazo ne la connaît pas : la fermeture y revient chaque année tant qu'elle n'est pas retirée.
+export interface Exc { id: string; d: string; l: string; mode: 'closed' | 'am'; y?: number }
 // Période réglée dans Wazo sous une forme que Telora n'édite pas (plusieurs jours, saison, autre destination…).
 export interface WazoPeriod { k: string; open: boolean; l: string; from: string; to: string; wd: number[]; md: number[]; m: number[]; d?: Dest }
 // wz : périodes réglées dans Wazo, gardées à la publication ; wzx : celles à retirer.
@@ -35,7 +36,8 @@ export interface Config {
 }
 
 export interface Meta {
-  exc?: Record<string, string>; vmOwners?: Record<string, string[]>; grpVm?: Record<string, string>; vmGreet?: Record<string, string>;
+  // « horaire:jj/mm » : motif et année d'une fermeture exceptionnelle.
+  exc?: Record<string, string>; excY?: Record<string, number>; vmOwners?: Record<string, string[]>; grpVm?: Record<string, string>; vmGreet?: Record<string, string>;
   // Import Synapse : téléphones connus par leur MAC, créés à la publication ;
   // sites du client et site de chaque utilisateur (clé = utilisateur).
   devices?: Record<string, { mac: string; model: string; sn?: string; pos?: number; handset?: string; ipui?: string }>;
