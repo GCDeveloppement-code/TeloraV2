@@ -12,7 +12,8 @@ chaque enregistrement est tracé avec ses changements.
 - **Appliquer** : un poste ne lit sa configuration qu'en se resynchronisant, ce qui
   le redémarre et coupe un appel. « Cette nuit » (par défaut) : la tâche de 3 h
   resynchronise les postes concernés (désactivée dans Admin, Postes, ou avec `TELORA_CLOCK_NIGHTLY=0` :
-  il faut alors choisir « Maintenant »). « Maintenant » : tout de suite.
+  il faut alors choisir « Maintenant »). Un poste dont l'envoi échoue reste en attente pour la nuit
+  suivante et son adresse MAC est notée dans le journal. « Maintenant » : tout de suite.
 
 ### Téléphone fixe ou sans fil
 
