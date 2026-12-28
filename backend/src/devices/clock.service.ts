@@ -142,18 +142,23 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
   }
 
   // Réglages des postes enregistrés « pour cette nuit » (SettingsService) : les postes
-  // concernés relisent leur configuration, puis la liste est vidée.
+  // concernés relisent leur configuration. Seuls ceux dont l'envoi a échoué restent dans la
+  // liste, pour la nuit suivante ; un poste retiré du client en sort.
   async pending(c: { id: string; wazoTenantUuid: string; meta: unknown }) {
     const meta = (c.meta ?? {}) as Record<string, unknown>;
     const want = Array.isArray(meta.pendingSync) ? (meta.pendingSync as unknown[]).map(String) : [];
     if (!want.length) return 0;
     const all = want.includes('*');
     const devs = (await this.devices(c.wazoTenantUuid)).filter((d) => d.status !== 'autoprov' && (all || want.includes(d.id)));
-    let ok = 0, ko = 0;
-    for (const d of devs) await this.sync(c.wazoTenantUuid, d.id).then(() => ok++, () => ko++);
-    const { pendingSync: _p, ...rest } = meta;
-    await this.prisma.client.update({ where: { id: c.id }, data: { meta: rest } as any });
-    await this.audit.log({ actorId: null, actorName: SYSTEM, action: 'Réglages des postes envoyés (nuit)', target: `${ok} poste(s)`, clientId: c.id, ok: ko === 0, after: { envoyes: ok, echecs: ko } });
+    let ok = 0; const ko: Dev[] = [];
+    for (const d of devs) await this.sync(c.wazoTenantUuid, d.id).then(() => ok++, (e) => { ko.push(d); this.log.warn(`Poste ${d.mac ?? d.id}, envoi de nuit : ${(e as Error).message}`); });
+    // Relu juste avant d'écrire : les envois durent, et un réglage enregistré entre-temps ne doit pas être perdu.
+    const now = ((await this.prisma.client.findUnique({ where: { id: c.id }, select: { meta: true } }))?.meta ?? {}) as Record<string, unknown>;
+    const { pendingSync, ...rest } = now;
+    const added = (Array.isArray(pendingSync) ? pendingSync.map(String) : []).filter((x) => !want.includes(x));
+    const next = added.includes('*') ? ['*'] : [...new Set([...added, ...ko.map((d) => d.id)])];
+    await this.prisma.client.update({ where: { id: c.id }, data: { meta: next.length ? { ...rest, pendingSync: next } : rest } as any });
+    await this.audit.log({ actorId: null, actorName: SYSTEM, action: 'Réglages des postes envoyés (nuit)', target: `${ok} poste(s)${ko.length ? `, ${ko.length} en échec à renvoyer la nuit suivante` : ''}`, clientId: c.id, ok: !ko.length, after: { envoyes: ok, echecs: ko.length, ...(ko.length ? { postes: ko.map((d) => d.mac ?? d.id) } : {}) } });
     return ok;
   }
 }

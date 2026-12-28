@@ -15,7 +15,7 @@ function setup() {
   const f = createProvd(); const log = [];
   const rows = { c1: { id: 'c1', wazoTenantUuid: 'T1', meta: null }, c2: { id: 'c2', wazoTenantUuid: 'T2', meta: null } };
   const clients = { get: async (_u, id) => rows[id] };
-  const sync = {}; const prisma = { deviceSync: { upsert: async ({ where, create, update }) => { sync[where.deviceId] = { ...(sync[where.deviceId] ?? create), ...update }; }, findUnique: async ({ where }) => sync[where.deviceId] ?? null, findMany: async () => Object.entries(sync).map(([deviceId, v]) => ({ deviceId, ...v })) }, client: { update: async ({ where, data }) => { rows[where.id].meta = data.meta; return rows[where.id]; }, findMany: async () => Object.values(rows) } };
+  const sync = {}; const prisma = { deviceSync: { upsert: async ({ where, create, update }) => { sync[where.deviceId] = { ...(sync[where.deviceId] ?? create), ...update }; }, findUnique: async ({ where }) => sync[where.deviceId] ?? null, findMany: async () => Object.entries(sync).map(([deviceId, v]) => ({ deviceId, ...v })) }, client: { update: async ({ where, data }) => { rows[where.id].meta = data.meta; return rows[where.id]; }, findUnique: async ({ where }) => rows[where.id] ?? null, findMany: async () => Object.values(rows) } };
   const audit = { log: async (e) => log.push(e) };
   const clock = new ClockService(prisma, f.wazo, audit, clients);
   const s = new SettingsService(prisma, f.wazo, audit, clients, clock);
@@ -92,6 +92,23 @@ test('nuit : les postes en attente relisent leur configuration, puis la liste es
   assert.ok(f.syncs.includes(A)); assert.equal(rows.c1.meta.pendingSync, undefined);
   assert.ok(log.some((l) => l.action === 'Réglages des postes envoyés (nuit)'));
   assert.equal(await clock.pending(rows.c1), 0, 'rien à refaire');
+});
+
+test('nuit : un poste en échec reste en attente, les autres non, et rien d’enregistré entre-temps n’est perdu', async () => {
+  const { s, f, rows, clock, log } = setup(); const C = 'c'.repeat(32), NEW = 'e'.repeat(32);
+  f.devices.push({ ...f.devices[0], id: C, mac: '24:9a:d8:00:00:02' });
+  await s.saveClient(GC, 'c1', { set: { locale: 'de_DE' }, apply: 'night' }, '');
+  const photo = { ...rows.c1 }, get = f.wazo.get; let down = true;
+  f.wazo.get = async function (p, t) {
+    if (down && p.endsWith(`${C}/synchronize`)) { rows.c1.meta = { ...rows.c1.meta, timezone: 'Indian/Reunion', pendingSync: ['*', NEW] }; throw new Error('503'); }
+    return get.call(this, p, t);
+  };
+  assert.equal(await clock.pending(photo), 1);
+  assert.deepEqual(rows.c1.meta.pendingSync, [NEW, C], 'le poste en échec et celui ajouté pendant la nuit'); assert.equal(rows.c1.meta.timezone, 'Indian/Reunion');
+  const e = log.at(-1); assert.equal(e.ok, false); assert.equal(e.target, '1 poste(s), 1 en échec à renvoyer la nuit suivante'); assert.deepEqual(e.after, { envoyes: 1, echecs: 1, postes: ['24:9a:d8:00:00:02'] });
+  // Nuit suivante : seul ce poste est renvoyé ; NEW n'est plus chez ce client, il sort de la liste.
+  down = false; f.syncs.length = 0;
+  assert.equal(await clock.pending(rows.c1), 1); assert.deepEqual(f.syncs, [C]); assert.equal(rows.c1.meta.pendingSync, undefined);
 });
 
 test('réglages d’un poste : surcharge, héritage, maintenant, mot de passe toujours lisible', async () => {
