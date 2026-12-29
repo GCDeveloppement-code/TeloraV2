@@ -4,6 +4,7 @@
 // déposer, différences avec la version publiée, vérifications.
 // Porté de la maquette Version Phénix (src/svc.js) avec le même modèle de données
 // que l'API (backend/src/config/config.types.ts). Non typé : à typer au prochain lot.
+import { repli } from '@/lib/repli';
 import { userLineDiff, userLineErrors, userLineVM } from '@/lib/user-line';
 const pad = (n) => String(n).padStart(2, '0');
 const hm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -62,7 +63,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     const goOwn=own=>{if(own[0]==='nums')setState({ed:null,tab:'nums',ne:own[1]});else if(own[0]==='plan')setState({ed:null,tab:'plan',pb:own[1],dpt:''});else openEd(own[0],own[1],own[2]||'');};
     const refsOf=(t,id)=>slots(SV).filter(x=>{const d=x.get();return d&&d.t===t&&d.id===id;}).map(x=>({l:x.l,kind:'Destination',go:()=>goOwn(x.own)}))
       .concat(links(SV).filter(x=>x.t===t&&x.id===id).map(x=>({l:x.l,kind:'Lien',go:()=>goOwn(x.own)})));
-    const purge=(D,t,id)=>{const fb=(t==='vm'&&id==='v8')||!D.vm.find(v=>v.id==='v8')?{t:'hang'}:{t:'vm',id:'v8'};
+    const purge=(D,t,id)=>{const fb=repli(D,t,id);
       slots(D).forEach(x=>{const d=x.get();if(d&&d.t===t&&d.id===id)x.set(J(fb));});
       links(D).forEach(x=>{if(x.t===t&&x.id===id)x.un();});
       if(t==='user'){if(D.xu.find(x=>x.key===id))D.xu=D.xu.filter(x=>x.key!==id);else D.hid.push(id);const pv=persoVm(D,id);if(pv)D.vm=D.vm.filter(v=>v!==pv);delete D.uo[id];}
@@ -72,7 +73,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     // Valeurs de création venues du serveur (page Admin) ; numéros d'urgence jamais proposés.
     const N0=env.defaults.first,NG=env.defaults.grp,NF=env.defaults.files;
     const SOS=['15','17','18','112','114','115','116000','116117','119','191','196','197'];
-    const overD=()=>{const v=env.defaults.over==='vm'&&(byId('vm','v8')||SV.vm.find(x=>x.kind==='grp'));return v?{t:'vm',id:v.id}:{t:'hang'};};
+    const overD=()=>{return env.defaults.over==='vm'?repli(SV):{t:'hang'};};
     const freeExt=from=>{let n=from;const u=usedExt().concat(SOS);while(u.indexOf(String(n))>=0)n++;return String(n);};
     const nid=t=>'new-'+t+'-'+Math.random().toString(36).slice(2,8);
     const NAMES={grp:'Groupe',files:'File',svi:'SVI',vm:'Boîte vocale',snd:'Son',user:'Utilisateur'};
@@ -173,8 +174,8 @@ export function buildServices(env: any, s: any, setState: any): any {
     const chgOf=(t,id)=>{if(CHG[t+':'+id])return 1;const v=t==='user'?persoVm(SV,id):null;return v?CHG['vm:'+v.id]:0;};
     /* ---------- fiche d'édition ---------- */
     const ED=s.ed||null;
-    const NEWD={grp:()=>({name:'Nouveau groupe',ext:freeExt(N0.grp),strat:NG.strat,ring:NG.ring,members:[],vm:'',moh:'s1',over:overD()}),
-      files:()=>({name:'Nouvelle file',ext:freeExt(N0.files),strat:NF.strat,max:NF.max,pos:NF.pos,moh:'s1',agents:[],over:overD()}),
+    const NEWD={grp:()=>({name:'Nouveau groupe',ext:freeExt(N0.grp),strat:NG.strat,ring:NG.ring,members:[],vm:'',moh:'',over:overD()}),
+      files:()=>({name:'Nouvelle file',ext:freeExt(N0.files),strat:NF.strat,max:NF.max,pos:NF.pos,moh:'',agents:[],over:overD()}),
       svi:()=>({name:'Nouveau menu',ext:freeExt(N0.svi),greet:'',keys:[{k:'1',d:SV.grp[0]?{t:'grp',id:SV.grp[0].id}:{t:'dir'}}],timeout:overD(),invalid:overD()}),
       vm:()=>({name:'Nouvelle boîte',kind:'grp',ext:freeExt(8600),owners:[],mail:false,email:'',greet:''}),
       snd:()=>({name:'Nouveau son',kind:'ann',dur:'0 s'})};
@@ -198,7 +199,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     const setX=p=>setState(st=>st.ed?{ed:Object.assign({},st.ed,p)}:null);
     const getF=(d,f)=>f.indexOf('k:')===0?(d.keys.find(k=>k.k===f.slice(2))||{}).d:d[f];
     const setF=(f,v)=>{const d=draftOf(ED.t,ED.id);if(!d)return;if(f.indexOf('k:')===0){const kk=f.slice(2);setD({keys:d.keys.map(k=>k.k===kk?{k:kk,d:v}:k)});}else setD({[f]:v});};
-    const quickNew=t=>{const id=nid(t);const n=(SV[t]||[]).length+1;const base={grp:{name:'Groupe '+n,ext:freeExt(N0.grp),strat:NG.strat,ring:NG.ring,members:[],vm:'',moh:'s1',over:overD()},files:{name:'File '+n,ext:freeExt(N0.files),strat:NF.strat,max:NF.max,pos:NF.pos,moh:'s1',agents:[],over:overD()},svi:{name:'Menu '+n,ext:freeExt(N0.svi),greet:'',keys:[],timeout:overD(),invalid:overD()},vm:{name:'Boîte '+n,kind:'grp',ext:'*'+freeExt(N0.grp),owners:[],mail:true,greet:''}}[t];
+    const quickNew=t=>{const id=nid(t);const n=(SV[t]||[]).length+1;const base={grp:{name:'Groupe '+n,ext:freeExt(N0.grp),strat:NG.strat,ring:NG.ring,members:[],vm:'',moh:'',over:overD()},files:{name:'File '+n,ext:freeExt(N0.files),strat:NF.strat,max:NF.max,pos:NF.pos,moh:'',agents:[],over:overD()},svi:{name:'Menu '+n,ext:freeExt(N0.svi),greet:'',keys:[],timeout:overD(),invalid:overD()},vm:{name:'Boîte '+n,kind:'grp',ext:'*'+freeExt(N0.grp),owners:[],mail:true,greet:''}}[t];
       put(D=>{D[t].push(Object.assign({id:id},base));});mark('e:'+id);env.log('Créé : '+NAMES[t]+' '+base.name,CID);env.say('Créé : '+NAMES[t]+' '+base.name+', renommable dans sa fiche');return id;};
     const ALLOW={over:['vm','files','grp','svi','user','snd','ext','hang'],svi:['grp','files','svi','user','vm','dir','snd','ext','hang'],fwd:['vm','user','grp','files','ext','hang'],plan:['grp','files','svi','user','vm','snd','ext','hang'],nums:['plan','svi','grp','files','user','vm','ext']};
     const PK=(cur,set,allow,title)=>{const ty=(s.dpt&&allow.indexOf(s.dpt)>=0)?s.dpt:(cur&&allow.indexOf(cur.t)>=0?cur.t:allow[0]);
@@ -264,7 +265,7 @@ export function buildServices(env: any, s: any, setState: any): any {
         cancel:()=>closeEd(),wcls:(ED.closing?'out':''),key:e=>{if(e.key==='Escape')closeEd();},delOff:!ED.del,stateL:errs.length?'À corriger avant de publier':chgOf(t,ED.id)?'Modifié dans le brouillon, pas encore publié':'Identique à la version publiée',stateCls:errs.length?'err':chgOf(t,ED.id)?'chg':'ok',
         dup:()=>{const nid2=dupE(t,ED.id);if(nid2)setState({ed:{t:t,id:nid2,dpf:'',del:0,nw:1}});},canDup:t!=='user'&&t!=='snd',
         canDel:!!ED.id,askDel:()=>setX({del:1}),noDel:()=>setX({del:0}),delOn:!!ED.del,del:del,
-        delTxt:refs.length?'« '+(d[nm]||'')+' » est relié à '+refs.length+' endroit'+(refs.length>1?'s':'')+'. Les appels qui y arrivaient iront vers '+(t==='vm'&&ED.id==='v8'?'« Raccrocher »':'la Messagerie générale')+'.':'Rien n’y est relié, la suppression est sans conséquence.',
+        delTxt:refs.length?'« '+(d[nm]||'')+' » est relié à '+refs.length+' endroit'+(refs.length>1?'s':'')+'. Les appels qui y arrivaient iront vers '+(f=>'« '+(f.t==='vm'?byId('vm',f.id).name:'Raccrocher')+' »')(repli(SV,t,ED.id))+'.':'Rien n’y est relié, la suppression est sans conséquence.',
         delL:t==='user'?'Retirer l’utilisateur':'Supprimer'};}
     const dupE=(t,id)=>{const x=byId(t,id);if(!x)return;const c=J(x);c.id=nid(t);c.name=x.name+' (copie)';if(t==='grp')c.ext=freeExt(N0.grp);if(t==='files')c.ext=freeExt(N0.files);if(t==='svi')c.ext=freeExt(N0.svi);if(t==='vm'){c.ext=c.ext+'1';c.kind='grp';}
       put(D=>{D[t].push(c);});mark('e:'+c.id);env.log('Dupliqué : '+NAMES[t]+' '+x.name,CID);env.say('Copie créée : '+c.name);return c.id;};
