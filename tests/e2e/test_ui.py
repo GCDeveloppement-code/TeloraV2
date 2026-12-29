@@ -200,6 +200,17 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Tout annuler').click(); pg.get_by_role('button', name='Oui, tout annuler').click(); pg.wait_for_timeout(1200)
     check(pg.locator('.pbar').count() == 0, 'brouillon abandonné après l’annulation')
 
+    # Supprimer un groupe relié : ses appels vont à la messagerie générale, quel que soit son identifiant dans Wazo.
+    sub('Plan d’appel', 'Groupes'); pg.locator('.lrow', has_text='Accueil').first.click(); pg.wait_for_timeout(600)
+    pg.locator('.lped').get_by_role('button', name='Supprimer').click(); pg.wait_for_timeout(300)
+    check('iront vers « Messagerie générale »' in pg.locator('.delc').inner_text(), 'supprimer un groupe : la vraie destination est annoncée')
+    shot('groupe_suppression')
+    pg.locator('.delc .btn.dang').click(); pg.wait_for_timeout(700)
+    pg.get_by_role('button', name='Voir les changements').click(); pg.wait_for_timeout(500)
+    diff = ' '.join(pg.locator('.pzr').all_inner_texts())
+    check('Messagerie générale' in diff and 'Raccrocher' not in diff, f'les appels du groupe supprimé vont à la messagerie générale ({diff[:200]!r})')
+    pg.get_by_role('button', name='Tout annuler').click(); pg.get_by_role('button', name='Oui, tout annuler').click(); pg.wait_for_timeout(1200)
+
     # ===== Navigation rangée et badges Brouillon / Immédiat =====
     def subs(g):
         pg.locator('.rail .mi', has_text=g).click(); pg.wait_for_timeout(400)

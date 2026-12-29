@@ -31,6 +31,7 @@ function fakePortal({ clients, published }) {
   for (const t of Object.keys(T)) db[t] = table(t);
   // Messages vocaux et fermeture : mêmes signatures que ConfigService.
   const boxes = { 7: [], 8: [{ id: 'm1', folder: '1', from: '0241556677', at: new Date(Date.now() - 3600_000).toISOString(), duration: 24 }, { id: 'm2', folder: '1', from: 'M. Durand 0612345678', at: new Date(Date.now() - 90_000_000).toISOString(), duration: 61 }] };
+  boxes[20] = boxes[8]; // messagerie générale du parcours navigateur
   const calls = [];
   const cfg = {
     calls, boxes,
