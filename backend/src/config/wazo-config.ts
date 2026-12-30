@@ -87,6 +87,16 @@ export function toDest(d: any, ctx: Ctx): Dest | null {
   return { t: 'raw', label: `Destination Wazo « ${d.type} »`, raw: d };
 }
 
+// Wazo joue l'accueil (greeting) une fois, puis le menu à chaque essai. Une seule
+// annonce dans Telora : elle va dans le menu, pour être rejouée après une erreur.
+// Un accueil et un menu différents, réglés dans Wazo, restent séparés.
+const SILENCE = 'silence/1';
+export function sviSounds(cur: { greeting_sound?: string | null; menu_sound?: string | null }, path: string | undefined, had: boolean) {
+  const { greeting_sound: g, menu_sound: m } = cur;
+  if (!path) return had ? { greeting_sound: null, menu_sound: SILENCE } : { greeting_sound: g ?? null, menu_sound: m || SILENCE };
+  if (g && m && m !== g && m !== SILENCE) return { greeting_sound: path, menu_sound: m };
+  return { greeting_sound: null, menu_sound: path };
+}
 export function fromDest(d: Dest | null | undefined, ctx: Ctx, ids: Map<string, string>): any {
   if (!d) return { type: 'none' };
   const real = (id?: string) => (id && ids.get(id)) || id || '';
@@ -168,8 +178,8 @@ export async function readConfig(w: WazoService, client: { wazoTenantUuid: strin
       pos: opt.get('announce-position') === 'yes', moh: full.music_on_hold ? ctx.mohByName.get(full.music_on_hold) ?? '' : '',
       agents: memberUuids(full), over: toDest(fb?.noanswer_destination, ctx) };
   }));
-  const svi: Ivr[] = ivrs.map((i) => { ctx.raw.ivr.set(`i${i.id}`, i); return { id: `i${i.id}`, name: i.name, ext: '', greet: i.greeting_sound ? ctx.sndByPath.get(i.greeting_sound) ?? '' : '',
-    keys: (i.choices ?? []).map((c: any) => ({ k: c.exten, d: toDest(c.destination, ctx) })), timeout: toDest(i.timeout_destination, ctx), invalid: toDest(i.invalid_destination, ctx) }; });
+  const svi: Ivr[] = ivrs.map((i) => { ctx.raw.ivr.set(`i${i.id}`, i); return { id: `i${i.id}`, name: i.name, ext: '', greet: ctx.sndByPath.get(i.greeting_sound || i.menu_sound) ?? '',
+    keys: (i.choices ?? []).map((c: any) => ({ k: c.exten, d: toDest(c.destination, ctx) })), timeout: toDest(i.timeout_destination, ctx), invalid: toDest(i.invalid_destination, ctx) ?? toDest(i.abort_destination, ctx) }; });
   const vm: Vm[] = vms.map((v) => { ctx.raw.vms.set(`v${v.id}`, v); const us = (v.users ?? []).map((u: any) => u.uuid);
     const perso = us.length === 1 && !(meta.vmOwners ?? {})[`v${v.id}`];
     return { id: `v${v.id}`, name: v.name, kind: perso ? 'perso' : 'grp', ext: v.number, owners: perso ? us : meta.vmOwners?.[`v${v.id}`] ?? us, mail: !!v.email, email: v.email ?? '', greet: meta.vmGreet?.[`v${v.id}`] ?? '',
@@ -346,8 +356,8 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const o = isTemp(i.id) ? null : byId(P.svi, i.id);
     if (!o || !same({ ...o, ext: 0 }, { ...i, ext: 0 })) steps.push({ l: `SVI ${i.name}`, run: async () => {
       const id = (ids.get(i.id) ?? i.id).slice(1); const cur = await w.get<any>(`/confd/1.1/ivr/${id}`, t);
-      await w.put(`/confd/1.1/ivr/${id}`, { ...cur, name: i.name, greeting_sound: i.greet ? ctx.sndPath.get(i.greet) ?? null : null, menu_sound: cur.menu_sound || ctx.sndPath.get(i.greet) || 'silence/1',
-        choices: i.keys.filter((k) => k.d).map((k) => ({ exten: k.k, destination: F(k.d) })), timeout_destination: F(i.timeout), invalid_destination: F(i.invalid) }, t); } });
+      await w.put(`/confd/1.1/ivr/${id}`, { ...cur, name: i.name, ...sviSounds(cur, ctx.sndPath.get(i.greet), !!o?.greet),
+        choices: i.keys.filter((k) => k.d).map((k) => ({ exten: k.k, destination: F(k.d) })), timeout_destination: F(i.timeout), invalid_destination: null, abort_destination: i.invalid ? F(i.invalid) : null }, t); } });
   }
   // 6. Utilisateurs : nom, poste, renvoi
   for (const [k, o] of Object.entries(D.uo)) {

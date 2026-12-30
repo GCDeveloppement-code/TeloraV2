@@ -31,6 +31,8 @@ Vérifiées dans les sources de Wazo (wazo-asterisk-config, wazo-agid, wazo-conf
 - **Ne pas déranger** : aucun renvoi n'est suivi ; l'appel va sur la messagerie personnelle s'il y en a une.
 - **Poste hors ligne** : le renvoi « sans réponse » ne joue pas, seule la destination « injoignable »
   compte. Telora ne règle pas cette dernière.
+- **SVI** : l'annonce est rejouée après une touche sans suite ; au troisième essai, l'appel suit
+  « Après 3 erreurs de saisie » (`abort_destination` : `invalid_destination` partirait dès la première).
 - **Groupe et file** : les lignes des membres sonnent directement. Leurs renvois sont ignorés, et un
   membre en Ne pas déranger n'est pas appelé.
 - **Messagerie personnelle** : celle de la première personne appelée prend l'appel en fin de

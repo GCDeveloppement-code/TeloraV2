@@ -226,7 +226,7 @@ class Path {
     const x = item(this.C, 'svi', id); if (!x) return this.dead(node, 'Le SVI n’existe plus');
     const k = this.keys[this.ki++], hit = k ? x.keys.find((y: any) => y.k === k && y.d) : null;
     if (!k && !this.wants) this.wants = id;
-    this.add({ node, l: `SVI ${x.name} : ${!k ? 'rien n’est tapé' : hit ? `touche ${k}` : `touche ${k} sans suite`}`, s: k && !hit ? 'warn' : 'info' });
+    this.add({ node, l: `SVI ${x.name} : ${!k ? 'rien n’est tapé' : hit ? `touche ${k}` : `touche ${k} sans suite, trois fois`}`, s: k && !hit ? 'warn' : 'info' });
     this.mark(`SVI ${x.name}`, node);
     const d = !k ? x.timeout : hit ? hit.d : x.invalid;
     if (!d) return this.dead(node, 'Le menu est rejoué, puis l’appel se termine', { tab: 'svi', id, l: 'Voir le SVI' });

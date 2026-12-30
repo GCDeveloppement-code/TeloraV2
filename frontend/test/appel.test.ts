@@ -97,7 +97,7 @@ test('un numéro direct garde l’horaire réglé dans Wazo tant que sa destinat
 test('SVI : une suite par touche', () => {
   const C = cfg(); C.nums[1].d = { t: 'svi', id: 'i1' }; const b = branches(C, 'n:n2', TUE);
   assert.deepEqual(b.map((x) => x.keys), ['', '1', '2']); assert.deepEqual(b[2].w.rings, ['c']);
-  assert.match(ls(walk(C, 'n:n2', TUE, { keys: '9' })), /touche 9 sans suite/);
+  assert.match(ls(walk(C, 'n:n2', TUE, { keys: '9' })), /touche 9 sans suite, trois fois/);
 });
 test('numéros d’une personne : ce qui se passe maintenant', () => {
   const C = cfg(), v = (l: Live, a = TUE) => numbersOf(C, 'b', a, l).map((x) => `${x.id} ${x.s} ${x.l}`);
