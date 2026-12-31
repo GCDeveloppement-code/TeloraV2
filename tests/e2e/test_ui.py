@@ -259,6 +259,19 @@ with sync_playwright() as p:
     check('Messagerie générale' in diff and 'Raccrocher' not in diff, f'les appels du groupe supprimé vont à la messagerie générale ({diff[:200]!r})')
     pg.get_by_role('button', name='Tout annuler').click(); pg.get_by_role('button', name='Oui, tout annuler').click(); pg.wait_for_timeout(1200)
 
+    # Branche « Fermé » sans destination : signalée avant de publier, et le clic ouvre son réglage.
+    empty = '''async () => { const u = location.pathname.replace('/clients/', '/api/clients/'), c = await (await fetch(u + '/config')).json();
+      const D = c.published; D.plan.closed = null; return (await fetch(u + '/draft', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: D }) })).status; }'''
+    check(pg.evaluate(empty) == 200, 'brouillon sans destination quand c’est fermé'); pg.reload(); pg.wait_for_selector('.pbar'); pg.wait_for_timeout(900)
+    pg.get_by_role('button', name='Voir les changements').click(); pg.wait_for_timeout(500)
+    hole = pg.locator('.pbq', has_text='branche « Fermé »')
+    check(hole.count() >= 1 and pg.locator('.pbq', has_text='branche « Ouvert »').count() == 0, 'branche « Fermé » vide signalée avant de publier')
+    shot('plan_branche_vide'); hole.last.click(); pg.wait_for_timeout(1200)
+    check(pg.locator('#ied-slot [role=tab][aria-selected=true]', has_text='Fermé').count() == 1, 'le clic ouvre le réglage de la branche « Fermé »')
+    shot('plan_branche_vide_reglage')
+    check(pg.get_by_role('button', name='Masquer').count() == 0, 'la liste des changements ne cache pas le réglage')
+    pg.get_by_role('button', name='Tout annuler').click(); pg.get_by_role('button', name='Oui, tout annuler').click(); pg.wait_for_timeout(1200)
+
     # ===== Navigation rangée et badges Brouillon / Immédiat =====
     def subs(g):
         pg.locator('.rail .mi', has_text=g).click(); pg.wait_for_timeout(400)
