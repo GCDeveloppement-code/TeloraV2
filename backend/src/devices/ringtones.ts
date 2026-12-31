@@ -7,6 +7,8 @@ export const TELORA_RINGS: [string, string][] = [
   [DEFAULT_RING, 'Onde (Telora)'],
   ['Telora-Bureau.wav', 'Bureau (Telora)'], ['Telora-Accueil.wav', 'Accueil (Telora)'], ['Telora-Ligne.wav', 'Ligne (Telora)'],
   ['Telora-Standard.wav', 'Standard (Telora)'], ['Telora-Direct.wav', 'Direct (Telora)'], ['Telora-Appel-doux.wav', 'Appel doux (Telora)'],
+  ['Telora-Atelier.wav', 'Atelier (Telora)'], ['Telora-Rivage.wav', 'Rivage (Telora)'], ['Telora-Tempo.wav', 'Tempo (Telora)'], ['Telora-Cap.wav', 'Cap (Telora)'],
+  ['Telora-Lanterne.wav', 'Lanterne (Telora)'], ['Telora-Salon.wav', 'Salon (Telora)'], ['Telora-Escale.wav', 'Escale (Telora)'],
   ['Telora-Plume.wav', 'Plume (Telora)'], ['Telora-Horizon.wav', 'Horizon (Telora)'], ['Telora-Souffle.wav', 'Souffle (Telora)'],
 ];
 const FILES = new Set(TELORA_RINGS.map(([f]) => f));
