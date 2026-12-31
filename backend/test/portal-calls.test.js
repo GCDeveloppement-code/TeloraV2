@@ -21,13 +21,13 @@ const LINES = [{ num: '02 41 00 00 01', type: 'Principal', direct: false }, { nu
 
 test('périodes : heure de Paris, durées égales, même jour de la semaine', () => {
   const now = Date.parse('2026-12-24T14:30:00Z'), at = (r) => [r.from, r.to, r.prevFrom, r.prevTo].map((x) => new Date(x).toISOString());
-  assert.deepEqual(at(M.rangeOf('today', now)), ['2026-12-23T23:00:00.000Z', '2026-12-24T14:30:00.000Z', '2026-12-16T23:00:00.000Z', '2026-12-17T14:30:00.000Z']);
-  assert.deepEqual(at(M.rangeOf('yesterday', now)), ['2026-12-22T23:00:00.000Z', '2026-12-23T23:00:00.000Z', '2026-12-15T23:00:00.000Z', '2026-12-16T23:00:00.000Z']);
+  assert.deepEqual(at(M.rangeOf({ period: 'today' }, now)), ['2026-12-23T23:00:00.000Z', '2026-12-24T14:30:00.000Z', '2026-12-16T23:00:00.000Z', '2026-12-17T14:30:00.000Z']);
+  assert.deepEqual(at(M.rangeOf({ period: 'yesterday' }, now)), ['2026-12-22T23:00:00.000Z', '2026-12-23T23:00:00.000Z', '2026-12-15T23:00:00.000Z', '2026-12-16T23:00:00.000Z']);
   // Changement d'heure du 25 octobre 2026 dans la période : les bornes restent à minuit, heure de Paris.
-  const r = M.rangeOf('7d', Date.parse('2026-10-28T09:00:00Z'));
+  const r = M.rangeOf({ period: '7d' }, Date.parse('2026-10-28T09:00:00Z'));
   assert.deepEqual(at(r), ['2026-10-21T22:00:00.000Z', '2026-10-28T09:00:00.000Z', '2026-10-14T22:00:00.000Z', '2026-10-21T08:00:00.000Z']);
   assert.equal(M.series([], r).items.length, 7);
-  for (const p of M.PERIODS) { const x = M.rangeOf(p, now), s = M.series(M.toCalls([cdr(new Date(x.from).toISOString()), cdr(new Date(x.to - 1000).toISOString())]), x); assert.equal(s.items.reduce((a, b) => a + b.ok, 0), 2, `${p} : aucun appel perdu aux bornes`); }
+  for (const p of M.PERIODS) { const x = M.rangeOf({ period: p }, now), s = M.series(M.toCalls([cdr(new Date(x.from).toISOString()), cdr(new Date(x.to - 1000).toISOString())]), x); assert.equal(s.items.reduce((a, b) => a + b.ok, 0), 2, `${p} : aucun appel perdu aux bornes`); }
 });
 
 test('chiffres : décroché, messagerie, manqué, attente, appels en même temps', () => {
@@ -92,33 +92,74 @@ function svc(byTenant, over = {}) {
   return { asked, logs, calls, portal: new PortalService({}, { log: async (e) => logs.push(e) }, { get: async () => ({ published }) }, null, ops, calls) };
 }
 const ctx = (c = 'cA', perms = {}) => ({ client: { id: c, wazoTenantUuid: `t-${c}` }, perms: { ...ALL_PERMS, ...perms }, user: { id: `client:${c}`, name: 'X (espace client)' }, ip: '1.2.3.4' });
+const text = async (it) => { let s = ''; for await (const x of await it) s += x; return s; };
 const ago = (min, o) => cdr(new Date(Date.now() - min * 60_000).toISOString(), o);
 
 test('service : chaque client ne lit que son journal, une seule fois par minute', async () => {
   const x = svc({ 't-cA': [ago(60), ago(1440 * 30, {})], 't-cB': [ago(60, { num: '0699999999' }), ago(70)] });
-  const [a, b] = await Promise.all([x.portal.calls(ctx('cA'), '7d', {}, 0), x.portal.calls(ctx('cB'), '7d', {}, 0)]);
+  const [a, b] = await Promise.all([x.portal.calls(ctx('cA'), { period: '7d' }, {}, 0), x.portal.calls(ctx('cB'), { period: '7d' }, {}, 0)]);
   assert.deepEqual([a.total, b.total], [1, 2]);
-  const n = x.asked.length; await x.portal.missed(ctx('cA')); await x.portal.calls(ctx('cA'), '7d', { kind: 'no' }, 0); assert.equal(x.asked.length, n);
-  const s = await x.portal.stats(ctx('cA'), '7d');
+  const n = x.asked.length; await x.portal.missed(ctx('cA')); await x.portal.calls(ctx('cA'), { period: '7d' }, { kind: 'no' }, 0); assert.equal(x.asked.length, n);
+  const s = await x.portal.stats(ctx('cA'), { period: '7d' });
   assert.equal(s.now.received, 1); assert.deepEqual(s.before && s.before.received, 0);
   assert.equal(s.people, null); assert.doesNotMatch(JSON.stringify([a, s]), /Accueil|Morin/);
   assert.deepEqual(s.queues.map((q) => q.name), ['Rendez-vous'], 'une file inconnue de la configuration n’est pas montrée');
-  assert.deepEqual((await x.portal.stats(ctx('cA', { people: true }), '7d')).people.map((p) => [p.name, p.answered]), [['Accueil', 1], ['Dr Morin', 0]]);
+  assert.deepEqual((await x.portal.stats(ctx('cA', { people: true }), { period: '7d' })).people.map((p) => [p.name, p.answered]), [['Accueil', 1], ['Dr Morin', 0]]);
   assert.deepEqual(await x.portal.live(ctx('cA')), { total: 2, ringing: 1 });
 });
 
 test('service : pas de comparaison quand le journal est plus récent que la période précédente', async () => {
-  const s = await svc({ 't-cA': [ago(60), ago(1440 * 9)] }, { noQueues: true }).portal.stats(ctx(), '7d');
+  const s = await svc({ 't-cA': [ago(60), ago(1440 * 9)] }, { noQueues: true }).portal.stats(ctx(), { period: '7d' });
   assert.equal(s.before, null); assert.equal(s.queues, null, 'files illisibles : on le dit, on n’affiche pas zéro');
-  assert.deepEqual((await svc({}, { files: [] }).portal.stats(ctx(), '7d')).queues, []);
+  assert.deepEqual((await svc({}, { files: [] }).portal.stats(ctx(), { period: '7d' })).queues, []);
 });
 
 test('service : grand journal lu en entier, trop grand refusé, export tracé', async () => {
   const many = Array.from({ length: 2500 }, (_, i) => ago(10 + i * 3)), x = svc({ 't-cA': many });
-  assert.equal((await x.portal.calls(ctx(), '7d', {}, 0)).total, 2500);
-  assert.equal((await x.portal.calls(ctx(), '7d', {}, 49)).rows.length, 50);
-  const csv = await x.portal.exportCalls(ctx(), '7d', {}); assert.equal(csv.trim().split('\r\n').length, 2501);
+  assert.equal((await x.portal.calls(ctx(), { period: '7d' }, {}, 0)).total, 2500);
+  assert.equal((await x.portal.calls(ctx(), { period: '7d' }, {}, 49)).rows.length, 50);
+  const csv = await text(x.portal.exportCalls(ctx(), { period: '7d' }, {})); assert.equal(csv.trim().split('\r\n').length, 2501);
   assert.deepEqual([x.logs[0].action, x.logs[0].target, x.logs[0].clientId], ['Journal d’appels exporté', '2500 appels, 7 jours', 'cA']);
   const big = svc({}); big.calls.current = async () => { throw new TooMany(); };
-  await assert.rejects(big.portal.stats(ctx(), '13w'), (e) => e.getStatus() === 400 && /plus courte/.test(e.message));
+  await assert.rejects(big.portal.stats(ctx(), { period: '13w' }), (e) => e.getStatus() === 400 && /plus courte/.test(e.message));
+});
+
+test('jours choisis : bornes à Paris, comparaison en semaines entières, tranche horaire', () => {
+  const now = Date.parse('2026-12-24T14:30:00Z'), at = (r) => [r.from, r.to, r.prevFrom, r.prevTo].map((x) => new Date(x).toISOString());
+  const r = M.rangeOf({ period: 'custom', from: '2026-12-01', to: '2026-12-10' }, now);
+  assert.deepEqual(at(r), ['2026-11-30T23:00:00.000Z', '2026-12-10T23:00:00.000Z', '2026-11-16T23:00:00.000Z', '2026-11-26T23:00:00.000Z']);
+  assert.deepEqual([r.days, r.versus], [10, 'à la même période, 2 semaines avant']);
+  assert.equal(at(M.rangeOf({ period: 'custom', from: '2026-12-24', to: '2027-01-05' }, now))[1], '2026-12-24T14:30:00.000Z', 'jamais au-delà de maintenant');
+  const since = M.rangeOf({ period: 'custom', from: '2020-01-01', to: '2026-12-10' }, now, Date.parse('2026-12-05T10:00:00Z')); assert.equal(since.days, 6, 'on part du premier appel du journal');
+  const s = M.series([], M.rangeOf({ period: 'custom', from: '2026-10-01', to: '2026-12-10' }, now)); assert.deepEqual([s.unit, s.items.at(-1).to], ['week', '2026-12-10']);
+  for (const [from, to] of [['2026-12-10', '2026-12-01'], ['2027-01-01', '2027-01-02'], [undefined, undefined]]) assert.throws(() => M.rangeOf({ period: 'custom', from, to }, now), M.BadSpan);
+  assert.throws(() => M.hoursOf({ period: '7d', h1: '12:00', h2: '12:00' }), M.BadSpan); assert.equal(M.hoursOf({ period: '7d', h1: '00:00', h2: '24:00' }), null);
+  const l = M.toCalls(['2026-12-21T07:59:59Z', '2026-12-21T08:00:00Z', '2026-12-21T11:29:59Z', '2026-12-21T11:30:00Z', '2026-07-21T07:00:00Z'].map((x) => cdr(x)));
+  assert.equal(M.inHours(l, M.hoursOf({ period: '7d', h1: '09:00', h2: '12:30' })).length, 3, '9 h à Paris, été comme hiver, fin exclue');
+  assert.equal(M.spanName({ period: 'custom', from: '2026-12-01', to: '2026-12-10', h1: '09:00', h2: '12:30' }), 'du 01/12/2026 au 10/12/2026, de 09:00 à 12:30');
+});
+
+test('export : découpe sans trou ni doublon, changements d’heure compris', () => {
+  const from = Date.parse('2026-01-01T00:00:00Z'), to = Date.parse('2026-12-24T14:30:00Z');
+  for (const [a, b] of [[from, to], [to - 1000, to], [to - 86400_000, to]]) { const s = M.slices(a, b); assert.equal(s[0][1], b); assert.equal(s.at(-1)[0], a); s.forEach(([x, y], i) => { assert.ok(x < y && y - x <= 32 * 86400_000); if (i) assert.equal(y, s[i - 1][0]); }); }
+});
+
+test('service : l’export dépasse la limite de l’écran, suit la tranche horaire, et les files aussi', async () => {
+  const DAYS = 200, all = Array.from({ length: 32_000 }, (_, i) => ago(10 + i * ((DAYS * 1440) / 32_000), { num: `06${String(i).padStart(8, '0')}` })), x = svc({ 't-cA': all });
+  const day = (n) => new Date(Date.now() - n * 86400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }), span = { period: 'custom', from: '2015-01-01', to: day(0) };
+  await assert.rejects(x.portal.calls(ctx(), span, {}, 0), (e) => /plus courte/.test(e.message));
+  const rows = (await text(x.portal.exportCalls(ctx(), span, {}))).trim().split('\r\n'); assert.equal(rows.length, 32_001); assert.equal(new Set(rows).size, 32_001);
+  const nums = rows.slice(1).map((r) => r.split(';')[4]); assert.deepEqual(nums, [...nums].sort(), 'du plus récent au plus ancien'); assert.match(x.logs[0].target, /^32000 appels, du 01\/01\/2015/);
+  const am = (await text(x.portal.exportCalls(ctx(), { ...span, h1: '09:00', h2: '12:30' }, {}))).trim().split('\r\n').slice(1); assert.ok(am.length > 1000 && am.every((r) => r.slice(11, 16) >= '09:00' && r.slice(11, 16) < '12:30'));
+  await x.portal.stats(ctx(), { period: '7d', h1: '09:00', h2: '12:30' }); assert.match(x.asked.map((a) => a[0]).find((p) => p.includes('/queues/')), /day_start_time=09:00&day_end_time=12:59$/);
+  assert.equal((await text(svc({}).portal.exportCalls(ctx(), span, {}))).trim().split('\r\n').length, 1, 'aucun appel : les titres seuls');
+  await assert.rejects(x.portal.exportCalls(ctx(), { period: 'custom', from: '2026-02-02', to: '2026-02-01' }, {}), (e) => e.getStatus() === 400);
+});
+
+test('export : un mois trop rempli est coupé en deux, une panne en route est signalée et tracée', async () => {
+  const x = svc({}); let n = 0;
+  x.calls.read = async (t, a, b) => { n++; if (b - a > 10 * 86400_000) throw new TooMany(); return []; };
+  await text(x.portal.exportCalls(ctx(), { period: '30d' }, {})); assert.ok(n > 3);
+  const y = svc({}); let k = 0; y.calls.first = async () => 0; y.calls.read = async () => { if (k++) throw new Error('panne'); return M.toCalls([ago(5)]); };
+  await assert.rejects(text(y.portal.exportCalls(ctx(), { period: '13w' }, {})), /panne/); assert.match(y.logs[0].target, /^1 appel, 13 semaines \(interrompu\)$/);
 });

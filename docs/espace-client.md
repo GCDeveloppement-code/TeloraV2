@@ -26,7 +26,7 @@ c'est aussi la marche à suivre quand le client les a perdus.
 | Permission | Ce que le client voit ou fait |
 | --- | --- |
 | Chiffres des appels | Vue d'ensemble, Numéros et files, appels en cours |
-| Journal et export des appels | liste filtrable, export CSV (tracé dans l'historique) |
+| Journal et export des appels | liste filtrable, export CSV sans limite de nombre (tracé dans l'historique) |
 | Appels à rappeler | appels sans réponse des 7 derniers jours, pas encore rappelés |
 | Noms et chiffres par salarié | page Équipe, noms dans le journal. **Coupée par défaut** : ce sont des données personnelles. Sans elle, les lignes directes sont regroupées |
 | Fermer et rouvrir | fermer jusqu'au lendemain, rouvrir |
@@ -80,16 +80,22 @@ Ils sont calculés à partir du journal d'appels de Wazo (call-logd), à l'heure
 - **Décrochés** : une personne a répondu. **Messagerie** : le répondeur a pris l'appel.
   **Manqués** : tout le reste.
 - **Attente** : du début de l'appel au décroché, annonces comprises.
+- **Dates choisies** : « Choisir les dates » prend n'importe quels jours déjà passés et, au
+  besoin, une tranche horaire appliquée à chaque jour. Le choix vaut pour toutes les pages
+  et pour les exports. La comparaison recule alors d'un nombre entier de semaines.
 - **Comparaison** : même durée, arrêtée à la même heure. Aujourd'hui et hier se
   comparent au même jour de la semaine d'avant. Rien n'est affiché si le journal ne
   remonte pas assez loin.
-- **Files d'attente** : statistiques de Wazo, qu'il recalcule toutes les 6 heures.
+- **Files d'attente** : statistiques de Wazo, qu'il recalcule toutes les 6 heures. Il les
+  compte par heure entière : 9 h à 12 h 30 donne 9 h à 13 h pour les files seulement.
 
 Ne sont pas affichés, faute de donnée fiable : les chiffres par groupe et par site, les
 appels hors horaires, la « qualité de service » de Wazo.
 
 Le journal est lu par pages de 1 000, gardé 60 secondes en mémoire par client et par
-période. Au-delà de 30 000 appels, la page demande une période plus courte.
+période. Au-delà de 30 000 appels, la page demande une période plus courte. L'export, lui,
+n'a pas de plafond : il lit le journal mois par mois et écrit le fichier au fil de l'eau.
+Il ne remonte pas plus loin que ce que Wazo a gardé.
 
 ## Protection
 

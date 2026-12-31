@@ -8,7 +8,7 @@
 .pbl{max-height:min(60vh,560px)}
 /* Téléphone : colonnes de présence l'une sous l'autre, menu horizontal qui montre qu'il défile. */
 @media (max-width:640px){
-  .prc,.pz-main.open .prc{grid-template-columns:minmax(0,1fr)}
+  .prc{grid-template-columns:minmax(0,1fr)}
   .rail{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent);scroll-snap-type:x proximity}
   .rail .mi{scroll-snap-align:center}
 }

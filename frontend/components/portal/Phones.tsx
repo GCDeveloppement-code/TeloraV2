@@ -3,7 +3,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Moon, Play, Plus, Smartphone, Square, Trash2 } from '@/components/icons';
 import { api } from '@/lib/api';
-import { Card, Say, useBlock } from './parts';
+import { Card, Find, Say, hit, useBlock } from './parts';
 
 type Phone = { id: string; who: { name: string; ext: string }[]; kind: 'fixe' | 'sansfil' | 'autre'; model: string; ring: string; wall: string | null; pending: boolean };
 type Data = { phones: Phone[]; rings: { id: string; label: string }[]; walls: { id: string; label: string }[]; own: string[]; night: boolean };
@@ -51,9 +51,9 @@ export function Phones() {
   const play = usePlay();
   const open = (p: Phone | 'all') => { play.stop(); setEdit(p); };
   const fixed = data?.phones.filter((p) => p.kind === 'fixe') ?? [];
-  const list = data?.phones.filter((p) => `${names(p)} ${p.who.map((w) => w.ext).join(' ')} ${p.model}`.toLowerCase().includes(q.trim().toLowerCase())) ?? [];
+  const list = data?.phones.filter((p) => hit(q, names(p), ...p.who.map((w) => w.ext), p.model)) ?? [];
   return <Card title="Sonnerie et fond d’écran" right={fixed.length > 1 && <button type="button" className="btn" onClick={() => open('all')}><Smartphone size={15} />Changer sur tous</button>}>{wait ?? <>
-    {data!.phones.length > 8 && <label className="esp-f"><span>Chercher un téléphone</span><input className="in" type="search" value={q} onChange={(e) => setQ(e.target.value)} /></label>}
+    {data!.phones.length > 8 && <Find label="Chercher un téléphone" value={q} onChange={setQ} />}
     <ul className="esp-l esp-scr">{list.map((p) => <li key={p.id}><div className="esp-row esp-ph">
       <Screen wall={p.wall} />
       <span className="esp-who"><b>{names(p)}{p.pending && <span className="esp-tag">Appliqué cette nuit</span>}</b><small>{p.who.map((w) => w.ext).join(', ')} · {p.model}</small>

@@ -1,7 +1,9 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { Body, Controller, Delete, Get, Header, HttpCode, Logger, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
-import { ArrayUnique, IsArray, IsBoolean, IsDefined, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayUnique, IsArray, IsBoolean, IsDefined, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import type { Request, Response } from 'express';
 import { CurrentUser, PreMfa, Public } from '../auth/decorators';
 import type { AuthUser } from '../auth/auth.types';
@@ -9,7 +11,7 @@ import { ICOS, SKINS } from '../auth/dto';
 import { WALL_MAX } from '../devices/wallpapers';
 import { HOUR, num } from '../settings/store';
 import { BLOCKS, LOGO_MAX, type Block } from './look';
-import { PERIODS, type Kind, type Period } from './metrics';
+import { PERIODS, type Kind, type Period, type Span } from './metrics';
 import { Portal, PortalGuard } from './portal.guard';
 import { PortalAccessService } from './portal-access.service';
 import { PortalService } from './portal.service';
@@ -41,7 +43,14 @@ class PhoneDto {
   @IsIn(['now', 'night']) apply: 'now' | 'night';
 }
 class WallDto { @IsString() @MaxLength(WALL_MAX * 1.4) jpg: string; }
-class PeriodDto { @IsIn(PERIODS) period: Period; }
+const DATE = /^\d{4}-\d{2}-\d{2}$/, HALF = /^(?:(?:[01]\d|2[0-3]):[03]0|24:00)$/;
+class PeriodDto implements Span {
+  @IsIn([...PERIODS, 'custom']) period: Period;
+  @ValidateIf((o) => o.period === 'custom') @Matches(DATE, { message: 'Indiquez une date' }) from?: string;
+  @ValidateIf((o) => o.period === 'custom') @Matches(DATE, { message: 'Indiquez une date' }) to?: string;
+  @IsOptional() @Matches(HALF, { message: 'Heure incorrecte' }) h1?: string;
+  @IsOptional() @Matches(HALF, { message: 'Heure incorrecte' }) h2?: string;
+}
 class LogDto extends PeriodDto {
   @IsOptional() @IsIn(['in', 'out']) dir?: 'in' | 'out';
   @IsOptional() @IsIn(['ok', 'vm', 'no']) kind?: Kind;
@@ -125,14 +134,15 @@ export class PortalController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('walls') @HttpCode(200) addWall(@Portal() p: PortalCtx, @Body() b: WallDto) { return this.portal.addWall(p, b.jpg); }
   @Delete('walls/:id') removeWall(@Portal() p: PortalCtx, @Param('id') id: string) { return this.portal.removeWall(p, id); }
   @Get('missed') @Header('Cache-Control', 'no-store') missed(@Portal() p: PortalCtx) { return this.portal.missed(p); }
-  @Throttle({ default: { limit: 40, ttl: 60_000 } }) @Get('stats') @Header('Cache-Control', 'no-store') stats(@Portal() p: PortalCtx, @Query() q: PeriodDto) { return this.portal.stats(p, q.period); }
+  @Throttle({ default: { limit: 40, ttl: 60_000 } }) @Get('stats') @Header('Cache-Control', 'no-store') stats(@Portal() p: PortalCtx, @Query() q: PeriodDto) { return this.portal.stats(p, q); }
   @Get('live') @Header('Cache-Control', 'no-store') live(@Portal() p: PortalCtx) { return this.portal.live(p); }
-  @Throttle({ default: { limit: 90, ttl: 60_000 } }) @Get('log') @Header('Cache-Control', 'no-store') logPage(@Portal() p: PortalCtx, @Query() q: LogPageDto) { return this.portal.calls(p, q.period, q, q.page ?? 0); }
+  @Throttle({ default: { limit: 90, ttl: 60_000 } }) @Get('log') @Header('Cache-Control', 'no-store') logPage(@Portal() p: PortalCtx, @Query() q: LogPageDto) { return this.portal.calls(p, q, q, q.page ?? 0); }
   @Throttle({ default: { limit: 6, ttl: 60_000 } }) @Get('log/export')
   async logExport(@Portal() p: PortalCtx, @Query() q: LogDto, @Res() res: Response) {
-    const csv = await this.portal.exportCalls(p, q.period, q);
+    const csv = await this.portal.exportCalls(p, q, q);
     res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="appels.csv"' });
-    res.send(csv);
+    // Coupure en route : la réponse est fermée sans fin propre, le navigateur signale l'échec.
+    await pipeline(Readable.from(csv), res).catch((e) => new Logger('Espace client').warn(`Export interrompu : ${e.message}`));
   }
 }
 

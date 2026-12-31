@@ -12,7 +12,7 @@
 .app.app.app .lped .seg button{flex:1 0 auto;padding:0 13px}
 
 /* Petits textes remontés à 12 px. */
-.app.app.app :is(.mode,.beta,.hzw,.rsk-gc,.sb-tag,.bdx-sip,.pz-n,.edst,.lph .edst,.pk,.addl .pk,.rg,.pwz,.hzst,.bc .bh,.bc .bv,.chip.add,.refr>.chip,.pst-sum>.chip,.chip.pst-brand,.car .mono,.car b.mono,.pcy-dv small,.pcy-ci small,.wrul2 span,.cmdb kbd){font-size:12px}
+.app.app.app :is(.mode,.beta,.hzw,.rsk-gc,.sb-tag,.bdx-sip,.edst,.lph .edst,.pk,.addl .pk,.rg,.pwz,.hzst,.bc .bh,.bc .bv,.chip.add,.refr>.chip,.pst-sum>.chip,.chip.pst-brand,.car .mono,.car b.mono,.pcy-dv small,.pcy-ci small,.wrul2 span,.cmdb kbd){font-size:12px}
 .app.app.app :is(.ul-l small,.dct small,.dpx small,.fkt small,.pz-t small,.sx-il small,.permN .nt small){font-size:12px}
 
 /* Champ de recherche : un seul contour, celui de la pastille. */
