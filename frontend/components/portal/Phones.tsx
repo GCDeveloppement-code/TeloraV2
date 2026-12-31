@@ -111,7 +111,7 @@ function Editor({ d, phone, fixed, onData, onClose }: { d: Data; phone: Phone | 
         : <p className="mute">{phone ? `L’écran du ${phone.model} n’affiche pas de fond.` : 'Vos téléphones n’affichent pas de fond d’écran.'}</p>}
     </div>
     {err && <p className="esp-err" role="alert">{err}</p>}
-    <div className="esp-pf"><p>{phone ? 'Le téléphone redémarre' : 'Les téléphones redémarrent'} : un appel en cours serait coupé.</p><div className="esp-acts"><button type="button" className="btn" onClick={() => ref.current?.close()}>Annuler</button>
+    <div className="esp-ft"><p>{phone ? 'Le téléphone redémarre' : 'Les téléphones redémarrent'} : un appel en cours serait coupé.</p><div className="esp-acts"><button type="button" className="btn" onClick={() => ref.current?.close()}>Annuler</button>
       {d.night && <button type="button" className="btn" disabled={busy || !dirty} onClick={() => save('night')}><Moon size={15} />Cette nuit</button>}<button type="button" className="btn pri" disabled={busy || !dirty} onClick={() => save('now')}>Maintenant</button></div></div>
   </dialog>;
 }
