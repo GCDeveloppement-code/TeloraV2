@@ -212,6 +212,7 @@ async function portalRoute(req, res, path0, b) {
   if (a === 'close' || a === 'reopen') return run(() => portal[a](p));
   if (a === 'closures') return run(() => (M === 'POST' ? portal.addClosure(p, b) : portal.removeClosure(p, x)));
   if (a === 'forwards') return run(() => (x ? portal.setForward(p, x, b) : portal.forwards(p)));
+  if (a === 'hours') return run(() => (M === 'PUT' ? portal.setHours(p, b.days, b.was) : portal.hours(p)));
   if (a === 'missed') return run(() => portal.missed(p));
   const Q = Object.fromEntries(new URL(`http://x${req.url}`).searchParams);
   if (a === 'stats') return run(() => portal.stats(p, Q.period));

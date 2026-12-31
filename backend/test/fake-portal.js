@@ -32,10 +32,11 @@ function fakePortal({ clients, published }) {
   // Messages vocaux et fermeture : mêmes signatures que ConfigService.
   const boxes = { 7: [], 8: [{ id: 'm1', folder: '1', from: '0241556677', at: new Date(Date.now() - 3600_000).toISOString(), duration: 24 }, { id: 'm2', folder: '1', from: 'M. Durand 0612345678', at: new Date(Date.now() - 90_000_000).toISOString(), duration: 61 }] };
   boxes[20] = boxes[8]; // messagerie générale du parcours navigateur
-  const calls = [];
+  const calls = [], weeks = {};
   const cfg = {
     calls, boxes,
-    get: async (user, id) => { calls.push(['get', user.clientId, id]); return { published: typeof published === 'function' ? published() : published }; },
+    get: async (user, id) => { calls.push(['get', user.clientId, id]); const c = typeof published === 'function' ? published() : published; return { published: weeks[id] ? { ...c, hor: c.hor.map((h) => (h.id === c.plan.hor ? { ...h, days: weeks[id] } : h)) } : c }; },
+    setWeek: async (user, id, week) => { calls.push(['week', user.name, id, week]); weeks[id] = week.map((d) => d.map(([a, b]) => [a / 60, b / 60])); },
     close: async (user, id, until, sound, ip) => {
       if (T.closure.some((c) => c.clientId === id && !c.endedAt)) throw new (require('@nestjs/common').ConflictException)('Le client est déjà fermé');
       calls.push(['close', user.name, id, until]);

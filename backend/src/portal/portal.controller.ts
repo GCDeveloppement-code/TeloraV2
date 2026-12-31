@@ -7,6 +7,7 @@ import { CurrentUser, PreMfa, Public } from '../auth/decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { ICOS, SKINS } from '../auth/dto';
 import { HOUR, num } from '../settings/store';
+import { IsWeek } from './week.dto';
 import { BLOCKS, LOGO_MAX, type Block } from './look';
 import { PERIODS, type Kind, type Period } from './metrics';
 import { Portal, PortalGuard } from './portal.guard';
@@ -23,8 +24,9 @@ class ClosureDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Indiquez une date' }) from: string;
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Indiquez une date' }) to: string;
 }
+class HoursDto { @IsWeek() days: number[][][]; @IsWeek() was: number[][][]; }
 class ForwardDto { @IsIn(['ok', 'fwd', 'dnd']) mode: 'ok' | 'fwd' | 'dnd'; @IsOptional() @IsString() @MaxLength(30) number?: string; }
-class PermsDto { @IsBoolean() stats: boolean; @IsBoolean() log: boolean; @IsBoolean() people: boolean; @IsBoolean() open: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; @IsBoolean() look: boolean; }
+class PermsDto { @IsBoolean() stats: boolean; @IsBoolean() log: boolean; @IsBoolean() people: boolean; @IsBoolean() open: boolean; @IsBoolean() hours: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; @IsBoolean() look: boolean; }
 class LookDto {
   @IsIn(SKINS) skin: string;
   @IsIn(ICOS) ico: string;
@@ -96,6 +98,8 @@ export class PortalController {
   @Post('reopen') @HttpCode(200) reopen(@Portal() p: PortalCtx) { return this.portal.reopen(p); }
   @Post('closures') @HttpCode(200) add(@Portal() p: PortalCtx, @Body() b: ClosureDto) { return this.portal.addClosure(p, b); }
   @Delete('closures/:id') remove(@Portal() p: PortalCtx, @Param('id', ParseUUIDPipe) id: string) { return this.portal.removeClosure(p, id); }
+  @Get('hours') @Header('Cache-Control', 'no-store') hours(@Portal() p: PortalCtx) { return this.portal.hours(p); }
+  @Throttle({ default: { limit: 20, ttl: 60_000 } }) @Put('hours') setHours(@Portal() p: PortalCtx, @Body() b: HoursDto) { return this.portal.setHours(p, b.days, b.was); }
   @Get('forwards') @Header('Cache-Control', 'no-store') forwards(@Portal() p: PortalCtx) { return this.portal.forwards(p); }
   @Put('forwards/:uuid') setForward(@Portal() p: PortalCtx, @Param('uuid', ParseUUIDPipe) uuid: string, @Body() b: ForwardDto) { return this.portal.setForward(p, uuid, b); }
   @Get('messages') @Header('Cache-Control', 'no-store') messages(@Portal() p: PortalCtx) { return this.portal.messages(p); }
