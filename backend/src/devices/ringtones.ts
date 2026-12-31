@@ -9,6 +9,8 @@ export const TELORA_RINGS: [string, string][] = [
   ['Telora-Standard.wav', 'Standard (Telora)'], ['Telora-Direct.wav', 'Direct (Telora)'], ['Telora-Appel-doux.wav', 'Appel doux (Telora)'],
   ['Telora-Atelier.wav', 'Atelier (Telora)'], ['Telora-Rivage.wav', 'Rivage (Telora)'], ['Telora-Tempo.wav', 'Tempo (Telora)'], ['Telora-Cap.wav', 'Cap (Telora)'],
   ['Telora-Lanterne.wav', 'Lanterne (Telora)'], ['Telora-Salon.wav', 'Salon (Telora)'], ['Telora-Escale.wav', 'Escale (Telora)'],
+  ['Telora-Retro.wav', 'Rétro (Telora)'], ['Telora-Discret.wav', 'Discret (Telora)'], ['Telora-Club.wav', 'Club (Telora)'], ['Telora-Neon.wav', 'Néon (Telora)'],
+  ['Telora-Savane.wav', 'Savane (Telora)'], ['Telora-Bistrot.wav', 'Bistrot (Telora)'], ['Telora-Carillon.wav', 'Carillon (Telora)'], ['Telora-Pixel.wav', 'Pixel (Telora)'],
   ['Telora-Plume.wav', 'Plume (Telora)'], ['Telora-Horizon.wav', 'Horizon (Telora)'], ['Telora-Souffle.wav', 'Souffle (Telora)'],
 ];
 const FILES = new Set(TELORA_RINGS.map(([f]) => f));
