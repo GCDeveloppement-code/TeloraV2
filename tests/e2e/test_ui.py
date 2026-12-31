@@ -402,6 +402,7 @@ with sync_playwright() as p:
     check(bv.get_attribute('aria-checked') == 'false' and pg.locator('.pf-l', has_text='Messagerie Accueil').count() == 1, 'pas de boîte personnelle, une boîte partagée')
     bv.click(); pg.wait_for_timeout(600)
     check(pg.locator('.pf-body .vog').count() == 1, 'activer sa boîte montre ses réglages')
+    check(pg.locator('.pf-body').get_by_role('switch', name='Demander le code').get_attribute('aria-checked') == 'false', 'boîte neuve : code non demandé par défaut')
     bv.click(); pg.wait_for_timeout(600)
     pg.locator('.lrow', has_text='Accueil').first.click(); pg.wait_for_timeout(900)
     check(bv.get_attribute('aria-checked') == 'true' and pg.locator('.pf-body').get_by_text('Messages', exact=False).count() >= 1, 'la vraie boîte de l’accueil est reconnue')

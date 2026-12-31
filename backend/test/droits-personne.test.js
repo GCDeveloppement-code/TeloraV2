@@ -78,7 +78,7 @@ async function publish(P, D) {
   const calls = [];
   const w = { get: async (p) => ({ id: 42, name: 'x', number: '101', max_messages: 50, ask_password: true, language: 'fr_FR' }), put: async (p, b) => { calls.push(['PUT', p, b]); }, post: async (p, b) => { calls.push(['POST', p, b]); return { id: 42 }; }, call: async (m, p) => { calls.push([m, p]); } };
   const { steps, ids } = planSteps(w, P, D, ctx, {});
-  for (const s of steps.filter((x) => /essagerie|Boîte/.test(x.l))) await s.run();
+  for (const s of steps.filter((x) => /essagerie|[Bb]oîte/.test(x.l))) await s.run();
   return { calls, ids };
 }
 const box = (o) => ({ id: `vu${U1}`, name: 'Accueil', kind: 'perso', ext: '101', owners: [U1], mail: true, email: '', greet: '', ...o });
@@ -91,6 +91,19 @@ test('messagerie activée : créée pour la personne, réglages envoyés seuleme
   const put = b.calls.find((c) => c[0] === 'PUT');
   assert.equal(put[1], '/confd/1.1/voicemails/42');
   assert.equal(put[2].email, 'accueil@arcades.fr'); assert.equal(put[2].delete_messages, true); assert.equal(put[2].max_messages, 50, 'réglage non touché : valeur de Wazo');
+});
+
+test('boîte neuve : code non demandé, sauf si on l’active ; boîte en place : réglage gardé', async () => {
+  const asked = (r) => r.calls.map((c) => c[2].ask_password);
+  assert.deepEqual(asked(await publish(cfg([]), cfg([box()]))), [false]);
+  assert.deepEqual(asked(await publish(cfg([]), cfg([box({ maxm: 200 })]))), [false, false], 'un autre réglage touché ne réactive pas le code');
+  assert.deepEqual(asked(await publish(cfg([]), cfg([box({ ask: true })]))), [true, true]);
+  const grp = (o) => box({ id: 'new-v-1', kind: 'grp', ext: '8600', ...o });
+  assert.deepEqual(asked(await publish(cfg([]), cfg([grp()]))), [false]);
+  assert.deepEqual(asked(await publish(cfg([]), cfg([grp({ ask: true })]))), [true]);
+  const own = box({ id: 'v7', ask: true });
+  assert.deepEqual((await publish(cfg([own]), cfg([own]))).calls, [], 'rien n’est renvoyé à une boîte en place');
+  assert.deepEqual(asked(await publish(cfg([own]), cfg([{ ...own, maxm: 200 }]))), [true]);
 });
 
 test('messagerie coupée : la boîte de la personne est retirée, pas une autre', async () => {

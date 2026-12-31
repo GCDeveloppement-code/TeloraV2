@@ -29,7 +29,7 @@ Utilisateurs, Numéros, Plan d'appel et Horaires envoient à Wazo (wazo-confd 1.
 | SVI : annonce, touches, rien tapé, erreurs | `ivr` (greeting_sound, choices, timeout_destination, invalid_destination) |
 | Boîte vocale partagée | `voicemails` ; les personnes qui la consultent sont une donnée Telora |
 | Messagerie personnelle | `POST /users/{uuid}/voicemails` et sa dissociation |
-| Options des messageries | ask_password, email, attach_audio, delete_messages, max_messages, language |
+| Options des messageries | ask_password, email, attach_audio, delete_messages, max_messages, language. Le code n'est pas demandé sur une boîte neuve ; une boîte déjà dans Wazo garde son réglage |
 | Musiques d'attente | `moh` (+ fichier, voir « Sons ») |
 | Annonces | `sounds`, catégorie `telora` (+ fichier, voir « Sons ») |
 | Utilisateur : nom, poste, renvoi | `users`, extension de sa ligne, `PUT /users/{uuid}/fallbacks` |
