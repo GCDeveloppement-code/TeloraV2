@@ -102,7 +102,7 @@ function Renvois({ c, b, p, onSaved }: { c: PersonCtx; b: Board; p: Board['peopl
   const fs = (data?.filters ?? []).filter((f) => has(f.boss) || has(f.secr));
   return (
     <div className="lbody">
-      <LSec><Inspector key={n} base={`/clients/${c.id}/ops/pres`} p={p} b={b} focus={null} say={c.say} fb={c.fallback(c.ext ?? p.ext)} onSaved={(r) => { onSaved(r); setN(n + 1); }} /></LSec>
+      <LSec><Inspector key={n} base={`/clients/${c.id}/ops/pres`} p={p} b={b} say={c.say} fb={c.fallback(c.ext ?? p.ext)} onSaved={(r) => { onSaved(r); setN(n + 1); }} /></LSec>
       <LSec label="Filtrage d’appels">
         {!data ? <Wait /> : fs.length === 0 ? <p className="mute">Aucun filtrage.</p> : fs.map((f) => (
           <button key={f.id} className="pbq" onClick={() => c.go('filt')}><Filter size={14} /><span>{f.name}<small className="pf-s">{has(f.boss) ? `Ses appels passent par ${names(f.secr)}` : `Répond pour ${names(f.boss)}`}</small></span>{!f.enabled && <small className="mute">Coupé</small>}<ChevronRight size={13} /></button>))}

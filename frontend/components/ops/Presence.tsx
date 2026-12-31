@@ -1,18 +1,15 @@
 'use client';
 import { Pop } from '@/components/Pop';
-// Présence et renvois d'un client : on glisse une personne d'une colonne à
-// l'autre (souris, doigt via la poignée, ou clavier) et l'état change dans Wazo.
-// Un clic ouvre l'inspecteur à droite : Ne pas déranger et les trois renvois,
-// chacun avec sa destination (collègue, groupe, messagerie ou numéro vérifié).
+// Présence et renvois d'un client : une ligne par personne, avec Ne pas déranger et ses
+// trois renvois. Chaque case se règle sur place (collègue, groupe, messagerie ou numéro
+// vérifié) et part aussitôt dans Wazo. `Inspector` : les mêmes réglages dans la fiche.
 import './presence.css';
 import { Help } from '@/components/Help';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Ban, Check, GripVertical, Hash, History, Link2, Loader2, PhoneForwarded, RefreshCw, Search, Split, TriangleAlert, UserRound, Users, Voicemail, X,
+  Ban, Check, Hash, History, Link2, Loader2, PhoneForwarded, Plus, RefreshCw, RotateCcw, Search, Split, TriangleAlert, UserRound, Users, Voicemail, X,
 } from '@/components/icons';
 import { api } from '@/lib/api';
-import { zoomOf } from '@/lib/display';
 import { hueOf, iniOf } from '@/components/services/engine';
 import { Mode } from '@/components/Mode';
 
@@ -30,13 +27,12 @@ type Check = { status: 'ok' | 'confirm' | 'refused'; msg: string; display: strin
 
 const KINDS: Kind[] = ['unconditional', 'busy', 'noanswer'];
 const KL: Record<Kind, { l: string }> = { unconditional: { l: 'Renvoi immédiat' }, busy: { l: 'Si occupé' }, noanswer: { l: 'Si pas de réponse' } };
-const COLS: { k: Col; l: string; drop: string; tc: string; I: typeof Ban }[] = [
-  { k: 'ok', l: 'Disponible', drop: 'Tout retirer', tc: 't-user', I: UserRound },
-  { k: 'dnd', l: 'Ne pas déranger', drop: 'Activer', tc: 't-sec', I: Ban },
-  { k: 'fwd', l: 'Renvoyé', drop: 'Choisir la destination', tc: 't-route', I: PhoneForwarded },
-  { k: 'cond', l: 'Renvoi conditionnel', drop: 'Choisir quand et où', tc: 't-ext', I: Split },
+const COLS: { k: Col; l: string; tc: string; I: typeof Ban }[] = [
+  { k: 'ok', l: 'Disponible', tc: 't-user', I: UserRound },
+  { k: 'dnd', l: 'Ne pas déranger', tc: 't-sec', I: Ban },
+  { k: 'fwd', l: 'Renvoyé', tc: 't-route', I: PhoneForwarded },
+  { k: 'cond', l: 'Renvoi conditionnel', tc: 't-ext', I: Split },
 ];
-const colL = (k: Col) => COLS.find((c) => c.k === k)!.l;
 
 function Av({ who }: { who: string }) { return <span className={`av ${hueOf(who)}`}>{iniOf(who)}</span>; }
 function selOf(f: Fw): Sel | null {
@@ -49,11 +45,6 @@ function selOf(f: Fw): Sel | null {
 const toIn = (s: Sel) => { const { label, ...r } = s; return r; };
 const draftOf = (p: Person): Draft => ({ dnd: p.dnd, f: Object.fromEntries(KINDS.map((k) => [k, { on: p.fwd[k].enabled, sel: selOf(p.fwd[k]), confirm: false }])) as Record<Kind, Row> });
 const DI = { user: UserRound, group: Users, vm: Voicemail, ext: Hash };
-function short(p: Person) {
-  if (p.col === 'fwd') return `vers ${p.fwd.unconditional.dest?.label ?? '?'}`;
-  if (p.col === 'cond') return [p.fwd.busy.enabled && `occupé : ${p.fwd.busy.dest?.label}`, p.fwd.noanswer.enabled && `sans réponse : ${p.fwd.noanswer.dest?.label}`].filter(Boolean).join(' · ');
-  return '';
-}
 
 // Vérification en direct d'un numéro saisi : format, anti-fraude, sortie opérateur.
 function useCheck(base: string, uuid: string, number: string) {
@@ -69,169 +60,127 @@ function useCheck(base: string, uuid: string, number: string) {
 }
 
 type Fallback = (ext: string) => { l: string; go: () => void } | null;
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Même règle que le serveur, pour que la ligne change dès le clic.
+const colOf = (p: Person): Col => (p.dnd ? 'dnd' : p.fwd.unconditional.enabled ? 'fwd' : p.fwd.busy.enabled || p.fwd.noanswer.enabled ? 'cond' : 'ok');
+
 export function Presence({ id, say, fallback }: { id: string; say: (t: string) => void; fallback?: Fallback }) {
   const base = `/clients/${id}/ops/pres`;
   const [b, setB] = useState<Board | null>(null);
   const [err, setErr] = useState('');
-  const [pending, setPending] = useState<string | null>(null);
-  const [insp, setInsp] = useState<{ uuid: string; focus: Kind | 'cond' | null; n: number } | null>(null);
-  const [dragging, setDragging] = useState<Person | null>(null);
-  const [over, setOver] = useState<Col | null>(null);
-  const [kb, setKb] = useState<{ uuid: string; col: Col } | null>(null);
-  const [live, setLive] = useState('');
-  const [landed, setLanded] = useState<string | null>(null);
-  const drag = useRef<{ p: Person; z: number; sx: number; sy: number; ox: number; oy: number; w: number; x: number; y: number; on: boolean } | null>(null);
-  const ghost = useRef<HTMLDivElement>(null);
-  const overRef = useRef<Col | null>(null);
-  const swallow = useRef(false);
+  const [busy, setBusy] = useState<string[]>([]);
+  const [linking, setLinking] = useState(false);
+  const [open, setOpen] = useState<{ uuid: string; k: Kind } | null>(null);
+  const [col, setCol] = useState<Col | null>(null);
+  const [q, setQ] = useState('');
+  const work = useRef(new Set<string>());
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const load = useCallback(() => api<Board>(`${base}/board`).then((r) => { setB(r); setErr(''); }).catch((e) => setErr(e.message)), [base]);
   useEffect(() => { load(); }, [load]);
-  // Après un dépôt au clavier, la carte change de colonne : on lui rend le focus.
-  useEffect(() => {
-    if (!landed || (document.activeElement && document.activeElement !== document.body)) return;
-    document.querySelector<HTMLButtonElement>(`.pz-card[data-uuid="${landed}"]`)?.focus();
-  }, [b, landed]);
+  const closePick = useCallback(() => setOpen(null), []);
 
-  const announce = (t: string) => { setLive(''); requestAnimationFrame(() => setLive(t)); };
-  async function act(p: Person, ok: string, fn: () => Promise<Board>, optimistic?: (x: Person) => Person) {
-    setPending(p.uuid);
-    const prev = b;
-    if (optimistic && b) setB({ ...b, people: b.people.map((x) => (x.uuid === p.uuid ? optimistic(x) : x)) });
-    try { const r = await fn(); setB(r); setLanded(p.uuid); say(ok); announce(ok); }
-    catch (e: any) { if (prev) setB(prev); say(`Échec : ${e.message}`); announce(`Échec : ${e.message}`); }
-    setPending(null);
+  // La ligne change tout de suite, puis Wazo confirme. Les envois passent l'un après l'autre :
+  // une réponse ne remet jamais une autre ligne, encore en attente, à son état d'avant.
+  function act(p: Person, ok: string, send: () => Promise<Board>, change: (x: Person) => Person) {
+    if (work.current.has(p.uuid)) return;
+    const mark = () => setBusy([...work.current]);
+    const next = (x: Person) => { const n = change(x); return { ...n, col: colOf(n) }; };
+    work.current.add(p.uuid); mark(); setOpen(null);
+    setB((c) => c && { ...c, people: c.people.map((x) => (x.uuid === p.uuid ? next(x) : x)) });
+    queue.current = queue.current.then(async () => {
+      try {
+        const r = await send();
+        work.current.delete(p.uuid);
+        setB((c) => ({ ...r, people: r.people.map((x) => (work.current.has(x.uuid) && c?.people.find((y) => y.uuid === x.uuid)) || x) }));
+        say(ok);
+      } catch (e: any) {
+        work.current.delete(p.uuid);
+        setB((c) => c && { ...c, people: c.people.map((x) => (x.uuid === p.uuid ? p : x)) });
+        say(`Échec : ${e.message}`);
+      }
+      mark();
+    });
   }
-  function drop(p: Person, col: Col) {
-    if (col === 'ok' || col === 'dnd') {
-      if (p.col === col) return;
-      const off = (x: Person) => ({ ...x, col, dnd: col === 'dnd', fwd: col === 'ok' ? Object.fromEntries(KINDS.map((k) => [k, { ...x.fwd[k], enabled: false }])) as Record<Kind, Fw> : x.fwd });
-      act(p, col === 'ok' ? `${p.who} est disponible : renvois et Ne pas déranger retirés` : `${p.who} : Ne pas déranger`,
-        () => api<Board>(`${base}/${p.uuid}/state`, { method: 'PUT', body: { state: col } }), off);
-      return;
-    }
-    setInsp({ uuid: p.uuid, focus: col === 'fwd' ? 'unconditional' : 'cond', n: Date.now() });
-    announce(`${p.who} : ${col === 'fwd' ? 'choisis où renvoyer ses appels' : 'choisis quand et vers où renvoyer'} dans le panneau à droite`);
-  }
-
-  // ===== Glisser à la souris ou au doigt (poignée) =====
-  function move(e: PointerEvent) {
-    const d = drag.current; if (!d) return;
-    d.x = e.clientX / d.z; d.y = e.clientY / d.z;
-    if (!d.on) { if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return; d.on = true; setDragging(d.p); document.body.classList.add('pz-grabbing'); }
-    if (ghost.current) ghost.current.style.transform = `translate(${d.x - d.ox}px, ${d.y - d.oy}px) rotate(-2deg) scale(1.04)`;
-    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-col]') as HTMLElement | null;
-    const col = (el?.dataset.col as Col | undefined) ?? null;
-    if (col !== overRef.current) { overRef.current = col; setOver(col); }
-  }
-  function end(apply: boolean) {
-    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onCancel); window.removeEventListener('keydown', onEsc);
-    const d = drag.current; drag.current = null; const col = overRef.current;
-    document.body.classList.remove('pz-grabbing'); setDragging(null); setOver(null); overRef.current = null;
-    if (d?.on) { swallow.current = true; setTimeout(() => { swallow.current = false; }, 0); if (apply && col) drop(d.p, col); }
-  }
-  function onUp() { end(true); }
-  function onCancel() { end(false); }
-  function onEsc(e: KeyboardEvent) { if (e.key === 'Escape') end(false); }
-  function down(e: React.PointerEvent<HTMLButtonElement>, p: Person) {
-    if (e.button !== 0 || pending) return;
-    if (e.pointerType !== 'mouse' && !(e.target as HTMLElement).closest('.pz-grip')) return;
-    const r = e.currentTarget.getBoundingClientRect(), z = zoomOf(e.currentTarget);
-    drag.current = { p, z, sx: e.clientX, sy: e.clientY, ox: (e.clientX - r.left) / z, oy: (e.clientY - r.top) / z, w: r.width / z, x: e.clientX / z, y: e.clientY / z, on: false };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onCancel); window.addEventListener('keydown', onEsc);
-  }
-  useEffect(() => () => { window.removeEventListener('pointermove', move); document.body.classList.remove('pz-grabbing'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ===== Clavier : Espace pour saisir, flèches pour choisir la colonne, Entrée pour déposer =====
-  // hush : le relâchement de la touche ne doit pas ouvrir l'inspecteur.
-  const hush = () => { swallow.current = true; setTimeout(() => { swallow.current = false; }, 400); };
-  function key(e: React.KeyboardEvent<HTMLButtonElement>, p: Person) {
-    const order = COLS.map((c) => c.k);
-    if (!kb || kb.uuid !== p.uuid) {
-      if (e.key === ' ') { e.preventDefault(); hush(); setKb({ uuid: p.uuid, col: p.col }); announce(`${p.who} saisi, dans ${colL(p.col)}. Flèches gauche et droite pour choisir la colonne, Entrée pour déposer, Échap pour annuler.`); }
-      return;
-    }
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault(); const i = order.indexOf(kb.col); const n = order[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : order.length - 1)) % order.length];
-      setKb({ uuid: p.uuid, col: n }); announce(colL(n));
-    } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hush(); const c = kb.col; setKb(null); if (c === p.col) announce('Rien n’a changé'); else drop(p, c); }
-    else if (e.key === 'Escape' || e.key === 'Tab') { if (e.key === 'Escape') e.preventDefault(); setKb(null); announce('Déplacement annulé'); }
-  }
+  const put = (p: Person, path: string, body: unknown) => () => api<Board>(`${base}/${p.uuid}/${path}`, { method: 'PUT', body });
+  const dnd = (p: Person, on: boolean) => act(p, on ? `${p.who} : Ne pas déranger` : `${p.who} : Ne pas déranger retiré`,
+    () => api(`${base}/${p.uuid}/dnd`, { method: 'PUT', body: { enabled: on } }).then(() => api<Board>(`${base}/board`)), (x) => ({ ...x, dnd: on }));
+  const free = (p: Person) => act(p, `${p.who} est disponible`, put(p, 'state', { state: 'ok' }),
+    (x) => ({ ...x, dnd: false, warn: null, fwd: Object.fromEntries(KINDS.map((k) => [k, { ...x.fwd[k], enabled: false }])) as Person['fwd'] }));
+  const forward = (p: Person, k: Kind, on: boolean, s: Sel | null, confirm = false) => act(p, on ? `${KL[k].l} : ${p.who} vers ${s?.label ?? p.fwd[k].dest?.label}` : `${KL[k].l} coupé pour ${p.who}`,
+    put(p, `forwards/${k}`, { enabled: on, ...(s ? { destination: toIn(s) } : {}), ...(confirm ? { confirm } : {}) }),
+    (x) => ({ ...x, fwd: { ...x.fwd, [k]: { ...x.fwd[k], enabled: on, warn: null, ...(s ? { dest: { type: s.type, label: s.label } } : {}) } } }));
 
   if (err) return <><Bar onReload={load} /><p className="err">{err}</p></>;
   if (!b) return <><Bar onReload={load} /><p className="loading"><span className="spin" style={{ display: 'inline-grid' }}><Loader2 size={16} /></span>Lecture des présences dans Wazo…</p></>;
-  const target = dragging ? over : kb ? kb.col : null;
-  const moving = dragging?.uuid ?? kb?.uuid ?? null;
-  const sel = insp ? b.people.find((p) => p.uuid === insp.uuid) ?? null : null;
-  const d0 = drag.current;
+  const n = (c: Col) => b.people.filter((p) => p.col === c).length;
+  const list = b.people.filter((p) => (!col || p.col === col) && (!q || norm(p.who).includes(norm(q)) || p.ext.includes(q.trim())));
 
   return (
-    <div className={`pz ${moving ? 'moving' : ''}`}>
-      <Bar onReload={load} rules={b.rules} />
+    <div className="pz">
+      <Bar onReload={load} rules={b.rules}>
+        <div className="seg pz-f" role="group" aria-label="Filtrer par état">
+          <button className={col ? '' : 'on'} aria-pressed={!col} onClick={() => setCol(null)}>Tous <span className="num">{b.people.length}</span></button>
+          {COLS.map((c) => <button key={c.k} className={`${c.tc} ${col === c.k ? 'on' : ''} ${n(c.k) ? '' : 'nul'}`} aria-pressed={col === c.k} onClick={() => setCol(col === c.k ? null : c.k)}><c.I size={14} />{c.l} <span className="num">{n(c.k)}</span></button>)}
+        </div>
+        {b.people.length > 12 && <label className="srch"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou poste" aria-label="Rechercher une personne" /></label>}
+      </Bar>
       {b.out.msg && (
         <div className="pz-out" role="status"><TriangleAlert size={16} /><b>{b.out.msg}</b>
-          {b.out.canLink && <button className="btn sm2" disabled={pending === 'link'} onClick={async () => { setPending('link'); try { await api(`/clients/${id}/raccordement/reparer`, { method: 'POST', body: {} }); await load(); say('Raccordement réparé'); } catch (e: any) { say(`Échec : ${e.message}`); } setPending(null); }}>
-            {pending === 'link' ? <Loader2 size={14} className="spin" /> : <Link2 size={14} />}Réparer</button>}
+          {b.out.canLink && <button className="btn sm2" disabled={linking} onClick={async () => { setLinking(true); try { await api(`/clients/${id}/raccordement/reparer`, { method: 'POST', body: {} }); await load(); say('Raccordement réparé'); } catch (e: any) { say(`Échec : ${e.message}`); } setLinking(false); }}>
+            {linking ? <Loader2 size={14} className="spin" /> : <Link2 size={14} />}Réparer</button>}
         </div>)}
-      <div className={`pz-main ${sel ? 'open' : ''}`}>
-        <div className="prc pz-board" role="list" aria-label="Présence des personnes, par état">
-          {COLS.map((c) => {
-            const people = b.people.filter((p) => p.col === c.k);
-            return (
-              <div key={c.k} data-col={c.k} role="listitem" className={`pcol pz-col ${c.tc} ${target === c.k ? 'over' : ''} ${moving ? 'can' : ''}`} aria-label={`${c.l}, ${people.length} personne${people.length > 1 ? 's' : ''}`}>
-                <div className={`node ${c.tc}`}><span className="ni"><c.I size={16} /></span><span className="nt"><b>{c.l} <span className="pz-n num">{people.length}</span></b></span></div>
-                <div className="pz-drop" aria-hidden="true">{c.drop}</div>
-                <div className="pus">
-                  {people.length === 0 && <span className="mute pz-none">Personne</span>}
-                  {people.map((p) => (
-                    <button key={`${p.uuid}-${p.col}`} data-uuid={p.uuid} className={`pu pz-card ${p.warn ? 'warn' : ''} ${moving === p.uuid ? 'lift' : ''} ${sel?.uuid === p.uuid ? 'sel' : ''} ${landed === p.uuid ? 'landed' : ''}`}
-                      aria-label={`${p.who}${p.ext ? `, poste ${p.ext}` : ''}, ${c.l}${short(p) ? `, ${short(p)}` : ''}${p.warn ? `. Attention : ${p.warn}` : ''}. Entrée pour modifier, Espace pour déplacer.`}
-                      aria-pressed={kb?.uuid === p.uuid ? true : undefined} disabled={pending === p.uuid}
-                      onPointerDown={(e) => down(e, p)} onKeyDown={(e) => key(e, p)} onBlur={() => kb?.uuid === p.uuid && setKb(null)}
-                      onClick={() => { if (swallow.current) { swallow.current = false; return; } if (kb) return; setInsp({ uuid: p.uuid, focus: null, n: Date.now() }); }}>
-                      <span className="pz-grip" aria-hidden="true"><GripVertical size={14} /></span>
-                      <Av who={p.who} />
-                      <span className="pz-t"><b>{p.who}</b>{p.ext && <small className="mono">{p.ext}</small>}
-                        {short(p) && <small className="pz-to">{short(p)}</small>}
-                        {p.warn && <small className="pz-w one" title={p.warn}><TriangleAlert size={12} /><span>{p.warn}</span></small>}</span>
-                      {pending === p.uuid ? <Loader2 size={14} className="spin" /> : p.st !== 'none' && <span className={`dot ${p.st}`} />}
-                    </button>))}
-                </div>
-              </div>);
-          })}
+      <div className="pz-tab" role="table" aria-label="Présence et renvois, par personne">
+        <div className="pz-l pz-hd" role="row">
+          <span role="columnheader">Personne</span><span role="columnheader">Ne pas déranger</span>
+          {KINDS.map((k) => <span role="columnheader" key={k}>{KL[k].l}</span>)}<span role="columnheader"><span className="pz-sr">Tout couper</span></span>
         </div>
-        {sel && <Inspector key={`${sel.uuid}-${insp!.n}`} base={base} p={sel} b={b} focus={insp!.focus} say={say} fb={fallback?.(sel.ext) ?? null} onClose={() => setInsp(null)} onSaved={(r) => { setB(r); setLanded(sel.uuid); setInsp((i) => i && { ...i, focus: null, n: Date.now() }); }} />}
+        {list.length === 0 && <div role="row"><p role="cell" className="mute pz-none">Personne</p></div>}
+        {list.map((p) => {
+          const wait = busy.includes(p.uuid), fb = fallback?.(p.ext) ?? null;
+          return (
+            <div key={p.uuid} data-uuid={p.uuid} data-col={p.col} className="pz-l pz-p" role="row" aria-busy={wait}>
+              <div role="rowheader" className="pz-who"><Av who={p.who} /><span className="pz-t"><b title={p.who}>{p.who}</b><small>{p.ext && <span className="mono">{p.ext}</span>}{p.st !== 'none' && <span className={`dot ${p.st}`} />}</small></span></div>
+              <div role="cell" className="pz-c pz-cd"><span className="pz-cl" aria-hidden="true">Ne pas déranger</span><Switch on={p.dnd} onChange={(v) => dnd(p, v)} label={`Ne pas déranger, ${p.who}`} /></div>
+              {KINDS.map((k) => {
+                const f = p.fwd[k], on = f.enabled, picking = open?.uuid === p.uuid && open.k === k;
+                // Un renvoi immédiat prend tous les appels : les deux autres ne servent plus tant qu'il est là.
+                const idle = on && k !== 'unconditional' && p.fwd.unconditional.enabled;
+                const plan = !on && k === 'noanswer' && !p.fwd.unconditional.enabled ? fb : null;
+                const I = on && f.dest ? DI[f.dest.type] : Plus;
+                return (
+                  <div role="cell" className="pz-c" key={k}><span className="pz-cl" aria-hidden="true">{KL[k].l}</span>
+                    <button className={`pz-v ${on ? 'on' : ''} ${idle ? 'idle' : ''}`} aria-expanded={picking} aria-haspopup="dialog" title={idle ? 'En pause : le renvoi immédiat passe avant' : on ? f.dest?.label : plan ? `Suite du plan d’appel : ${plan.l}` : undefined}
+                      aria-label={`${KL[k].l}, ${p.who} : ${on ? f.dest?.label ?? '?' : 'aucun'}${plan ? `, suite du plan d’appel : ${plan.l}` : ''}`} onClick={() => !wait && setOpen(picking ? null : { uuid: p.uuid, k })}>
+                      <I size={14} /><span>{on ? f.dest?.label ?? '?' : plan ? <>Plan d’appel : {plan.l.replace(/ \(.*/, '')}</> : 'Aucun'}</span></button>
+                    {on && f.warn && <small className="pz-w"><TriangleAlert size={12} /><span>{f.warn}</span></small>}
+                    {picking && <Picker base={base} p={p} b={b} cur={selOf(f)} onClose={closePick} onChoose={(s, confirm) => forward(p, k, true, s, confirm)}
+                      head={<div className="pz-ph"><b>{KL[k].l}<small>{p.who}</small></b>
+                        {on ? <button className="btn sm2 dan" onClick={() => forward(p, k, false, null)}><X size={14} />Couper</button>
+                          // Un numéro extérieur repasse par l'onglet Numéro, qui le revérifie.
+                          : f.dest && f.dest.type !== 'ext' && <button className="btn sm2" onClick={() => forward(p, k, true, null)}><RotateCcw size={14} />Remettre {f.dest.label}</button>}</div>}
+                      foot={k === 'noanswer' && fb ? <button className="lnk pz-pf" onClick={fb.go}>Sans renvoi, le plan d’appel suit : {fb.l}<Mode k="d" /></button> : null} />}
+                  </div>);
+              })}
+              <div role="cell" className="pz-x">{wait ? <Loader2 size={15} className="spin" /> : p.col !== 'ok' && <button className="btn ghost sm2" onClick={() => free(p)} aria-label={`Tout couper pour ${p.who}`} title="Couper les renvois et Ne pas déranger"><X size={14} />Tout couper</button>}</div>
+            </div>);
+        })}
       </div>
-      <p className="pz-sr" aria-live="assertive">{live}</p>
-      {/* Hors des blocs animés (transform) : sinon position: fixed ne suit plus le pointeur. */}
-      {dragging && d0 && createPortal(
-        <div ref={ghost} className="pz-ghost" style={{ width: d0.w, transform: `translate(${d0.x - d0.ox}px, ${d0.y - d0.oy}px) rotate(-2deg) scale(1.04)` }} aria-hidden="true">
-          <span className="pu pz-card"><span className="pz-grip"><GripVertical size={14} /></span><Av who={dragging.who} /><span className="pz-t"><b>{dragging.who}</b>{over && <small className="pz-to">{COLS.find((c) => c.k === over)!.drop}</small>}</span></span>
-        </div>, document.querySelector('.app') ?? document.body)}
     </div>
   );
 }
 
-function Bar({ onReload, rules }: { onReload: () => void; rules?: string[] }) {
-  return <div className="opsbar"><span>{rules && <Help label="Règles des numéros de renvoi" lines={rules} />}</span><button className="btn ghost sm2" onClick={onReload} aria-label="Relire dans Wazo"><RefreshCw size={14} />Relire</button></div>;
+function Bar({ onReload, rules, children }: { onReload: () => void; rules?: string[]; children?: ReactNode }) {
+  return <div className="opsbar pz-bar">{children}<span className="pz-br">{rules && <Help label="Règles des numéros de renvoi" lines={rules} />}<button className="btn ghost sm2" onClick={onReload} aria-label="Relire dans Wazo"><RefreshCw size={14} />Relire</button></span></div>;
 }
 
-// ===== Inspecteur : Ne pas déranger et les trois renvois =====
-export function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { base: string; p: Person; b: Board; focus: Kind | 'cond' | null; say: (t: string) => void; fb: { l: string; go: () => void } | null; onClose?: () => void; onSaved: (b: Board) => void }) {
-  const init = (): Draft => {
-    const d = draftOf(p);
-    if (focus === 'unconditional') { d.dnd = false; d.f.unconditional.on = true; }
-    if (focus === 'cond') { d.dnd = false; d.f.unconditional.on = false; if (!d.f.busy.on && !d.f.noanswer.on) d.f.noanswer.on = true; }
-    return d;
-  };
-  const [d, setD] = useState<Draft>(init);
-  const [pick, setPick] = useState<Kind | null>(() => (focus === 'unconditional' && !p.fwd.unconditional.dest ? 'unconditional' : focus === 'cond' && !p.fwd.noanswer.dest && !p.fwd.busy.enabled ? 'noanswer' : null));
+// ===== Dans la fiche d'une personne : Ne pas déranger et les trois renvois =====
+export function Inspector({ base, p, b, say, fb, onSaved }: { base: string; p: Person; b: Board; say: (t: string) => void; fb: { l: string; go: () => void } | null; onSaved: (b: Board) => void }) {
+  const [d, setD] = useState<Draft>(() => draftOf(p));
+  const [pick, setPick] = useState<Kind | null>(null);
   const [checks, setChecks] = useState<Partial<Record<Kind, Check | null>>>({});
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
-  const head = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { head.current?.focus(); }, []);
-  // Sans onClose, le panneau est posé dans la fiche de la personne, qui a déjà son titre.
 
   const base0 = draftOf(p);
   const dirty = JSON.stringify(d) !== JSON.stringify(base0);
@@ -249,16 +198,13 @@ export function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { ba
   }
 
   return (
-    <aside className="pz-insp" {...(onClose ? { 'aria-labelledby': 'pz-h' } : { 'aria-label': `Renvois de ${p.who}` })} onKeyDown={(e) => { if (onClose && e.key === 'Escape' && !pick) { e.stopPropagation(); onClose(); } }}>
-      {onClose && <header className="pz-ih"><Av who={p.who} /><div><h3 aria-level={2} id="pz-h" tabIndex={-1} ref={head}>{p.who}</h3><small>{p.ext ? <>Poste <span className="mono">{p.ext}</span> · </> : null}{colL(p.col)}</small></div>
-        <button className="ico" onClick={onClose} aria-label="Fermer le panneau"><X size={16} /></button></header>}
-
+    <aside className="pz-insp" aria-label={`Renvois de ${p.who}`}>
       <div className={`pz-row ${d.dnd ? 'on' : ''}`}>
         <Switch on={d.dnd} onChange={(v) => setD({ ...d, dnd: v })} label="Ne pas déranger" />
         <span className="pz-rt"><b>Ne pas déranger</b></span>
       </div>
       {KINDS.map((k) => (
-        <FwdRow key={k} k={k} base={base} p={p} b={b} row={d.f[k]} stored={p.fwd[k]} picking={pick === k} focus={focus === k || (focus === 'cond' && k !== 'unconditional')}
+        <FwdRow key={k} k={k} base={base} p={p} b={b} row={d.f[k]} stored={p.fwd[k]} picking={pick === k}
           onToggle={(v) => { set(k, { on: v }); if (v && !d.f[k].sel) setPick(k); }} onPick={() => setPick(pick === k ? null : k)}
           onChoose={(s, confirm) => { set(k, { sel: s, on: true, confirm }); setPick(null); }} onConfirm={(v) => set(k, { confirm: v })} onClosePick={() => setPick(null)}
           onCheck={(c) => setChecks((x) => (x[k] === c ? x : { ...x, [k]: c }))} />))}
@@ -269,7 +215,6 @@ export function Inspector({ base, p, b, focus, say, fb, onClose, onSaved }: { ba
         </div>)}
       {err && <p className="hint err" role="alert">{err}</p>}
       <footer className="pz-if">
-        {onClose && <button className="btn ghost sm2" onClick={onClose}>Fermer</button>}
         <button className="btn pri sm2" disabled={!dirty || !!missing || !!blocked || saving} onClick={save}>{saving ? <Loader2 size={14} className="spin" /> : <Check size={14} />}Enregistrer</button>
       </footer>
     </aside>
@@ -280,8 +225,8 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className={`pz-sw ${on ? 'on' : ''}`} onClick={() => onChange(!on)}><i /></button>;
 }
 
-function FwdRow({ k, base, p, b, row, stored, picking, focus, onToggle, onPick, onChoose, onConfirm, onClosePick, onCheck }: {
-  k: Kind; base: string; p: Person; b: Board; row: Row; stored: Fw; picking: boolean; focus: boolean; onToggle: (v: boolean) => void; onPick: () => void;
+function FwdRow({ k, base, p, b, row, stored, picking, onToggle, onPick, onChoose, onConfirm, onClosePick, onCheck }: {
+  k: Kind; base: string; p: Person; b: Board; row: Row; stored: Fw; picking: boolean; onToggle: (v: boolean) => void; onPick: () => void;
   onChoose: (s: Sel, confirm: boolean) => void; onConfirm: (v: boolean) => void; onClosePick: () => void; onCheck: (c: Check | null) => void;
 }) {
   const ext = row.sel?.type === 'ext' ? row.sel.number : '';
@@ -291,7 +236,7 @@ function FwdRow({ k, base, p, b, row, stored, picking, focus, onToggle, onPick, 
   const warns = [...new Set([row.on && res && res.status !== 'refused' ? res.warn : null, row.on && same ? stored.warn : null].filter(Boolean) as string[])];
   const I = row.sel ? DI[row.sel.type] : PhoneForwarded;
   return (
-    <div className={`pz-row ${row.on ? 'on' : ''} ${focus ? 'focus' : ''}`}>
+    <div className={`pz-row ${row.on ? 'on' : ''}`}>
       <Switch on={row.on} onChange={onToggle} label={KL[k].l} />
       <span className="pz-rt"><b>{KL[k].l}</b>
         <button className={`pz-dest ${row.sel ? '' : 'empty'}`} onClick={onPick} aria-expanded={picking} aria-label={`Destination du ${KL[k].l.toLowerCase()} : ${row.sel?.label ?? 'à choisir'}`}>
@@ -300,32 +245,32 @@ function FwdRow({ k, base, p, b, row, stored, picking, focus, onToggle, onPick, 
         {row.on && res?.status === 'confirm' && <label className="pz-conf"><input type="checkbox" checked={row.confirm} onChange={(e) => onConfirm(e.target.checked)} /><span>{res.msg} <b>Je valide</b></span></label>}
         {warns.map((w) => <small className="pz-w one" key={w} title={w} role="status"><TriangleAlert size={12} /><span>{w}</span></small>)}
       </span>
-      {picking && <Picker base={base} p={p} b={b} onChoose={onChoose} onClose={onClosePick} />}
+      {picking && <Picker base={base} p={p} b={b} cur={row.sel} onChoose={onChoose} onClose={onClosePick} />}
     </div>
   );
 }
 
-function Picker({ base, p, b, onChoose, onClose }: { base: string; p: Person; b: Board; onChoose: (s: Sel, confirm: boolean) => void; onClose: () => void }) {
-  const [tab, setTab] = useState<'user' | 'group' | 'vm' | 'ext'>('user');
+function Picker({ base, p, b, cur, head, foot, onChoose, onClose }: { base: string; p: Person; b: Board; cur: Sel | null; head?: ReactNode; foot?: ReactNode; onChoose: (s: Sel, confirm: boolean) => void; onClose: () => void }) {
+  const [tab, setTab] = useState<Sel['type']>(cur?.type ?? 'user');
   const [q, setQ] = useState('');
-  const [num, setNum] = useState('');
+  const [num, setNum] = useState(cur?.type === 'ext' ? cur.number : '');
   const [ok, setOk] = useState(false);
   const { res, loading } = useCheck(base, p.uuid, tab === 'ext' ? num : '');
   useEffect(() => setOk(false), [num]);
-  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const people = b.colleagues.filter((c) => c.uuid !== p.uuid && (norm(c.who).includes(norm(q)) || c.ext.includes(q)));
   const can = res && !loading && (res.status === 'ok' || (res.status === 'confirm' && ok));
   const tabs = [['user', 'Collègue', UserRound], ['group', 'Groupe', Users], ['vm', 'Messagerie', Voicemail], ['ext', 'Numéro', Hash]] as const;
   return (
-    <Pop onClose={onClose}><div className="pz-pick" role="dialog" aria-label="Choisir la destination" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+    <Pop onClose={onClose}><div className="pz-pick" role="dialog" aria-label="Choisir la destination" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation();  onClose(); } }}>
+      {head}
       <div className="seg" role="tablist">{tabs.map(([t, l, I]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}><I size={13} />{l}</button>)}</div>
       {tab === 'user' && (<>
         <label className="pz-q"><Search size={14} /><input className="in" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou poste" aria-label="Rechercher un collègue" /></label>
         <div className="pz-list">{people.length === 0 ? <span className="mute">Aucun collègue ne correspond.</span> : people.map((c) => (
-          <button key={c.uuid} onClick={() => onChoose({ type: 'user', user: c.uuid, label: c.who }, false)}><Av who={c.who} /><span><b>{c.who}</b><small className="mono">{c.ext}</small></span>{c.st !== 'none' && <span className={`dot ${c.st}`} />}</button>))}</div>
+          <button key={c.uuid} aria-pressed={cur?.type === 'user' && cur.user === c.uuid} onClick={() => onChoose({ type: 'user', user: c.uuid, label: c.who }, false)}><Av who={c.who} /><span><b>{c.who}</b><small className="mono">{c.ext}</small></span>{c.st !== 'none' && <span className={`dot ${c.st}`} />}</button>))}</div>
       </>)}
       {tab === 'group' && <div className="pz-list">{b.groups.length === 0 ? <span className="mute">Aucun groupe avec un numéro chez ce client.</span> : b.groups.map((g) => (
-        <button key={g.id} onClick={() => onChoose({ type: 'group', group: g.id, label: g.name }, false)}><span className="ni t-route"><Users size={14} /></span><span><b>{g.name}</b><small className="mono">{g.ext}</small></span></button>))}</div>}
+        <button key={g.id} aria-pressed={cur?.type === 'group' && cur.group === g.id} onClick={() => onChoose({ type: 'group', group: g.id, label: g.name }, false)}><span className="ni t-route"><Users size={14} /></span><span><b>{g.name}</b><small className="mono">{g.ext}</small></span></button>))}</div>}
       {tab === 'vm' && (p.hasVm
         ? <button className="btn sm2" autoFocus onClick={() => onChoose({ type: 'vm', label: 'Messagerie' }, false)}><Voicemail size={14} />Messagerie de {p.who}</button>
         : <p className="mute pz-small">{b.vm ? 'Pas de messagerie' : 'Dépôt sur messagerie inactif dans Wazo'}</p>)}
@@ -341,6 +286,7 @@ function Picker({ base, p, b, onChoose, onClose }: { base: string; p: Person; b:
         {!loading && res?.warn && res.status !== 'refused' && <small className="pz-w one" title={res.warn}><TriangleAlert size={12} /><span>{res.warn}</span></small>}
         <button className="btn pri sm2" disabled={!can} onClick={() => onChoose({ type: 'ext', number: num, label: res!.display }, res!.status === 'confirm')}><Check size={14} />Utiliser ce numéro</button>
       </>)}
+      {foot}
     </div></Pop>
   );
 }
