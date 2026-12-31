@@ -214,10 +214,10 @@ async function portalRoute(req, res, path0, b) {
   if (a === 'forwards') return run(() => (x ? portal.setForward(p, x, b) : portal.forwards(p)));
   if (a === 'missed') return run(() => portal.missed(p));
   const Q = Object.fromEntries(new URL(`http://x${req.url}`).searchParams);
-  if (a === 'stats') return run(() => portal.stats(p, Q.period));
+  if (a === 'stats') return run(() => portal.stats(p, Q));
   if (a === 'live') return run(() => portal.live(p));
-  if (a === 'log' && x) return portal.exportCalls(p, Q.period, Q).then((f) => { res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="appels.csv"' }); res.end(f); });
-  if (a === 'log') return run(() => portal.calls(p, Q.period, Q, Number(Q.page ?? 0)));
+  if (a === 'log' && x) return portal.exportCalls(p, Q, Q).then((f) => { res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="appels.csv"' }); require('stream').Readable.from(f).pipe(res); }, (e) => send(res, e.getStatus?.() ?? 500, { message: e.message }));
+  if (a === 'log') return run(() => portal.calls(p, Q, Q, Number(Q.page ?? 0)));
   if (audio) return portal.recording(p, Number(x), y).then((f) => { res.writeHead(200, { 'Content-Type': f.type }); res.end(f.body); });
   return run(() => (x ? portal.deleteMessage(p, Number(x), y) : portal.messages(p)));
 }
