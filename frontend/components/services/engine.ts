@@ -307,8 +307,12 @@ export function buildServices(env: any, s: any, setState: any): any {
       r.az=dz('k+:'+i.id,g2=>okD(g2)&&!!fk,g2=>putU('SVI '+i.name+', touche '+fk+' : '+nmK(g2),D=>{D.svi.find(e=>e.id===i.id).keys.push({k:fk,d:gD(g2)});},'k:'+i.id+':'+fk),()=>'Nouvelle touche '+(fk||''));});
     L.vm.forEach(r=>{r.fr=fr('e:'+r.id);});L.snd.forEach(r=>{r.fr=fr('e:'+r.id);});L.users.forEach(r=>{r.fr=fr('e:'+r.key);});
     /* numéros entrants */
+    // Écran où se règle une destination ; rien à ouvrir pour un numéro externe ou une destination vide.
+    const goD=d=>{if(!d)return null;if(d.t==='plan')return ()=>setState({ed:null,tab:'plan',psel:null,dpt:''});
+      if(!(d.t==='user'?uBy(d.id):['grp','files','svi','vm','snd'].indexOf(d.t)>=0&&byId(d.t,d.id)))return null;
+      return ()=>setState({tab:d.t==='user'?'users':d.t,utab:null,psel:null,dpt:'',ed:{t:d.t,id:d.id,dpf:'',del:0}});};
     const NE=s.ne||'';
-    const NU=SV.nums.filter(hit).map(n=>Object.assign({id:n.id,num:n.num,type:n.type,fr:fr('n:'+n.id),sel:NE===n.id,cls:NE===n.id?'on':'',edit:()=>setState({ne:NE===n.id?'':n.id,dpt:''}),
+    const NU=SV.nums.filter(hit).map(n=>Object.assign({id:n.id,num:n.num,type:n.type,fr:fr('n:'+n.id),sel:NE===n.id,cls:NE===n.id?'on':'',edit:()=>setState({ne:NE===n.id?'':n.id,dpt:''}),go:goD(n.d),
       z:dz('n:'+n.id,isDest,g2=>setDest(['nums',n.id],gD(g2),'Numéro '+n.num+' : '+nmK(g2),'n:'+n.id),tipDest),
       rm:()=>{put(D=>{D.nums=D.nums.filter(x=>x.id!==n.id);});setState({ne:''});env.log('Numéro rendu à l’opérateur : '+n.num,CID);env.say(n.num+' retiré du client');},canRm:n.type!=='Principal'},dCell(n.d)));
     const nuSel=SV.nums.find(n=>n.id===NE);

@@ -35,6 +35,15 @@ with sync_playwright() as p:
             check(d['x'] >= c['x'] + c['width'] - 2, f'{w}x{h} : réglages de « {bloc} » à côté du schéma')
         pg.screenshot(path=os.path.join(SHOTS, f'pratique_schema_{w}.png'))
 
+        # Numéros entrants : « Arrive sur » ouvre la destination du numéro choisi, quel qu'il soit.
+        for num, onglet in (('30 12', 'Chemin des appels'), ('30 13', 'Utilisateurs')):
+            aller('Plan d’appel', 'Numéros entrants'); pg.locator('.lrow', has_text=num).click()
+            c = pg.locator('.nrow.on .xlink'); nom = c.locator('b').inner_text()
+            if num == '30 12': pg.screenshot(path=os.path.join(SHOTS, f'pratique_numeros_{w}.png'))
+            c.click(); pg.wait_for_timeout(700)
+            check(pg.locator('.sbn button[aria-current="page"]').inner_text().startswith(onglet), f'{w}x{h} : « Arrive sur {nom} » ouvre {onglet}')
+            if onglet == 'Utilisateurs': check(nom in pg.locator('.lph').inner_text(), f'{w}x{h} : la fiche de {nom} est ouverte')
+
         aller('Plan d’appel', 'Horaires')
         pg.locator('.hb').first.click(); voir(pg.locator('.hbe'), 'saisie d’une plage sous son jour')
         r, e = pg.locator('.wr2').first.bounding_box(), pg.locator('.hbe').bounding_box()
