@@ -112,3 +112,13 @@
 .esp-looks{margin-bottom:18px}.esp-looks section+section{margin-top:24px}
 .app.app .esp-looks .uh{margin-bottom:12px}.esp-looks .ucards{grid-template-columns:repeat(auto-fit,minmax(min(170px,44%),1fr))}.esp-undo{margin-top:auto;align-self:flex-start}
 .esp-br{flex-wrap:wrap}.esp-br img+b{flex:1 1 120px}
+
+/* Heures d'ouverture : la semaine en barres n'est là que si la place le permet, colonnes alignées d'un jour à l'autre. */
+.esp-hf{display:flex;flex-direction:column;gap:16px}
+.esp-wk{list-style:none;display:grid;grid-template-columns:150px minmax(0,1fr) auto}.esp-wk li{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;gap:10px 22px;min-height:44px;padding:8px 0;border-top:1px solid var(--line)}.esp-wk li:first-child{border-top:0}
+.esp-dn{display:flex;align-items:center;gap:12px;font-size:15px}.esp-dn b{font-weight:600}
+.esp-rg{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14.5px}.esp-r1{display:inline-flex;align-items:center;gap:8px}.app.app .esp-r1 .in{width:112px;height:40px;font-size:14.5px;font-variant-numeric:tabular-nums}.esp-r1 .in::-webkit-calendar-picker-indicator{display:none}
+.esp-bd{display:none;position:relative;height:14px;border-radius:7px;overflow:hidden;background:color-mix(in srgb,var(--ink) 8%,transparent)}.esp-bd i{position:absolute;top:0;bottom:0;border-radius:7px;background:var(--acc)}
+.esp-da{display:flex;gap:6px;justify-content:flex-end}.esp-da .ico:disabled{opacity:.35;cursor:default}
+@media (min-width:1500px){.esp-wk{grid-template-columns:150px auto minmax(200px,1fr) auto}.esp-bd{display:block}}
+@media (max-width:640px){.esp-wk{grid-template-columns:minmax(0,1fr) auto}.esp-rg{grid-column:1/-1;grid-row:2}.app.app .esp-r1 .in{width:auto;min-width:0;flex:1}.esp-r1{width:100%}}

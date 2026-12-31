@@ -26,11 +26,11 @@ function setup(exceptional, more = []) {
     async put(p, b) { puts.push(p); Object.assign(find(p), J(b)); }, async post() { return { id: 9 }; }, async call() {},
   };
   const client = { id: 'c1', wazoTenantUuid: 'T', wazoContext: 'ctx', mainNumber: '02 41 87 30 12', meta: {} };
-  const st = { draft: null, closure: null };
+  const st = { draft: null, closure: null, versions: [] };
   const prisma = {
     client: { update: async ({ data }) => Object.assign(client, J(data)), findUniqueOrThrow: async () => client },
     configDraft: { findUnique: async () => st.draft && { data: jsonb(st.draft) }, upsert: async ({ update }) => { st.draft = J(update.data); }, deleteMany: async () => { st.draft = null; }, update: async ({ data }) => { st.draft = J(data.data); } },
-    configVersion: { findMany: async () => [], create: async () => ({}) },
+    configVersion: { findMany: async () => [], findFirst: async () => st.versions.at(-1) ?? null, create: async ({ data }) => { st.versions.push({ id: `v${st.versions.length + 1}`, ...J(data) }); } },
     closure: { findFirst: async () => st.closure, create: async ({ data }) => { st.closure = { id: 'f1', ...J(data) }; }, update: async () => { st.closure = null; } },
   };
   const cfg = new ConfigService(prisma, wazo, { log: async () => {} }, { get: async () => client, postes: async () => [] });
@@ -110,4 +110,28 @@ test('fermeture exceptionnelle : l’année est gardée, et part avec la fermetu
   await edit(x, (D) => { D.hor[0].exc = D.hor[0].exc.filter((e) => e.y !== 2026); D.hor[0].hol = ['26/12']; });
   const h = await read();
   assert.deepEqual([h.hol, h.exc.map((e) => e.l)], [['26/12'], ['Inventaire']], 'le férié ajouté ensuite n’hérite pas de l’ancien motif');
+});
+
+test('horaires changés par le client : Wazo gardé, version annulable, brouillon suivi', async () => {
+  const conges = exc(all(31).slice(9, 20), [8]), ete = open('08:00', '13:00', [6], all(31), [7, 8]);
+  const x = setup([exc([25], [12]), conges], [ete]), C = { id: 'client:c1', name: 'Arcades (espace client)' }, W = (d) => [...Array(5).fill([[540, 1080]]), [], []].map((v, i) => d[i] ?? v);
+  // Le technicien a un brouillon : mardi changé, le reste pas touché.
+  const D = J((await x.cfg.get(U, 'c1')).published); D.hor[0].days[1] = [[7, 12]]; await x.cfg.saveDraft(U, 'c1', D, null, '');
+  await x.cfg.close(U, 'c1', 'man', null, '');
+  await assert.rejects(x.cfg.setWeek(C, 'c1', W({}), W({ 0: [] }), ''), /entre-temps/);
+  await x.cfg.setWeek(C, 'c1', W({ 0: [[480, 725], [840, 1440]], 1: [] }), W({}), '');
+  const pub = (await x.cfg.get(U, 'c1')).published.hor[0];
+  assert.deepEqual([pub.days[0], pub.days[1], pub.days[2]], [[[8, 725 / 60], [14, 24]], [], [[9, 18]]]);
+  for (const q of [conges, ete]) assert.ok([...x.sch.exceptional_periods, ...x.sch.open_periods].some((y) => JSON.stringify(y) === JSON.stringify(q)));
+  assert.deepEqual(pub.hol, ['25/12']);
+  assert.ok(x.sch.exceptional_periods.some((q) => q.month_days.length === 31 && q.months.length === 12), 'la fermeture en cours reste posée');
+  assert.deepEqual(x.st.draft.hor[0].days.slice(0, 2), [[[8, 725 / 60], [14, 24]], [[7, 12]]], 'le brouillon suit, sauf le jour changé par le technicien');
+  const v = x.st.versions[0];
+  assert.equal(v.changes[0].l, 'Horaires Bureaux : lundi 8 h à 12 h 05 et 14 h à 24 h, mardi fermé');
+  assert.deepEqual([v.before.hor[0].days[0], v.snapshot.hor[0].days[1]], [[[9, 18]], []]);
+  // Un écran ouvert avant le changement n'efface pas les horaires du client.
+  await assert.rejects(x.cfg.saveDraft(U, 'c1', D, null, ''), /Le client vient de changer/);
+  await x.cfg.saveDraft(U, 'c1', D, null, 'v1');
+  await x.cfg.setWeek(C, 'c1', W({ 0: [[480, 725], [840, 1440]], 1: [] }), W({ 0: [[480, 725], [840, 1440]], 1: [] }), '');
+  assert.equal(x.st.versions.length, 1, 'rien de changé : pas de version');
 });

@@ -12,7 +12,7 @@ const { PortalService } = require('../dist/portal/portal.service.js');
 const { PortalCallsService } = require('../dist/portal/portal-calls.service.js');
 const { PortalGuard } = require('../dist/portal/portal.guard.js');
 const { openState, today } = require('../dist/portal/open-state.js');
-const { ALL_PERMS } = require('../dist/portal/portal.types.js');
+const { ALL_PERMS, readPerms } = require('../dist/portal/portal.types.js');
 const { assertInScope, scopeWhere } = require('../dist/common/scope.js');
 const { ForwardsService } = require('../dist/ops/forwards.service.js');
 const { OpsService } = require('../dist/ops/ops.service.js');
@@ -143,7 +143,7 @@ test('cloisonnement : un client ne voit que lui', async () => {
 
 test('permissions : chacune ferme ses actions, tout de suite', async () => {
   const x = setup(), a = await enter(x), P = x.portal, off = (k) => ({ ...a.p, perms: { ...ALL_PERMS, [k]: false } });
-  for (const [k, f] of [['open', (p) => P.close(p)], ['open', (p) => P.reopen(p)], ['exc', (p) => P.addClosure(p, {})], ['exc', (p) => P.removeClosure(p, 'z')], ['fwd', (p) => P.forwards(p)], ['fwd', (p) => P.setForward(p, 'z', {})], ['vm', (p) => P.messages(p)], ['vm', (p) => P.recording(p, 8, 'm1')], ['vm', (p) => P.deleteMessage(p, 8, 'm1')], ['miss', (p) => P.missed(p)], ['stats', (p) => P.stats(p, '7d')], ['stats', (p) => P.live(p)], ['log', (p) => P.calls(p, '7d', {}, 0)], ['log', (p) => P.exportCalls(p, '7d', {})]])
+  for (const [k, f] of [['open', (p) => P.close(p)], ['open', (p) => P.reopen(p)], ['hours', (p) => P.hours(p)], ['hours', (p) => P.setHours(p, [], [])], ['exc', (p) => P.addClosure(p, {})], ['exc', (p) => P.removeClosure(p, 'z')], ['fwd', (p) => P.forwards(p)], ['fwd', (p) => P.setForward(p, 'z', {})], ['vm', (p) => P.messages(p)], ['vm', (p) => P.recording(p, 8, 'm1')], ['vm', (p) => P.deleteMessage(p, 8, 'm1')], ['miss', (p) => P.missed(p)], ['stats', (p) => P.stats(p, '7d')], ['stats', (p) => P.live(p)], ['log', (p) => P.calls(p, '7d', {}, 0)], ['log', (p) => P.exportCalls(p, '7d', {})]])
     await assert.rejects((async () => f(off(k)))(), status(403), k);
   await x.access.save(GC, 'cA', { perms: { ...ALL_PERMS, vm: false } }, '');
   assert.equal((await x.access.session(a.cookie, '')).perms.vm, false);
@@ -173,6 +173,19 @@ test('fermer et rouvrir : aucun texte interne ne sort', async () => {
   assert.equal((await x.portal.reopen(p)).state.byClosure, false);
   x.cfg.boxes[8] = undefined;
   await assert.rejects(x.portal.messages(p), (e) => status(502)(e) && !/Wazo|calld/.test(e.message));
+});
+
+test('heures d’ouverture : contrôles, enregistrement, accès créés avant', async () => {
+  const x = setup(), { p } = await enter(x), h = await x.portal.hours(p), was = h.days;
+  assert.deepEqual([was[0], was[6], h.hol, h.more], [[[540, 750], [840, 1050]], [], ['25/12', '01/01'], false]);
+  const week = (d) => [d, ...was.slice(1)], bad = (days, re) => assert.rejects(x.portal.setHours(p, days, was), (e) => status(400)(e) && re.test(e.message));
+  await bad(Array(7).fill([]), /au moins un jour/); await bad(week([[600, 600]]), /Lundi : la fermeture/); await bad(week([[540, 720], [700, 900]]), /Lundi : deux plages/);
+  await bad(week([[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]]), /4 plages/);
+  assert.equal(x.cfg.calls.filter((c) => c[0] === 'week').length, 0, 'rien n’est envoyé si la semaine ne va pas');
+  const r = await x.portal.setHours(p, week([[840, 1439], [480, 720]]), was);
+  assert.deepEqual(r.hours.days[0], [[480, 720], [840, 1440]], 'plages rangées, 23 h 59 vaut minuit');
+  assert.ok(r.home.state && !r.home.state.error);
+  assert.deepEqual([readPerms({ open: true, exc: true }).hours, readPerms({ open: true, exc: false }).hours, readPerms({ open: true, exc: true, hours: false }).hours], [true, false, false]);
 });
 
 test('fermetures prévues : contrôles, départ automatique, une seule fois', async () => {

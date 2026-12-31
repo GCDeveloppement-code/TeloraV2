@@ -198,13 +198,13 @@ function ClientView({ id }: { id: string }) {
       see: () => { const p = postes?.find((x) => x.ext === u.ext); if (p) { setState({ tab: 'postes' }); setSel(p); } } }));
     const persist = (d: any) => {
       if (saveT.current) clearTimeout(saveT.current);
-      saveT.current = setTimeout(() => { saveT.current = null; api(`/clients/${id}/draft`, { method: 'PUT', body: { data: d, seen: cfg.draftAt } }).catch((e) => { say(`Brouillon non enregistré : ${e.message}`); if (e.status === 409) loadCfg(); }); }, 600);
+      saveT.current = setTimeout(() => { saveT.current = null; api(`/clients/${id}/draft`, { method: 'PUT', body: { data: d, seen: cfg.draftAt, base: cfg.versions[0]?.id ?? '' } }).catch((e) => { say(`Brouillon non enregistré : ${e.message}`); if (e.status === 409) loadCfg(); }); }, 600);
     };
     const publish = async (changes: { s: string; l: string }[]) => {
       if (saveT.current) { clearTimeout(saveT.current); saveT.current = null; }
       setState({ pubing: 1, pubErr: '' });
       try {
-        await api(`/clients/${id}/draft`, { method: 'PUT', body: { data: s.draft, seen: cfg.draftAt } });
+        await api(`/clients/${id}/draft`, { method: 'PUT', body: { data: s.draft, seen: cfg.draftAt, base: cfg.versions[0]?.id ?? '' } });
         setTimeout(() => setState((st: any) => (st.pubing === 1 ? { pubing: 2 } : null)), 700);
         const r = await api<{ ok: boolean; error?: string; failed?: string }>(`/clients/${id}/publish`, { method: 'POST', body: { changes } });
         if (!r.ok) { setState({ pubing: 0, pubErr: `${r.failed} (${r.error})` }); await loadCfg(); loadLogs(); return; }

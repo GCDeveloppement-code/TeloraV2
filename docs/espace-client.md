@@ -30,12 +30,24 @@ c'est aussi la marche à suivre quand le client les a perdus.
 | Appels à rappeler | appels sans réponse des 7 derniers jours, pas encore rappelés |
 | Noms et chiffres par salarié | page Équipe, noms dans le journal. **Coupée par défaut** : ce sont des données personnelles. Sans elle, les lignes directes sont regroupées |
 | Fermer et rouvrir | fermer jusqu'au lendemain, rouvrir |
+| Régler ses heures d'ouverture | la semaine des horaires suivis par le plan d'appel. Les accès créés avant l'ont si « Prévoir une fermeture » est ouverte |
 | Prévoir une fermeture | ajouter ou supprimer des jours de fermeture |
 | Régler les renvois | renvoyer une ligne vers un numéro français ou un collègue |
 | Écouter les messages partagés | écouter et supprimer ceux des boîtes **partagées**, jamais des boîtes personnelles |
 | Personnaliser son espace | nom, logo, design, icônes et blocs de la vue d'ensemble. Coupée, l'espace reprend son apparence d'origine ; les choix du client sont gardés |
 
 Une permission retirée ou un accès coupé s'applique à la requête suivante.
+
+## Heures d'ouverture
+
+Page « Horaires ». « Enregistrer » écrit tout de suite dans Wazo, sans passer par le
+brouillon. Seule la semaine change : jours fériés, périodes réglées par GC et fermeture
+en cours restent.
+
+- Le changement devient une version (Suivi > Versions) : GC peut l'annuler.
+- Un brouillon en cours suit, sauf les jours que le technicien y a déjà changés. Une fiche
+  client ouverte avant le changement est rechargée au premier enregistrement.
+- Si GC a changé les horaires pendant que le client les modifiait, rien n'est écrasé.
 
 ## Personnalisation
 
