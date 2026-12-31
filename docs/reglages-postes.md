@@ -26,7 +26,7 @@ d'administration du W60P ; à vérifier sur une W70B et un W80DM réels.
 
 ### Sonneries Telora
 
-Le réglage « Sonnerie » propose dix sonneries Telora (liste dans `ringtones.ts`, fichiers dans
+Le réglage « Sonnerie » propose les sonneries Telora (liste dans `ringtones.ts`, fichiers dans
 `frontend/public/sonneries/`) puis celles de Yealink. **Onde** est posée d'office chez les clients
 créés ensuite (Admin, Postes, réglages de départ) ; un client existant garde la sienne.
 Pour une sonnerie Telora, le poste reçoit `ringtone.url`, qui lui fait télécharger le fichier,
