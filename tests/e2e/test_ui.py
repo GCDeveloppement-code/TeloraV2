@@ -892,7 +892,7 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Régler ce poste').click(); pg.wait_for_selector('.pst-dlg'); pg.wait_for_timeout(400)
     dlg = pg.locator('.pst-dlg').inner_text(); check('Combinés' not in dlg, 'réglages d’un fixe : rien sur les combinés')
     pg.get_by_label('Rechercher un réglage').fill('sonnerie'); ring = pg.locator('.pst-ring select'); ring.wait_for()
-    check(ring.locator('option[value^="Telora-"]').count() == 17, 'dix-sept sonneries Telora au choix')
+    check(ring.locator('option[value^="Telora-"]').count() == 25, 'vingt-cinq sonneries Telora au choix')
     ring.select_option('Telora-Bureau.wav')
     with pg.expect_response('**/sonneries/Telora-Bureau.wav') as snd: pg.locator('.pst-ring').get_by_role('button', name='Écouter').click()
     pg.locator('.pst-ring').get_by_role('button', name='Arrêter').wait_for(); check(snd.value.status in (200, 206), 'la sonnerie s’écoute avant d’être envoyée')
