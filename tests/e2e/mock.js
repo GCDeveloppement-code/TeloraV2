@@ -191,7 +191,7 @@ const FPO = require(path.join(B, 'test/fake-portal.js')).fakePortal({ clients: [
 const paccess = new PortalAccessService(FPO.db, auditLog, { get: async () => pclient });
 const CDR = require(path.join(B, 'test/fake-cdr.js')).fakeCdr();
 const { PortalCallsService } = require(path.join(B, 'dist/portal/portal-calls.service.js'));
-const portal = new PortalService(FPO.db, auditLog, FPO.cfg, fws, ops, new PortalCallsService({ get: async (p, t) => (p.startsWith('/call-logd/') ? CDR(p) : fw.get(p, t)) }));
+const portal = new PortalService(FPO.db, auditLog, FPO.cfg, fws, ops, new PortalCallsService({ get: async (p, t) => (p.startsWith('/call-logd/') ? CDR(p) : fw.get(p, t)) }), psets);
 const PCK = '__Host-telora-espace';
 async function portalRoute(req, res, path0, b) {
   const M = req.method, ip = '127.0.0.1', raw = (new RegExp(`${PCK}=([\\w-]+)`).exec(req.headers.cookie ?? '') ?? [])[1] ?? '';
@@ -212,6 +212,8 @@ async function portalRoute(req, res, path0, b) {
   if (a === 'close' || a === 'reopen') return run(() => portal[a](p));
   if (a === 'closures') return run(() => (M === 'POST' ? portal.addClosure(p, b) : portal.removeClosure(p, x)));
   if (a === 'forwards') return run(() => (x ? portal.setForward(p, x, b) : portal.forwards(p)));
+  if (a === 'phones') return run(() => (M === 'PUT' ? portal.choosePhones(p, b) : portal.phones(p)));
+  if (a === 'walls') return run(() => (M === 'DELETE' ? portal.removeWall(p, x) : portal.addWall(p, b.jpg)));
   if (a === 'hours') return run(() => (M === 'PUT' ? portal.setHours(p, b.days, b.was) : portal.hours(p)));
   if (a === 'missed') return run(() => portal.missed(p));
   const Q = Object.fromEntries(new URL(`http://x${req.url}`).searchParams);
@@ -314,6 +316,7 @@ http.createServer((req, res) => {
     let sm; if ((sm = u.match(/^\/clients\/[\w-]+\/sounds(?:\/([^/?]+))?(?:\/(info|audio|convert))?(?:\?(.*))?$/))) return soundRoute(req, res, sm, raw);
     if (u === '/auth/me') return send(res, 200, { ...ME, mfaPassed: true, display });
     if (u === '/auth/display' && req.method === 'PUT') { display = b; return send(res, 200, b); }
+    if (u.startsWith('/fonds/')) return portal.wall(u.slice(7)).then((d) => { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); res.end(d); }, () => send(res, 404, {}));
     if (u === '/portal' || u.startsWith('/portal/')) return portalRoute(req, res, u.slice(8), b);
     let po; if ((po = u.match(/^\/clients\/[\w-]+\/portal(?:\/(link|closures)(?:\/([\w-]+))?)?$/))) return portalAdmin(req, res, po, b);
     if (u === '/parc') return wrap(res, parc.view(ME));

@@ -15,7 +15,7 @@ import './raccordement.css';
 import './postes-settings.css';
 
 type Fam = 'fixe' | 'sansfil';
-type F = { fam?: Fam; k: string; l: string; t: 'sel' | 'bool' | 'int' | 'text'; o?: [string, string][]; min?: number; max?: number; q?: string; y?: string };
+type F = { fam?: Fam; k: string; l: string; t: 'sel' | 'bool' | 'int' | 'text' | 'wall'; o?: [string, string][]; min?: number; max?: number; q?: string; y?: string };
 type G = { fam?: Fam; k: string; l: string; brand?: 'yealink'; f: F[] };
 type Cat = { groups: G[]; blocked: { p: string; why: string }[]; maxRaw: number };
 type Row = { k: string; v: string };
@@ -146,7 +146,7 @@ function SettingsEd({ cat, title, sub, mine, up, fams, brand, busy, close, save 
           <div className="rk-adv">
             <div className="xsr rk-find"><Search size={15} /><input className="in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un réglage" aria-label="Rechercher un réglage" /></div>
             <ThemeNav needle={needle} items={groups.flatMap((g) => {
-              const fs = g.f.filter(hit); if (!fs.length) return [];
+              const fs = g.f.filter((f) => hit(f) && (f.t !== 'wall' || (!!up && set[f.k] !== undefined))); if (!fs.length) return [];
               const n = g.f.filter((f) => set[f.k] !== undefined).length; const I = ICON[g.k] ?? SlidersHorizontal;
               return [{ k: g.k, l: g.l, icon: <I size={15} />, n, tag: mix && g.fam ? <span className="chip pst-brand">{FAM[g.fam]}</span> : g.brand ? <span className="chip pst-brand">Yealink</span> : undefined, body: fs.map((f) => <FieldS key={f.k} f={mix && f.fam && !g.fam ? { ...f, l: `${f.l} (${FAM[f.fam].toLowerCase()})` } : f} v={set[f.k] ?? ''} upv={up?.set[f.k]} put={put} />) }];
             })} />
@@ -191,6 +191,8 @@ export function Dlg({ icon, title, sub, close, foot, children }: { icon: React.R
 
 function FieldS({ f, v, upv, put }: { f: F; v: string; upv?: string; put: (k: string, v: string) => void }) {
   const inh = upv !== undefined ? `Client : ${label(f, upv)}` : 'Défaut Wazo';
+  // Choisi dans l'espace client : ici, on ne peut que revenir au fond d'origine.
+  if (f.t === 'wall') return <Lbl l={f.l} k={f.y} q={f.q}><select className="in rk-set" value={v} onChange={(e) => put(f.k, e.target.value)}>{v !== 'Default.jpg' && <option value={v}>Choisi par le client</option>}<option value="Default.jpg">D’origine</option></select></Lbl>;
   if (f.t === 'bool' || f.t === 'sel') {
     const o: [string, string][] = f.t === 'bool' ? [['1', 'Oui'], ['0', 'Non']] : f.o!;
     const field = <Lbl l={f.l} k={f.y} q={f.q}><select className={`in ${v ? 'rk-set' : ''}`} value={v} onChange={(e) => put(f.k, e.target.value)}>

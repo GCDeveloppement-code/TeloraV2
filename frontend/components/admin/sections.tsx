@@ -72,14 +72,14 @@ export function Operators({ builtin, usage, ...p }: P & { builtin: string[]; usa
 }
 
 // ---------- réglages de départ des postes ----------
-type PF = { k: string; l: string; t: 'sel' | 'bool' | 'int' | 'text'; o?: [string, string][]; min?: number; max?: number; q?: string };
+type PF = { k: string; l: string; t: 'sel' | 'bool' | 'int' | 'text' | 'wall'; o?: [string, string][]; min?: number; max?: number; q?: string };
 export type PhoneCat = { groups: { k: string; l: string; brand?: string; f: PF[] }[]; blocked: { p: string; why: string }[]; maxRaw: number };
 export function PhoneDefaults({ cat, ...p }: P & { cat: PhoneCat }) {
   const v = valueOf(p.s, p.draft) as { set: Record<string, string>; raw: { k: string; v: string }[] };
   const put = (k: string, x: string) => { const set = { ...v.set }; if (x) set[k] = x; else delete set[k]; p.set(p.s.k, { ...v, set }); };
   const raw = (r: typeof v.raw) => p.set(p.s.k, { ...v, raw: r });
   const why = (k: string) => cat.blocked.find((b) => k.toLowerCase().startsWith(b.p))?.why ?? null;
-  const items = [...cat.groups.map((g) => ({ k: g.k, l: g.l, icon: <Phone size={14} />, n: g.f.filter((f) => v.set[f.k]).length, tag: g.brand ? <span className="adt">Yealink</span> : undefined, body: <>{g.f.map((f) => (
+  const items = [...cat.groups.map((g) => ({ k: g.k, l: g.l, icon: <Phone size={14} />, n: g.f.filter((f) => v.set[f.k]).length, tag: g.brand ? <span className="adt">Yealink</span> : undefined, body: <>{g.f.filter((f) => f.t !== 'wall').map((f) => (
     <Row key={f.k} k={f.k} l={f.l} q={f.q} err={f.t === 'int' && v.set[f.k] ? numErr(v.set[f.k], f.min, f.max) : null}>
       {f.t === 'sel' || f.t === 'bool' ? <select className="in" value={v.set[f.k] ?? ''} onChange={(e) => put(f.k, e.target.value)} aria-label={f.l}><option value="">Valeur de Wazo</option>{(f.o ?? [['1', 'Oui'], ['0', 'Non']]).map(([x, l]) => <option key={x} value={x}>{l}</option>)}</select>
         : <input className="in" value={v.set[f.k] ?? ''} placeholder="Valeur de Wazo" onChange={(e) => put(f.k, e.target.value)} aria-label={f.l} />}

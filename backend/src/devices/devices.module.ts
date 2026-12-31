@@ -12,5 +12,5 @@ import { ProvHitController } from './prov-hit.controller';
 import { ProvHitService } from './prov-hit.service';
 import { SyncTrackerService } from './sync-tracker.service';
 
-@Module({ imports: [ClientsModule, AuthModule, RpsModule], controllers: [SettingsController, DevicesController, ClockController, ProvHitController], providers: [DevicesService, ClockService, SettingsService, ProvHitService, SyncTrackerService], exports: [DevicesService] })
+@Module({ imports: [ClientsModule, AuthModule, RpsModule], controllers: [SettingsController, DevicesController, ClockController, ProvHitController], providers: [DevicesService, ClockService, SettingsService, ProvHitService, SyncTrackerService], exports: [DevicesService, SettingsService] })
 export class DevicesModule {}

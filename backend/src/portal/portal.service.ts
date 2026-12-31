@@ -1,8 +1,13 @@
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '../config/config.service';
 import { checkWeek, toWeek, type Week } from '../config/week';
+import { nightlyOn } from '../devices/clock';
+import { TELORA_RINGS } from '../devices/ringtones';
+import { SettingsService, type Apply } from '../devices/settings.service';
+import { isWall, readWall, WALL_NONE, WALLS, wallFile } from '../devices/wallpapers';
 import { ForwardsService } from '../ops/forwards.service';
 import { OpsService } from '../ops/ops.service';
 import { BadSpan, byNumber, byPerson, filterCalls, heat, hoursOf, impersonal, inHours, lineOf, series, spanName, summary, tidyNum, toCallBack, toCsv, type Call, type Line, type LogQuery, type Span } from './metrics';
@@ -13,6 +18,9 @@ import { portalUser, type Perm, type PortalCtx } from './portal.types';
 
 const DAY = 86400_000;
 const MAX_DAYS = 60, MAX_PLANNED = 20, MISSED_MAX = 100, LOG_PAGE = 50;
+// Images gardées par client pour ses téléphones. Sonneries : celles qu'il peut écouter avant de choisir.
+const MAX_WALLS = 8;
+const RINGS = [...TELORA_RINGS.map(([id, l]) => ({ id, label: l.replace(' (Telora)', '') })), { id: 'Silent.wav', label: 'Silencieux' }];
 // Le client ne renvoie que vers la France ou un numéro interne : l'étranger passe par GC (fraude).
 const FRENCH = /^(?:0|\+33|0033)[1-9]\d{8}$/, INTERNAL = /^\d{2,6}$/;
 const BUSY = 'Cette action n’est pas possible pour le moment. Actualisez la page.';
@@ -29,7 +37,7 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
   private log = new Logger('Espace client');
   private timer: NodeJS.Timeout | null = null;
   private busy = new Set<string>();
-  constructor(private prisma: PrismaService, private audit: AuditService, private cfg: ConfigService, private fwd: ForwardsService, private ops: OpsService, private cdr: PortalCallsService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private cfg: ConfigService, private fwd: ForwardsService, private ops: OpsService, private cdr: PortalCallsService, private sets: SettingsService) {}
 
   onModuleInit() { this.timer = setInterval(() => this.startPlanned().catch((e) => this.log.warn(`Fermetures prévues : ${e.message}`)), 60_000); }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
@@ -213,6 +221,56 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
       if (cur.dnd !== (b.mode === 'dnd')) await this.ops.setDnd(p.user, id, uuid, b.mode === 'dnd', p.ip);
       return this.people(await this.fwd.board(p.user, id));
     });
+  }
+
+  // ---------- téléphones : sonnerie et fond d'écran ----------
+  private async walls(clientId: string) {
+    const l = await this.prisma.phoneWallpaper.findMany({ where: { clientId }, orderBy: { createdAt: 'asc' }, select: { key: true } });
+    return [...new Set(l.map((x) => `perso-${x.key}`))];
+  }
+  private async phoneView(p: PortalCtx) {
+    const [phones, own] = await Promise.all([this.sets.phones(p.user, p.client.id), this.walls(p.client.id)]);
+    return { phones, rings: RINGS, walls: WALLS.map(([id, label]) => ({ id, label })), own, night: nightlyOn() };
+  }
+  phones(p: PortalCtx) { this.need(p, 'phone'); return this.safe(p, () => this.phoneView(p)); }
+
+  choosePhones(p: PortalCtx, b: { phone?: string; ring?: string; wall?: string; apply: Apply }) {
+    this.need(p, 'phone');
+    return this.safe(p, async () => {
+      if (b.ring === undefined && b.wall === undefined) throw no('Choisissez une sonnerie ou un fond d’écran.');
+      if (b.ring !== undefined && !RINGS.some((r) => r.id === b.ring)) throw no('Cette sonnerie n’existe plus. Actualisez la page.');
+      if (b.wall !== undefined && b.wall !== WALL_NONE && !WALLS.some(([k]) => k === b.wall) && !(await this.walls(p.client.id)).includes(b.wall)) throw no('Cette image n’existe plus. Actualisez la page.');
+      const apply = nightlyOn() ? b.apply : 'now';
+      const { envoyes, echecs } = await this.sets.choosePhones(p.user, p.client.id, { phone: b.phone ?? null, ring: b.ring, wall: b.wall, apply }, p.ip);
+      return { ...(await this.phoneView(p)), sent: envoyes, failed: echecs };
+    });
+  }
+
+  addWall(p: PortalCtx, jpg: string) {
+    this.need(p, 'phone');
+    return this.safe(p, async () => {
+      if ((await this.walls(p.client.id)).length >= MAX_WALLS) throw no(`Vous avez déjà ${MAX_WALLS} images. Supprimez-en une d’abord.`);
+      const files = await readWall(jpg);
+      if (!files) throw no('Cette image ne convient pas. Essayez-en une autre.');
+      const key = randomBytes(16).toString('hex'), id = `perso-${key}`;
+      await this.prisma.phoneWallpaper.createMany({ data: files.map(([size, data]) => ({ name: wallFile(id, size), key, clientId: p.client.id, data: new Uint8Array(data) })) });
+      return { id, own: await this.walls(p.client.id) };
+    });
+  }
+  removeWall(p: PortalCtx, id: string) {
+    this.need(p, 'phone');
+    return this.safe(p, async () => {
+      if (!(await this.walls(p.client.id)).includes(id)) throw new NotFoundException();
+      // Un téléphone remis à zéro la redemanderait.
+      if ((await this.sets.phones(p.user, p.client.id)).some((x) => x.wall === id)) throw no('Cette image est encore affichée sur un téléphone.');
+      await this.prisma.phoneWallpaper.deleteMany({ where: { clientId: p.client.id, key: id.slice(6) } });
+      return { own: await this.walls(p.client.id) };
+    });
+  }
+  async wall(file: string) {
+    const w = file.startsWith('perso-') && isWall(file) ? await this.prisma.phoneWallpaper.findUnique({ where: { name: file } }) : null;
+    if (!w) throw new NotFoundException();
+    return Buffer.from(w.data);
   }
 
   // ---------- messages : boîtes partagées seulement, jamais celle d'une personne ----------

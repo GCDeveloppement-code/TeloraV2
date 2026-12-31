@@ -33,6 +33,10 @@ Pour une sonnerie Telora, le poste reçoit `ringtone.url`, qui lui fait téléch
 puis `phone_setting.ring_type`. Le fichier vient de `https://prov.appgcd.fr/sonneries/`
 (`TELORA_RINGS_URL` pour une autre adresse), public et sans clé. Les combinés sans fil n'ont pas ce réglage.
 Ajouter une sonnerie : un WAV PCMU 8 kHz mono de 100 Ko au plus et une ligne dans la liste (vérifiés par les tests).
+
+Le fond d'écran (`y_wall`, liste et tailles dans `wallpapers.ts`) se choisit dans l'espace client,
+page « Téléphones ». Le poste reçoit `wallpaper_upload.url` puis `phone_setting.backgrounds`. Écran
+couleur seulement : voir `docs/espace-client.md`.
 À vérifier sur un vrai poste : téléchargement et volume.
 
 ### Trois étages

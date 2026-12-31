@@ -113,6 +113,22 @@
 .app.app .esp-looks .uh{margin-bottom:12px}.esp-looks .ucards{grid-template-columns:repeat(auto-fit,minmax(min(170px,44%),1fr))}.esp-undo{margin-top:auto;align-self:flex-start}
 .esp-br{flex-wrap:wrap}.esp-br img+b{flex:1 1 120px}
 
+/* Téléphones : sonnerie et fond d'écran */
+.esp-sc{flex:none;position:relative;width:76px;aspect-ratio:480/272;border-radius:8px;border:3px solid #15181d;background:#3a4350 center/cover;color:#fff;overflow:hidden}.esp-sc b{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.esp-sc.none{display:grid;place-items:center;border-color:transparent;background:var(--hov);color:var(--mute)}
+.esp-sc.big{width:100%;box-sizing:border-box;border-width:4px;border-radius:11px}.esp-sc.big b{font-size:19px}
+.esp-dlg.esp-ped{width:min(860px,calc(100vw / var(--z,1) - 24px));max-height:calc(100dvh / var(--z,1) - 24px)}.esp-ped[open]{display:flex;flex-direction:column;gap:16px}
+.esp-pb2{display:grid;grid-template-columns:minmax(210px,260px) minmax(0,1fr);gap:28px;overflow-y:auto;min-height:0;padding:6px;margin:-6px}
+.esp-ped fieldset{border:0;margin:0;padding:0;min-width:0}.esp-ped legend{padding:0;margin-bottom:10px;font-size:15px;font-weight:700}.esp-ped fieldset>.mute{margin-bottom:10px;font-size:14px}
+.esp-rl>div{display:flex;align-items:center;min-height:42px;padding-right:4px;border-radius:10px}.esp-rl>div:hover{background:var(--hov)}.esp-rl .on{background:color-mix(in srgb,var(--acc) 14%,transparent)}.esp-rl label{flex:1;display:flex;align-items:center;gap:10px;min-height:42px;padding-left:10px;font-size:15px;cursor:pointer}.esp-ped input[type=radio]{accent-color:var(--acc);width:17px;height:17px;margin:0;flex:none}
+.esp-wg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+.esp-wl{position:relative;display:flex;flex-direction:column;gap:6px;font-size:14px;cursor:pointer}.esp-wl input{position:absolute;opacity:0}.esp-wl>span:last-child{padding-left:2px}.esp-wl.on>span:last-child{font-weight:700}.esp-wl.on .esp-sc{outline:3px solid var(--acc);outline-offset:2px}.esp-wl:has(:focus-visible) .esp-sc{outline:3px solid var(--ink);outline-offset:3px}
+.esp-own{position:relative}.esp-own .ico{position:absolute;right:0;bottom:-6px}
+.esp-wa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:480/272;border:2px dashed var(--line);border-radius:11px;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}.esp-wa:hover{background:var(--hov)}
+.esp-ft{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:14px;border-top:1px solid var(--line)}.esp-ft p{font-size:14px;color:var(--mute)}.esp-ft .esp-acts{margin-left:auto}
+@media (max-width:640px){.esp-dlg.esp-ped{padding:18px}.esp-pb2{grid-template-columns:minmax(0,1fr);gap:22px}.esp-wg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.esp-ph{flex-wrap:wrap}.esp-ph .esp-who{flex:1 1 calc(100% - 92px)}.esp-ph>.esp-who+*{margin-left:auto}.esp-ph>.esp-who+small{margin-left:88px;text-align:left}.esp-ft .esp-acts{width:100%;flex-wrap:nowrap;gap:8px}.esp-ft .btn{flex:1 1 auto;justify-content:center;padding-inline:10px;white-space:nowrap}.esp-ft .btn svg{display:none}}
+
 /* Heures d'ouverture : la semaine en barres n'est là que si la place le permet, colonnes alignées d'un jour à l'autre. */
 .esp-hf{display:flex;flex-direction:column;gap:16px}
 .esp-wk{list-style:none;display:grid;grid-template-columns:150px minmax(0,1fr) auto}.esp-wk li{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;gap:10px 22px;min-height:44px;padding:8px 0;border-top:1px solid var(--line)}.esp-wk li:first-child{border-top:0}

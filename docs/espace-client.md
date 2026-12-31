@@ -34,6 +34,7 @@ c'est aussi la marche à suivre quand le client les a perdus.
 | Prévoir une fermeture | ajouter ou supprimer des jours de fermeture |
 | Régler les renvois | renvoyer une ligne vers un numéro français ou un collègue |
 | Écouter les messages partagés | écouter et supprimer ceux des boîtes **partagées**, jamais des boîtes personnelles |
+| Choisir sonnerie et fond d’écran | page Téléphones : écouter et choisir la sonnerie, choisir un fond ou envoyer une image, pour un téléphone ou pour tous |
 | Personnaliser son espace | nom, logo, design, icônes et blocs de la vue d'ensemble. Coupée, l'espace reprend son apparence d'origine ; les choix du client sont gardés |
 
 Une permission retirée ou un accès coupé s'applique à la requête suivante.
@@ -61,6 +62,26 @@ la lecture restent propres à chaque appareil.
   ne couvre pas n'est jamais proposé.
 - **Logo** : réduit et converti en PNG par le navigateur. Le serveur n'accepte qu'un PNG
   de 200 Ko et 600 pixels de côté au plus, et ne le sert qu'à ce client.
+
+## Téléphones
+
+Le client écoute une sonnerie avant de la choisir et voit le fond comme sur le poste. Il
+applique tout de suite ou la nuit suivante, car le poste redémarre. Seuls ces deux réglages lui
+sont ouverts ; les autres réglages du poste ne bougent pas.
+
+- **Sonnerie** : tous les téléphones fixes Yealink.
+- **Fond d'écran** : écrans couleur seulement (T29G, T33, T34W, T44, T46, T48, T52S, T54, T56A,
+  T57W, T58, T73, T74, T77U, T85W, T87W, T88). Les T30P, T31, T41, T42, T43U, T53 et T53W n'en ont pas.
+- **Ni l'un ni l'autre** : combinés sans fil, Grandstream et Fanvil. L'espace renvoie au menu de l'appareil.
+- **« Changer sur tous »** : la sonnerie devient celle du client, un poste ajouté ensuite l'aura.
+  Le fond est posé sur chaque poste : un poste ajouté ensuite garde celui d'origine.
+- **Image du client** : le navigateur l'envoie en JPEG, le serveur la réécrit à la taille de chaque
+  écran (`PhoneWallpaper`, 8 images au plus). Le poste la lit à
+  `https://prov.appgcd.fr/fonds/perso/`, sans session, sous un nom tiré au hasard. Les fonds
+  proposés sont dans `frontend/public/fonds/`. `TELORA_WALLS_URL` change l'adresse.
+- Dans Postes, le fond choisi se voit dans les réglages du poste, avec le retour à celui d'origine.
+
+À vérifier sur un vrai poste : téléchargement du fond, et lisibilité des touches par-dessus.
 
 ## Ce que disent les chiffres
 
