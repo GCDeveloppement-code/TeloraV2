@@ -60,7 +60,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       D.vm.forEach(v=>{if(v.greet)o.push({t:'snd',id:v.greet,l:'Boîte '+v.name+', annonce jouée',own:['vm',v.id],un:()=>{v.greet='';}});
         if(v.kind==='grp')v.owners.forEach(k=>o.push({t:'user',id:k,l:'Consulte la boîte '+v.name,own:['vm',v.id],un:()=>{v.owners=v.owners.filter(x=>x!==k);}}));});
       return o;};
-    const goOwn=own=>{if(own[0]==='nums')setState({ed:null,tab:'nums',ne:own[1]});else if(own[0]==='plan')setState({ed:null,tab:'plan',pb:own[1],dpt:''});else openEd(own[0],own[1],own[2]||'');};
+    const goOwn=own=>{if(own[0]==='nums')setState({ed:null,tab:'nums',ne:own[1]});else if(own[0]==='plan')setState(st=>({ed:null,tab:'plan',view:'sch',pb:own[1],psel:'plan::'+own[1],pv:st.pv==='sim'?'sch':st.pv,dpt:''}));else openEd(own[0],own[1],own[2]||'');};
     const refsOf=(t,id)=>slots(SV).filter(x=>{const d=x.get();return d&&d.t===t&&d.id===id;}).map(x=>({l:x.l,kind:'Destination',go:()=>goOwn(x.own)}))
       .concat(links(SV).filter(x=>x.t===t&&x.id===id).map(x=>({l:x.l,kind:'Lien',go:()=>goOwn(x.own)})));
     const purge=(D,t,id)=>{const fb=repli(D,t,id);
@@ -432,6 +432,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     ['grp','files','svi','vm','snd'].forEach(t=>SV[t].forEach(x=>{if(!String(x.name||'').trim())PRB.push({lvl:'err',l:NAMES[t]+' sans nom',go:()=>openEd(t,x.id)});}));
     SV.svi.forEach(i=>i.keys.forEach(k=>{if(!k.d)PRB.push({lvl:'err',l:'SVI '+i.name+' : la touche '+k.k+' ne mène nulle part',go:()=>openEd('svi',i.id,'k:'+k.k)});}));
     BR.forEach(b=>{if(b.chain.some(c=>c.loop))PRB.push({lvl:'err',l:'Boucle dans le plan d’appel, branche « '+b.l+' »',go:()=>setState({tab:'plan'})});});
+    if(plv.nums.length)BR.forEach(b=>{if(!SV.plan[b.id])PRB.push({lvl:'warn',l:'Plan d’appel, branche « '+b.l+' » : les appels n’arrivent nulle part',go:()=>goOwn(['plan',b.id])});});
     SV.nums.forEach(n=>{if(!n.d)PRB.push({lvl:'warn',l:'Le '+n.num+' n’arrive nulle part',go:()=>setState({tab:'nums',ne:n.id})});});
     SV.grp.forEach(g=>{if(!g.members.length)PRB.push({lvl:'warn',l:'Groupe '+g.name+' : aucun membre, personne ne sonnera',go:()=>openEd('grp',g.id)});});
     SV.files.forEach(q=>{if(!q.agents.length)PRB.push({lvl:'warn',l:'File '+q.name+' : aucun agent',go:()=>openEd('files',q.id)});});
@@ -452,7 +453,7 @@ export function buildServices(env: any, s: any, setState: any): any {
       okL:'Publié à '+(VERS[0]?VERS[0].t:''),
       steps:STEPS.map((l,i)=>({l:l,cls:PBING>i+1||PBING===4?'done':PBING===i+1?'cur':''})),stepL:STEPS[Math.max(0,PBING-1)],pct:Math.round(Math.min(PBING,4)/4*100),
       open:!!s.pbOpen,toggle:()=>setState({pbOpen:!s.pbOpen}),openL:s.pbOpen?'Masquer':'Voir les changements',
-      items:DIFF,probs:PRB.map(p=>Object.assign({},p,{cls:p.lvl,isErr:p.lvl==='err'})),hasProbs:PRB.length>0,noProbs:!PRB.length,
+      items:DIFF,probs:PRB.map(p=>Object.assign({},p,{go:()=>{setState({pbOpen:false});p.go();},cls:p.lvl,isErr:p.lvl==='err'})),hasProbs:PRB.length>0,noProbs:!PRB.length,
       sim:()=>setState(st=>({tab:'plan',view:'sch',pv:'sim',ed:null,psel:null,pbOpen:false,sim:(st.sim||0)+1})),publish:publish,
       askAll:()=>setState({pbx:1}),noAll:()=>setState({pbx:0}),confirmAll:!!s.pbx,notConfirm:!s.pbx,
       discard:()=>{setState({pbx:0,pbOpen:false,ed:null,draft:null});env.discard();}};
