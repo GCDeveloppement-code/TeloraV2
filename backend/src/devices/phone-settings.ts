@@ -18,10 +18,12 @@
 import { HOST_RE } from '../ops/trunk.rules';
 import { stored } from '../settings/store';
 import { DEFAULT_RING, ringLines, TELORA_RINGS } from './ringtones';
+import { isWall, wallLines } from './wallpapers';
 
 // fam : réglage réservé aux téléphones fixes (touches, port PC, écran) ou aux combinés sans fil. Absent : les deux.
 export type Family = 'fixe' | 'sansfil';
-export type FieldT = 'sel' | 'bool' | 'int' | 'text';
+// wall : fond d'écran, un fichier à la taille de l'écran du poste (choisi dans l'espace client).
+export type FieldT = 'sel' | 'bool' | 'int' | 'text' | 'wall';
 export type SField = { k: string; l: string; t: FieldT; o?: [string, string][]; min?: number; max?: number; q?: string; y?: string; host?: boolean; fam?: Family };
 export type Group = { k: string; l: string; brand?: 'yealink'; fam?: Family; f: SField[] };
 export type Values = Record<string, string>;
@@ -74,6 +76,7 @@ export const GROUPS: Group[] = [
     fixe(sel('y_date_format', 'Format de la date', [['3', 'JJ/MM/AAAA'], ['1', 'JJ-MMM-AA'], ['2', 'AAAA-MM-JJ'], ['5', 'JJ MMM AAAA'], ['6', 'JJJ JJ MMM'], ['0', 'JJJ MMM JJ'], ['4', 'MM/JJ/AA']], undefined, 'local_time.date_format')),
     fixe(sel('y_backlight', 'Rétroéclairage', [['0', 'Toujours allumé'], ...secs(['15', '30', '60', '120', '300', '600', '1800', '3600', '21600'])], undefined, 'phone_setting.backlight_time')),
     fixe(sel('y_screensaver', 'Économiseur d’écran après', secs(['15', '30', '60', '120', '300', '600', '1800', '3600', '7200', '21600']), undefined, 'screensaver.wait_time')),
+    fixe({ k: 'y_wall', l: 'Fond d’écran', t: 'wall', y: 'phone_setting.backgrounds' }),
     sel('y_web_lang', 'Langue de l’interface web', [['French', 'Français'], ['English', 'Anglais'], ['German', 'Allemand'], ['Spanish', 'Espagnol'], ['Italian', 'Italien']], undefined, 'lang.wui'),
     fixe(yn('y_led_vm', 'Voyant pour les messages vocaux', undefined, 'phone_setting.mail_power_led_flash_enable')),
     fixe(yn('y_led_missed', 'Voyant pour les appels manqués', undefined, 'phone_setting.missed_call_power_led_flash.enable'))] },
@@ -122,6 +125,7 @@ export function checkValues(v: Record<string, unknown>): Values {
     const s = String(raw ?? '').trim(); if (!s) continue;
     if (f.t === 'bool' && s !== '1' && s !== '0') throw new Error(`${f.l} : oui ou non attendu`);
     if (f.t === 'sel' && !f.o!.some(([x]) => x === s)) throw new Error(`${f.l} : valeur non proposée`);
+    if (f.t === 'wall' && !isWall(s)) throw new Error(`${f.l} : image inconnue`);
     if (f.t === 'int') { const n = Number(s); if (!/^\d{1,5}$/.test(s) || n < f.min! || n > f.max!) throw new Error(`${f.l} : nombre de ${f.min} à ${f.max} attendu`); }
     if (f.t === 'text') { if (s.length > 253 || !(IPV4.test(s) || (f.host && HOST_RE.test(s)))) throw new Error(`${f.l} : adresse IP ou nom d’hôte attendu`); }
     out[k] = s;
@@ -163,7 +167,7 @@ function provdValue(f: SField, s: string): unknown {
 // Lignes Yealink (guidées puis brutes : la dernière valeur l'emporte dans le fichier).
 export function yealinkLines(v: Values, raw: Row[]): string {
   const l: string[] = [];
-  for (const f of FIELDS) if (f.y && v[f.k] !== undefined) l.push(...(f.k === 'y_ring' ? ringLines(v[f.k]) : []), `${f.y} = ${v[f.k]}`);
+  for (const f of FIELDS) if (f.y && v[f.k] !== undefined) l.push(...(f.k === 'y_ring' ? ringLines(v[f.k]) : f.k === 'y_wall' ? wallLines(v[f.k]) : []), `${f.y} = ${v[f.k]}`);
   // Sans cette ligne, la borne ne transmet pas ces réglages à ses combinés.
   if (FIELDS.some((f) => f.y?.startsWith('custom.handset.') && v[f.k] !== undefined)) l.unshift('auto_provision.handset_configured.enable = 1');
   for (const r of raw) l.push(`${r.k} = ${r.v}`);

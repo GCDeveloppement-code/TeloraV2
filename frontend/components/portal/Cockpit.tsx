@@ -2,7 +2,7 @@
 // L'espace client une fois connecté : la présentation de Telora (menu à gauche, en-tête, cartes)
 // aux couleurs du partenaire. Une rubrique n'existe que si GC l'a permise.
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ArrowRightLeft, CalendarClock, Hash, Home, Lock, LogOut, Mail, Phone, PhoneForwarded, PhoneMissed, RefreshCw, Settings2, Users, Voicemail, type LucideIcon } from '@/components/icons';
+import { ArrowRightLeft, CalendarClock, Hash, Home, Lock, LogOut, Mail, Phone, PhoneForwarded, PhoneMissed, RefreshCw, Settings2, Smartphone, Users, Voicemail, type LucideIcon } from '@/components/icons';
 import { ReadingButton } from '@/components/Affichage';
 import { ThemeToggle, Toast, useSec } from '@/components/AppRoot';
 import { iniOf } from '@/components/services/engine';
@@ -12,14 +12,15 @@ import { Closures, Forwards, Messages } from './Daily';
 import { LinesPage, Overview, TeamPage, useStats } from './Figures';
 import { CallBacks, Journal, type Back } from './Journal';
 import { Perso } from './Perso';
+import { Phones } from './Phones';
 import { Ask, Card, PERIODS, Say, Seg, int, useBlock, type HomeData, type Look, type Perm, type Period } from './parts';
 import { brandStyle } from './Shell';
 
-type View = 'perso' | 'vue' | 'appels' | 'rappels' | 'numeros' | 'equipe' | 'messages' | 'renvois' | 'ouverture';
+type View = 'perso' | 'vue' | 'appels' | 'rappels' | 'numeros' | 'equipe' | 'messages' | 'renvois' | 'telephones' | 'ouverture';
 // Rubrique, titre, icône, couleur du menu, permission.
 const VIEWS: [View, string, LucideIcon, string, Perm][] = [['vue', 'Vue d’ensemble', Home, 'ov', 'stats'], ['appels', 'Appels', ArrowRightLeft, 'postes', 'log'], ['rappels', 'À rappeler', PhoneMissed, 'plan', 'miss'], ['numeros', 'Numéros et files', Hash, 'info', 'stats'], ['equipe', 'Équipe', Users, 'users', 'people'],
-  ['messages', 'Messages', Voicemail, 'sons', 'vm'], ['renvois', 'Renvois', PhoneForwarded, 'serv', 'fwd'], ['ouverture', 'Fermetures', CalendarClock, 'act', 'exc'], ['perso', 'Personnaliser', Settings2, 'postes', 'look']];
-const GROUPS: [string, View[]][] = [['Vos appels', ['vue', 'appels', 'rappels', 'numeros', 'equipe']], ['Au quotidien', ['messages', 'renvois', 'ouverture', 'perso']]];
+  ['messages', 'Messages', Voicemail, 'sons', 'vm'], ['renvois', 'Renvois', PhoneForwarded, 'serv', 'fwd'], ['telephones', 'Téléphones', Smartphone, 'users', 'phone'], ['ouverture', 'Fermetures', CalendarClock, 'act', 'exc'], ['perso', 'Personnaliser', Settings2, 'postes', 'look']];
+const GROUPS: [string, View[]][] = [['Vos appels', ['vue', 'appels', 'rappels', 'numeros', 'equipe']], ['Au quotidien', ['messages', 'renvois', 'telephones', 'ouverture', 'perso']]];
 const DATED: View[] = ['vue', 'appels', 'numeros', 'equipe'];
 
 export function Cockpit({ first, onOut }: { first: HomeData; onOut: () => void }) {
@@ -97,6 +98,7 @@ function Menu({ h, view, allowed, go, onOut, period, setPeriod, title, heading, 
         {view === 'rappels' && <Card title="Appels sans réponse des 7 derniers jours">{backErr && !back ? <p role="alert">{backErr}</p> : back ? <CallBacks list={back.calls} /> : <p className="mute">Lecture…</p>}</Card>}
         {view === 'messages' && <Messages />}
         {view === 'renvois' && <Forwards />}
+        {view === 'telephones' && <Phones />}
         {view === 'perso' && <Perso h={h} look={look} />}
         {view === 'ouverture' && <Closures list={h.closures} onHome={put} />}
       </div></div>

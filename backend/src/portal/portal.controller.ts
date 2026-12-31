@@ -1,11 +1,12 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import { ArrayUnique, IsArray, IsBoolean, IsDefined, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import type { Request, Response } from 'express';
 import { CurrentUser, PreMfa, Public } from '../auth/decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { ICOS, SKINS } from '../auth/dto';
+import { WALL_MAX } from '../devices/wallpapers';
 import { HOUR, num } from '../settings/store';
 import { BLOCKS, LOGO_MAX, type Block } from './look';
 import { PERIODS, type Kind, type Period } from './metrics';
@@ -24,7 +25,7 @@ class ClosureDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Indiquez une date' }) to: string;
 }
 class ForwardDto { @IsIn(['ok', 'fwd', 'dnd']) mode: 'ok' | 'fwd' | 'dnd'; @IsOptional() @IsString() @MaxLength(30) number?: string; }
-class PermsDto { @IsBoolean() stats: boolean; @IsBoolean() log: boolean; @IsBoolean() people: boolean; @IsBoolean() open: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; @IsBoolean() look: boolean; }
+class PermsDto { @IsBoolean() stats: boolean; @IsBoolean() log: boolean; @IsBoolean() people: boolean; @IsBoolean() open: boolean; @IsBoolean() exc: boolean; @IsBoolean() fwd: boolean; @IsBoolean() vm: boolean; @IsBoolean() miss: boolean; @IsBoolean() phone: boolean; @IsBoolean() look: boolean; }
 class LookDto {
   @IsIn(SKINS) skin: string;
   @IsIn(ICOS) ico: string;
@@ -32,6 +33,14 @@ class LookDto {
   @IsArray() @ArrayUnique() @IsIn(BLOCKS, { each: true }) home: Block[];
 }
 class LogoDto { @IsString() @MaxLength(LOGO_MAX * 1.4) png: string; }
+// phone absent : tous les téléphones.
+class PhoneDto {
+  @IsOptional() @Matches(/^[0-9a-f]{32}$/) phone?: string;
+  @IsOptional() @IsString() @MaxLength(40) ring?: string;
+  @IsOptional() @IsString() @MaxLength(60) wall?: string;
+  @IsIn(['now', 'night']) apply: 'now' | 'night';
+}
+class WallDto { @IsString() @MaxLength(WALL_MAX * 1.4) jpg: string; }
 class PeriodDto { @IsIn(PERIODS) period: Period; }
 class LogDto extends PeriodDto {
   @IsOptional() @IsIn(['in', 'out']) dir?: 'in' | 'out';
@@ -111,6 +120,10 @@ export class PortalController {
     if (!/^[\w.-]{1,80}$/.test(msg)) throw new NotFoundException();
     return this.portal.deleteMessage(p, vm, msg);
   }
+  @Get('phones') @Header('Cache-Control', 'no-store') phones(@Portal() p: PortalCtx) { return this.portal.phones(p); }
+  @Throttle({ default: { limit: 20, ttl: 60_000 } }) @Put('phones') choosePhones(@Portal() p: PortalCtx, @Body() b: PhoneDto) { return this.portal.choosePhones(p, b); }
+  @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('walls') @HttpCode(200) addWall(@Portal() p: PortalCtx, @Body() b: WallDto) { return this.portal.addWall(p, b.jpg); }
+  @Delete('walls/:id') removeWall(@Portal() p: PortalCtx, @Param('id') id: string) { return this.portal.removeWall(p, id); }
   @Get('missed') @Header('Cache-Control', 'no-store') missed(@Portal() p: PortalCtx) { return this.portal.missed(p); }
   @Throttle({ default: { limit: 40, ttl: 60_000 } }) @Get('stats') @Header('Cache-Control', 'no-store') stats(@Portal() p: PortalCtx, @Query() q: PeriodDto) { return this.portal.stats(p, q.period); }
   @Get('live') @Header('Cache-Control', 'no-store') live(@Portal() p: PortalCtx) { return this.portal.live(p); }
@@ -120,6 +133,19 @@ export class PortalController {
     const csv = await this.portal.exportCalls(p, q.period, q);
     res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="appels.csv"' });
     res.send(csv);
+  }
+}
+
+// Fond d'écran envoyé par un client, lu par ses téléphones (sans session) : son nom, tiré au
+// hasard sur 128 bits, tient lieu de clé.
+@Public()
+@Controller('fonds')
+export class WallController {
+  constructor(private portal: PortalService) {}
+  @SkipThrottle() @Get(':file') async file(@Param('file') file: string, @Res() res: Response) {
+    const data = await this.portal.wall(file);
+    res.set({ 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400' });
+    res.send(data);
   }
 }
 

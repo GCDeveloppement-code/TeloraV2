@@ -97,6 +97,7 @@ model Client {
   sitePlans       SitePlan[]
   access          ClientAccess?
   plannedClosures PlannedClosure[]
+  phoneWallpapers PhoneWallpaper[]
   synapse         SynapseLink?
 }
 
@@ -343,6 +344,19 @@ model PlannedClosure {
 
   @@index([clientId])
   @@index([startedAt, fromDay])
+}
+
+// Image envoyée par un client pour l'écran de ses téléphones : un fichier par taille d'écran
+// (src/devices/wallpapers.ts), même clé pour toutes les tailles.
+model PhoneWallpaper {
+  name      String   @id
+  key       String
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([clientId])
 }
 
 // Charge du serveur (page Admin) : une ligne par tranche de 10 minutes,

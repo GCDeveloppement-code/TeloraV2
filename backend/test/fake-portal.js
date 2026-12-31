@@ -9,9 +9,9 @@ const cond = (x, c) => {
 const match = (r, w = {}) => Object.entries(w).every(([k, c]) => (k === 'OR' ? c.some((o) => match(r, o)) : cond(r[k], c)));
 
 function fakePortal({ clients, published }) {
-  const T = { clientAccess: [], clientAccessSession: [], plannedClosure: [], closure: [], portalLogo: [] };
+  const T = { clientAccess: [], clientAccessSession: [], plannedClosure: [], closure: [], portalLogo: [], phoneWallpaper: [] };
   const defs = { clientAccess: () => ({ enabled: true, passwordHash: null, totpSecretEnc: null, totpEnabled: false, totpStep: null, contactEmail: null, contactPhone: null, look: null, failedLogins: 0, lockedUntil: null, lastLoginAt: null, createdAt: new Date() }),
-    clientAccessSession: () => ({ mfaPassed: false, createdAt: new Date(), lastSeenAt: new Date() }), plannedClosure: () => ({ startedAt: null, closureId: null, createdAt: new Date() }), portalLogo: () => ({}), closure: () => ({ until: null, endedAt: null, startedAt: new Date() }) };
+    clientAccessSession: () => ({ mfaPassed: false, createdAt: new Date(), lastSeenAt: new Date() }), plannedClosure: () => ({ startedAt: null, closureId: null, createdAt: new Date() }), portalLogo: () => ({}), phoneWallpaper: () => ({ createdAt: new Date() }), closure: () => ({ until: null, endedAt: null, startedAt: new Date() }) };
   const withRel = (t, r) => { if (!r) return null; const o = { ...r }; if (r.clientId) o.client = clients.find((c) => c.id === r.clientId); if (t === 'clientAccessSession') o.access = withRel('clientAccess', T.clientAccess.find((a) => a.id === r.accessId)); return o; };
   const apply = (r, d) => { for (const [k, v] of Object.entries(d)) if (v !== undefined) r[k] = v && typeof v === 'object' && 'increment' in v ? r[k] + v.increment : v && typeof v === 'object' && 'decrement' in v ? r[k] - v.decrement : v; return r; };
   const table = (t) => {
@@ -20,6 +20,7 @@ function fakePortal({ clients, published }) {
       findUnique: first, findFirst: first, findUniqueOrThrow: async (q) => { const r = await first(q); if (!r) throw new Error('introuvable'); return r; },
       findMany: async ({ where, orderBy } = {}) => { const k = orderBy && Object.keys(orderBy)[0]; const l = T[t].filter((r) => match(r, where)).map((r) => withRel(t, r)); return k ? l.sort((a, b) => (val(a[k]) < val(b[k]) ? -1 : 1)) : l; },
       create: async ({ data }) => { const r = { id: randomUUID(), ...defs[t](), ...data }; T[t].push(r); return { ...r }; },
+      createMany: async ({ data }) => { for (const d of data) T[t].push({ ...defs[t](), ...d }); return { count: data.length }; },
       update: async ({ where, data }) => ({ ...apply(T[t].find((r) => match(r, where)), data) }),
       updateMany: async ({ where, data }) => { const l = T[t].filter((r) => match(r, where)); l.forEach((r) => apply(r, data)); return { count: l.length }; },
       updateManyAndReturn: async ({ where, data }) => T[t].filter((r) => match(r, where)).map((r) => ({ ...apply(r, data) })),

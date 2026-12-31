@@ -10,6 +10,7 @@ import { deviceInfo } from './models.catalog';
 import { brandOf, zoneOf } from './clock';
 import { reloadView } from './reload-state';
 import { ensureClientCfg, withClientParent } from './provd-chain';
+import { WALL_NONE, wallFile, wallId, wallSize } from './wallpapers';
 import { applyLevel, catalog, checkEffective, checkRaw, checkValues, diff, readLevel, type Family, type Row, type Values } from './phone-settings';
 
 // Réglages des postes d'un client (comptes GC) : un niveau commun au client et un
@@ -24,6 +25,7 @@ import { applyLevel, catalog, checkEffective, checkRaw, checkValues, diff, readL
 export type Apply = 'now' | 'night';
 export type SettingsInput = { set?: Record<string, unknown>; raw?: unknown; apply: Apply };
 type Dev = { id: string; mac?: string; vendor?: string; plugin?: string; model?: string; version?: string; ip?: string; status?: string; template_id?: string };
+export type PhoneChoice = { phone: string | null; ring?: string; wall?: string; apply: Apply };
 type Ctx = { id: string; t: string; user: AuthUser; ip: string; meta: Record<string, unknown> };
 
 const bad = (fn: () => any) => { try { return fn(); } catch (e) { throw new BadRequestException((e as Error).message); } };
@@ -37,6 +39,9 @@ export class SettingsService {
   private gc(u: AuthUser) { if (u.kind !== 'GC') throw new ForbiddenException('Réservé aux équipes GC'); }
   private async ctx(user: AuthUser, id: string, ip = ''): Promise<Ctx> {
     this.gc(user);
+    return this.open(user, id, ip);
+  }
+  private async open(user: AuthUser, id: string, ip = ''): Promise<Ctx> {
     const c = (await this.clients.get(user, id)) as any;
     return { id: c.id, t: c.wazoTenantUuid, user, ip, meta: (c.meta ?? {}) as Record<string, unknown> };
   }
@@ -127,6 +132,66 @@ export class SettingsService {
       } catch { r.echecs++; }
     }
     return r;
+  }
+
+  // ===== Espace client : sonnerie et fond d'écran, rien d'autre =====
+  // Un téléphone par ligne de la liste, avec les personnes qui s'en servent.
+  async phones(user: AuthUser, id: string) {
+    const x = await this.open(user, id);
+    const [devs, lines, cli] = await Promise.all([this.devices(x.t), this.wazo.get<{ items: any[] }>('/confd/1.1/lines?recurse=false', x.t), ensureClientCfg(this.wazo, x.t)]);
+    const common = readLevel((await this.cfg(cli))?.raw_config).set, pending = this.pendingList(x);
+    const list = await this.each(devs, async (d) => {
+      const on = lines.items.filter((l) => l.device_id === d.id);
+      if (!on.length) return null;
+      const own = d.template_id === cfgId(d.id) ? readLevel((await this.cfg(cfgId(d.id)))?.raw_config).set : {};
+      const kind = famOf(d) === 'sansfil' ? 'sansfil' as const : brandOf(d) === 'yealink' ? 'fixe' as const : 'autre' as const;
+      const who = on.map((l) => ({ name: l.users?.[0] ? `${l.users[0].firstname ?? ''} ${l.users[0].lastname ?? ''}`.trim() : '', ext: String(l.extensions?.[0]?.exten ?? '') }));
+      return { id: d.id, who, kind, model: deviceInfo(d).name, ring: own.y_ring ?? common.y_ring ?? '', wall: wallSize(d) ? wallId(own.y_wall ?? common.y_wall ?? WALL_NONE) : null, pending: pending.includes('*') || pending.includes(d.id) };
+    });
+    return list.filter((p) => p !== null).sort((a, b) => a.who[0].ext.localeCompare(b.who[0].ext, 'fr', { numeric: true }));
+  }
+
+  // phone null : tous les téléphones fixes. La sonnerie devient alors celle du client (un poste
+  // ajouté plus tard l'aura) ; le fond, à la taille de chaque écran, reste propre à chaque poste.
+  async choosePhones(user: AuthUser, id: string, b: PhoneChoice, ip: string) {
+    const x = await this.open(user, id, ip), all = b.phone === null;
+    const devs = (await this.devices(x.t)).filter((d) => famOf(d) === 'fixe' && brandOf(d) === 'yealink' && (all || d.id === b.phone));
+    if (!devs.length) throw new NotFoundException('Poste introuvable');
+    if (b.ring !== undefined) bad(() => checkValues({ y_ring: b.ring }));
+    const r = { postes: 0, envoyes: 0, echecs: 0 }, later: string[] = [];
+    await this.trace(x, 'Sonnerie ou fond d’écran choisi par le client', all ? 'tous les téléphones' : `${deviceInfo(devs[0]).name} ${devs[0].mac ?? ''}`.trim(), async () => {
+      const cli = await ensureClientCfg(this.wazo, x.t);
+      if (all && b.ring !== undefined) {
+        const cur = await this.cfg(cli);
+        if (!cur) throw new BadRequestException('Configuration du client introuvable dans Wazo');
+        const lv = readLevel(cur.raw_config);
+        await this.wazo.provd('PUT', `/cfg_mgr/configs/${cli}`, { config: { ...cur, raw_config: applyLevel(cur.raw_config, 'client', { ...lv.set, y_ring: b.ring }, lv.raw) } });
+      }
+      await this.each(devs, async (d) => {
+        const size = b.wall === undefined ? null : wallSize(d);
+        if (b.ring === undefined && !size) return;
+        try {
+          await this.clock.applyDevice(x.t, zoneOf(x.meta), d);
+          const own = await this.cfg(cfgId(d.id));
+          if (!own) throw new Error('configuration du poste introuvable');
+          const lv = readLevel(own.raw_config), set = { ...lv.set };
+          if (b.ring !== undefined) { if (all) delete set.y_ring; else set.y_ring = b.ring; }
+          if (size) set.y_wall = wallFile(b.wall!, size);
+          await this.wazo.provd('PUT', `/cfg_mgr/configs/${own.id}`, { config: { ...own, parent_ids: withClientParent(own.parent_ids, cli), raw_config: applyLevel(own.raw_config, 'device', set, lv.raw) } });
+          r.postes++;
+          if (b.apply === 'night') later.push(d.id); else if (await this.sync(x, d.id)) r.envoyes++; else r.echecs++;
+        } catch (e) { if (!all) throw e; r.echecs++; }
+      });
+      // Client relu : la liste de la nuit a pu changer pendant l'écriture des configurations.
+      if (later.length) await this.addPending(await this.open(user, id, ip), later);
+    }, () => ({ ...(b.ring === undefined ? {} : { sonnerie: b.ring }), ...(b.wall === undefined ? {} : { fond: b.wall }), application: b.apply === 'now' ? 'maintenant' : 'cette nuit', ...r }));
+    return r;
+  }
+  // Cinq postes à la fois : un gros client répond avant la limite d'Apache.
+  private async each<A, B>(l: A[], f: (a: A) => Promise<B>): Promise<B[]> {
+    const out: B[] = [];
+    for (let i = 0; i < l.length; i += 5) out.push(...await Promise.all(l.slice(i, i + 5).map(f)));
+    return out;
   }
 
   // ===== Niveau poste =====
