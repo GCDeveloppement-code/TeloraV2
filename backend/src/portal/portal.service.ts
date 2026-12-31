@@ -5,7 +5,7 @@ import { ConfigService } from '../config/config.service';
 import { checkWeek, toWeek, type Week } from '../config/week';
 import { ForwardsService } from '../ops/forwards.service';
 import { OpsService } from '../ops/ops.service';
-import { byNumber, byPerson, filterCalls, heat, impersonal, lineOf, series, summary, tidyNum, toCallBack, toCsv, type Call, type Line, type LogQuery, type Period } from './metrics';
+import { BadSpan, byNumber, byPerson, filterCalls, heat, hoursOf, impersonal, inHours, lineOf, series, spanName, summary, tidyNum, toCallBack, toCsv, type Call, type Line, type LogQuery, type Span } from './metrics';
 import { LOOK0, cleanName, readLogo, readLook, type Look } from './look';
 import { dayKey, openState, today } from './open-state';
 import { PortalCallsService, TooMany } from './portal-calls.service';
@@ -13,7 +13,6 @@ import { portalUser, type Perm, type PortalCtx } from './portal.types';
 
 const DAY = 86400_000;
 const MAX_DAYS = 60, MAX_PLANNED = 20, MISSED_MAX = 100, LOG_PAGE = 50;
-const PERIOD: Record<Period, string> = { today: 'aujourd’hui', yesterday: 'hier', '7d': '7 jours', '30d': '30 jours', '13w': '13 semaines' };
 // Le client ne renvoie que vers la France ou un numéro interne : l'étranger passe par GC (fraude).
 const FRENCH = /^(?:0|\+33|0033)[1-9]\d{8}$/, INTERNAL = /^\d{2,6}$/;
 const BUSY = 'Cette action n’est pas possible pour le moment. Actualisez la page.';
@@ -39,6 +38,7 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
   private async safe<T>(p: PortalCtx, run: () => Promise<T>): Promise<T> {
     try { return await run(); } catch (e) {
       if (e instanceof Told || e instanceof ForbiddenException) throw e;
+      if (e instanceof BadSpan) throw no(e.message);
       if (e instanceof TooMany) throw no('Il y a trop d’appels sur cette période. Choisissez-en une plus courte.');
       this.log.warn(`${p.client.id} : ${(e as Error).message}`);
       if (e instanceof NotFoundException) throw new NotFoundException('Cet élément n’existe plus. Actualisez la page.');
@@ -244,17 +244,18 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
       return { lines: (c.nums ?? []).map((n): Line => ({ num: n.num, type: n.type, direct: n.d?.t === 'user' })), users: (c.users ?? []).map((u) => ({ key: u.key, who: u.who, ext: u.ext })), files: new Map((c.files ?? []).map((f) => [f.id, f.name])) };
     });
   }
-  private async read(p: PortalCtx, period: Period) {
-    const [{ range, calls }, book] = await Promise.all([this.cdr.current(p.client, period), this.book(p)]);
-    return { range, book, ...(p.perms.people ? { calls, lines: book.lines } : impersonal(calls, book.lines)) };
+  private seen(p: PortalCtx, calls: Call[], lines: Line[]) { return p.perms.people ? { calls, lines } : impersonal(calls, lines); }
+  private async read(p: PortalCtx, s: Span) {
+    const h = hoursOf(s), [{ range, calls }, book] = await Promise.all([this.cdr.current(p.client, s), this.book(p)]);
+    return { range, book, ...this.seen(p, inHours(calls, h), book.lines) };
   }
 
-  stats(p: PortalCtx, period: Period) {
+  stats(p: PortalCtx, s: Span) {
     this.need(p, 'stats');
     return this.safe(p, async () => {
-      const { range, book, calls, lines } = await this.read(p, period);
-      const [before, queues] = await Promise.all([this.cdr.previous(p.client, period, range), book.files.size ? this.cdr.queues(p.client, period, range).catch((e) => { this.log.warn(`${p.client.id}, files : ${e.message}`); return null; }) : []]);
-      return { versus: range.versus, now: summary(calls), before: before && summary(before), series: series(calls, range), heat: range.days > 1 ? heat(calls) : null, numbers: byNumber(calls, lines),
+      const { range, book, calls, lines } = await this.read(p, s);
+      const [before, queues] = await Promise.all([this.cdr.previous(p.client, s, range), book.files.size ? this.cdr.queues(p.client, s, range).catch((e) => { this.log.warn(`${p.client.id}, files : ${e.message}`); return null; }) : []]);
+      return { versus: range.versus, now: summary(calls), before: before && summary(inHours(before, hoursOf(s))), series: series(calls, range), heat: range.days > 1 ? heat(calls) : null, numbers: byNumber(calls, lines),
         // Files : null quand Wazo ne répond pas, liste vide quand le client n'en a pas.
         queues: queues && queues.filter((q) => book.files.has(`q${q.id}`)).map((q) => ({ ...q, name: book.files.get(`q${q.id}`)! })).sort((a, b) => b.received - a.received),
         people: p.perms.people ? byPerson(calls, book.users) : null };
@@ -270,20 +271,34 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  calls(p: PortalCtx, period: Period, f: LogQuery, page: number) {
+  calls(p: PortalCtx, s: Span, f: LogQuery, page: number) {
     this.need(p, 'log');
     return this.safe(p, async () => {
-      const { calls, lines } = await this.read(p, period), l = filterCalls(calls, f), line = lineOf(lines);
+      const { calls, lines } = await this.read(p, s), l = filterCalls(calls, f), line = lineOf(lines);
       const row = (c: Call) => ({ id: c.id, at: c.at, out: c.out, kind: c.kind, num: c.num && tidyNum(c.num), name: c.name, line: line(c.did), wait: c.wait, talk: c.kind === 'ok' ? c.talk : null, who: c.who });
       return { total: l.length, pages: Math.ceil(l.length / LOG_PAGE), rows: l.slice(page * LOG_PAGE, (page + 1) * LOG_PAGE).map(row) };
     });
   }
-  exportCalls(p: PortalCtx, period: Period, f: LogQuery) {
+  // Export sans limite de nombre, écrit au fil de la lecture. Le premier morceau est lu avant de
+  // répondre : une panne donne alors un vrai message, pas un fichier vide.
+  exportCalls(p: PortalCtx, s: Span, f: LogQuery): Promise<AsyncGenerator<string>> {
     this.need(p, 'log');
     return this.safe(p, async () => {
-      const { calls, lines } = await this.read(p, period), l = filterCalls(calls, f);
-      await this.audit.log({ actorId: p.user.id, actorName: p.user.name, action: 'Journal d’appels exporté', target: `${l.length} appel${l.length > 1 ? 's' : ''}, ${PERIOD[period]}`, clientId: p.client.id, ip: p.ip });
-      return toCsv(l, p.perms.people, lines);
+      const h = hoursOf(s), [range, book] = await Promise.all([this.cdr.range(p.client, s), this.book(p)]), parts = this.cdr.all(p.client, range), first = await parts.next();
+      const seen = (l: Call[]) => this.seen(p, inHours(l, h), book.lines), audit = this.audit;
+      return (async function* () {
+        let n = 0, whole = false;
+        try {
+          for (let x = first, head = true; !x.done || head; head = false) {
+            const { calls, lines } = seen(x.done ? [] : x.value), l = filterCalls(calls, f);
+            n += l.length; yield toCsv(l, p.perms.people, lines, head);
+            if (x.done) break; x = await parts.next();
+          }
+          whole = true;
+        } finally {
+          await audit.log({ actorId: p.user.id, actorName: p.user.name, action: 'Journal d’appels exporté', target: `${n} appel${n > 1 ? 's' : ''}, ${spanName(s)}${whole ? '' : ' (interrompu)'}`, clientId: p.client.id, ip: p.ip });
+        }
+      })();
     });
   }
 
@@ -291,7 +306,7 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
   missed(p: PortalCtx) {
     this.need(p, 'miss');
     return this.safe(p, async () => {
-      const { calls, lines } = await this.read(p, '7d'), l = toCallBack(calls), line = lineOf(lines);
+      const { calls, lines } = await this.read(p, { period: '7d' }), l = toCallBack(calls), line = lineOf(lines);
       return { total: l.length, calls: l.slice(0, MISSED_MAX).map(({ did, ...c }) => ({ ...c, line: line(did) })) };
     });
   }

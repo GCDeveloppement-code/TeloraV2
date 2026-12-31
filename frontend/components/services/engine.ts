@@ -480,7 +480,7 @@ export function buildServices(env: any, s: any, setState: any): any {
     const vmS2=SV.vm[VK];
     const vmOpts=(vmS2,go,pick)=>{const setV=p=>{put(D=>{const v=D.vm.find(x=>x.id===vmS2.id);if(v)Object.assign(v,p);});mark('e:'+vmS2.id);};
     return {id:vmS2.id,name:vmS2.name,ext:vmS2.ext,
-      ask:sw(vmS2.ask!==false,()=>setV({ask:vmS2.ask===false})),
+      ask:sw(!!vmS2.ask,()=>setV({ask:!vmS2.ask})),
       mail:sw(!!vmS2.mail,()=>setV({mail:!vmS2.mail})),
       attach:sw(vmS2.attach!==false,()=>setV({attach:vmS2.attach===false})),
       del:sw(!!vmS2.del,()=>{if(!vmS2.del&&!(vmS2.mail&&/@/.test(vmS2.email||''))){env.say('Active la copie par e-mail avec une adresse avant de supprimer après envoi');return;}setV({del:!vmS2.del});}),

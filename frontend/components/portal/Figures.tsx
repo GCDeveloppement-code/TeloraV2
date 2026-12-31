@@ -5,7 +5,7 @@ import { ArrowDownLeft, ChevronRight, Clock, Phone, PhoneMissed } from '@/compon
 import { Q } from '@/components/ops/rk-ui';
 import { Bar, Columns, Heat, type Col } from './charts';
 import { CallBacks, type Back } from './Journal';
-import { Card, Seg, int, pct, short, tel, useBlock, type Block, type Period } from './parts';
+import { Card, ExportTable, Seg, fileName, hit, int, pct, query, short, tel, useBlock, type Block, type Period } from './parts';
 
 type Sum = { received: number; answered: number; voicemail: number; missed: number; rate: number | null; wait: number | null; fast: number | null; talk: number | null; out: number; outOk: number; peak: number };
 type Num = { num: string; label: string; received: number; answered: number; voicemail: number; missed: number; rate: number | null; wait: number | null };
@@ -17,7 +17,7 @@ const WAIT = 'De l’arrivée de l’appel à la réponse, messages d’accueil 
 const day = (s: string, o: Intl.DateTimeFormatOptions) => new Date(`${s}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o });
 const LONG = { weekday: 'long', day: 'numeric', month: 'long' } as const, DM = { day: 'numeric', month: 'short' } as const;
 const cols = (s: Stats['series']): Col[] => s.items.map(({ k, to, ...v }) => (s.unit === 'hour' ? { x: `${k} h`, full: `${k} h à ${Number(k) + 1} h`, v }
-  : s.unit === 'day' ? { x: day(k, s.items.length <= 7 ? { weekday: 'short', day: 'numeric' } : DM), full: day(k, LONG), v } : { x: day(k, DM), full: `Du ${day(k, DM)} au ${day(to!, DM)}`, v }));
+  : s.unit === 'day' ? { x: day(k, s.items.length <= 7 ? { weekday: 'short', day: 'numeric' } : DM), full: day(k, LONG), v } : { x: day(k, DM), full: `Du ${day(k, DM)} au ${day(to!, { ...DM, year: 'numeric' })}`, v }));
 
 // Écart avec la période précédente. `up` : une hausse est une bonne nouvelle ; absent : ni l'un ni l'autre.
 function Delta({ now, before, unit, up }: { now: number | null; before: number | null | undefined; unit: 'pct' | 'pts' | 's'; up?: boolean }) {
@@ -67,23 +67,27 @@ export function Overview({ d, busy, home, back, onCalls, onBack }: { d: Stats; b
 }
 
 const most = (l: { received: number }[] | null) => Math.max(...(l ?? []).map((n) => n.received), 0);
-function NumbersCard({ d }: { d: Stats }) {
-  const top = most(d.numbers);
-  return <Card title="Numéros appelés">{d.numbers.length ? <div className="esp-tw"><table className="esp-t"><thead><tr><th scope="col">Numéro</th><th scope="col">Reçus</th><th className="esp-bc" aria-hidden="true" /><th scope="col">Décrochés</th><th scope="col" className="sec">Messagerie</th><th scope="col">Manqués</th><th scope="col" className="sec">Attente moyenne<Q t={WAIT} /></th></tr></thead>
-        <tbody>{d.numbers.map((n) => <tr key={n.num || n.label || 'x'}><th scope="row"><b>{n.num ? tel(n.num) : n.label || 'Numéro inconnu'}</b>{n.num && n.label && <small>{n.label}</small>}</th><td>{int(n.received)}</td><td className="esp-bc"><Bar v={n.received} max={top} /></td><td>{pct(n.rate)}</td><td className="sec">{int(n.voicemail)}</td><td>{int(n.missed)}</td><td className="sec">{short(n.wait)}</td></tr>)}</tbody></table></div> : <p className="mute">Aucun numéro.</p>}</Card>;
+// `period` : sur sa page, chaque tableau s'exporte tel qu'il est affiché.
+const rate = (v: number | null) => (v === null ? '' : Math.round(v * 100));
+type Shown = { d: Stats; period?: Period; q?: string };
+function NumbersCard({ d, period, q = '' }: Shown) {
+  const list = d.numbers.filter((n) => hit(q, n.num, n.label)), top = most(list);
+  return <Card title="Numéros appelés" right={period && <ExportTable what="les numéros" name={fileName('numeros', period)} rows={[['Numéro', 'Ligne', 'Reçus', 'Décrochés', 'Décrochés (%)', 'Messagerie', 'Manqués', 'Attente moyenne (s)'], ...list.map((n) => [n.num || (n.label ? '' : 'Inconnu'), n.label, n.received, n.answered, rate(n.rate), n.voicemail, n.missed, n.wait ?? ''])]} />}>{list.length ? <div className="esp-tw"><table className="esp-t"><thead><tr><th scope="col">Numéro</th><th scope="col">Reçus</th><th className="esp-bc" aria-hidden="true" /><th scope="col">Décrochés</th><th scope="col" className="sec">Messagerie</th><th scope="col">Manqués</th><th scope="col" className="sec">Attente moyenne<Q t={WAIT} /></th></tr></thead>
+        <tbody>{list.map((n) => <tr key={n.num || n.label || 'x'}><th scope="row"><b>{n.num ? tel(n.num) : n.label || 'Numéro inconnu'}</b>{n.num && n.label && <small>{n.label}</small>}</th><td>{int(n.received)}</td><td className="esp-bc"><Bar v={n.received} max={top} /></td><td>{pct(n.rate)}</td><td className="sec">{int(n.voicemail)}</td><td>{int(n.missed)}</td><td className="sec">{short(n.wait)}</td></tr>)}</tbody></table></div> : <p className="mute">{q.trim() ? 'Aucun numéro ne correspond.' : 'Aucun numéro.'}</p>}</Card>;
 }
-function QueuesCard({ d }: { d: Stats }) {
-  const qt = most(d.queues);
+function QueuesCard({ d, period, q = '' }: Shown) {
+  const list = d.queues?.filter((x) => hit(q, x.name)) ?? [], qt = most(list), half = period?.period === 'custom' && !!period.h1 && `${period.h1}${period.h2}`.includes(':30');
   if (!d.queues) return <Card title="Files d’attente"><p className="mute">Les chiffres des files ne sont pas disponibles pour le moment.</p></Card>;
-  return <Card title="Files d’attente" help={<Q t="Ces chiffres sont mis à jour toutes les 6 heures." />}><div className="esp-tw"><table className="esp-t"><thead><tr><th scope="col">File</th><th scope="col">Reçus</th><th className="esp-bc" aria-hidden="true" /><th scope="col">Décrochés</th><th scope="col">Abandonnés<Q t="L’appelant a raccroché avant qu’on lui réponde." /></th><th scope="col" className="sec">Sans réponse<Q t="Personne n’a décroché dans le temps prévu." /></th><th scope="col" className="sec">Refusés<Q t="File pleine ou personne de disponible." /></th><th scope="col" className="sec">Attente moyenne</th></tr></thead>
-          <tbody>{d.queues.map((q) => <tr key={q.id}><th scope="row"><b>{q.name}</b></th><td>{int(q.received)}</td><td className="esp-bc"><Bar v={q.received} max={qt} /></td><td>{pct(q.rate)}</td><td>{int(q.abandoned)}</td><td className="sec">{int(q.timeout)}</td><td className="sec">{int(q.refused)}</td><td className="sec">{short(q.wait)}</td></tr>)}</tbody></table></div></Card>;
+  return <Card title="Files d’attente" help={<Q t={`Ces chiffres sont mis à jour toutes les 6 heures.${half ? ' Ils sont comptés par heure entière : une demi-heure est arrondie à l’heure pleine.' : ''}`} />}
+    right={period && <ExportTable what="les files" name={fileName('files', period)} rows={[['File', 'Reçus', 'Décrochés', 'Décrochés (%)', 'Abandonnés', 'Sans réponse', 'Refusés', 'Attente moyenne (s)'], ...list.map((x) => [x.name, x.received, x.answered, rate(x.rate), x.abandoned, x.timeout, x.refused, x.wait ?? ''])]} />}>{!list.length ? <p className="mute">Aucune file ne correspond.</p> : <div className="esp-tw"><table className="esp-t"><thead><tr><th scope="col">File</th><th scope="col">Reçus</th><th className="esp-bc" aria-hidden="true" /><th scope="col">Décrochés</th><th scope="col">Abandonnés<Q t="L’appelant a raccroché avant qu’on lui réponde." /></th><th scope="col" className="sec">Sans réponse<Q t="Personne n’a décroché dans le temps prévu." /></th><th scope="col" className="sec">Refusés<Q t="File pleine ou personne de disponible." /></th><th scope="col" className="sec">Attente moyenne</th></tr></thead>
+          <tbody>{list.map((q) => <tr key={q.id}><th scope="row"><b>{q.name}</b></th><td>{int(q.received)}</td><td className="esp-bc"><Bar v={q.received} max={qt} /></td><td>{pct(q.rate)}</td><td>{int(q.abandoned)}</td><td className="sec">{int(q.timeout)}</td><td className="sec">{int(q.refused)}</td><td className="sec">{short(q.wait)}</td></tr>)}</tbody></table></div>}</Card>;
 }
 function TeamCard({ list }: { list: PersonRow[] }) {
   const top = Math.max(...list.map((p) => p.answered + p.out), 0);
   return <Card title="Par personne">{list.length ? <div className="esp-tw"><table className="esp-t"><thead><tr><th scope="col">Personne</th><th scope="col">Décrochés</th><th scope="col">Passés</th><th className="esp-bc" aria-hidden="true" /><th scope="col">Temps en ligne</th></tr></thead>
     <tbody>{list.map((p) => <tr key={p.id}><th scope="row"><b>{p.name}</b><small>Poste {p.ext}</small></th><td>{int(p.answered)}</td><td>{int(p.out)}</td><td className="esp-bc"><Bar v={p.answered + p.out} max={top} /></td><td>{p.talk ? short(p.talk) : '-'}</td></tr>)}</tbody></table></div> : <p className="mute">Personne.</p>}</Card>;
 }
-export const LinesPage = ({ d, busy }: { d: Stats; busy: boolean }) => <div className={`esp-stk ${busy ? 'esp-dim' : ''}`}><NumbersCard d={d} />{(!d.queues || d.queues.length > 0) && <QueuesCard d={d} />}</div>;
-export const TeamPage = ({ list, busy }: { list: PersonRow[]; busy: boolean }) => <div className={busy ? 'esp-dim' : ''}><TeamCard list={list} /></div>;
+export const LinesPage = ({ d, busy, period, q }: { d: Stats; busy: boolean; period: Period; q: string }) => <div className={`esp-stk ${busy ? 'esp-dim' : ''}`}><NumbersCard d={d} period={period} q={q} />{(!d.queues || d.queues.length > 0) && <QueuesCard d={d} period={period} q={q} />}</div>;
+export const TeamPage = ({ list, busy, q }: { list: PersonRow[]; busy: boolean; q: string }) => <div className={busy ? 'esp-dim' : ''}><TeamCard list={list.filter((p) => hit(q, p.name, p.ext))} /></div>;
 
-export const useStats = (p: Period) => useBlock<Stats>(`/portal/stats?period=${p}`, 120_000);
+export const useStats = (p: Period) => useBlock<Stats>(`/portal/stats?${query(p)}`, 120_000);

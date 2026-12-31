@@ -262,7 +262,8 @@ function vmBody(cur: any, v: Vm) {
   return { ...cur, name: v.name, number: DIGITS(v.ext) || cur.number, email: mail ? v.email : null, attach_audio: mail ? v.attach !== false : cur.attach_audio,
     delete_messages: mail && v.attach !== false ? !!v.del : false, ask_password: v.ask ?? cur.ask_password ?? true, max_messages: v.maxm === undefined ? cur.max_messages ?? null : v.maxm || null, language: v.lang || cur.language };
 }
-// Une boîte neuve garde les réglages par défaut de Wazo tant que personne n'y a touché.
+// Une boîte neuve ne demande pas le code, sauf si on l'active (`ask_password` envoyé dès sa création) ;
+// ses autres réglages restent ceux de Wazo tant que personne n'y a touché.
 const tuned = (v: Vm) => (v.mail && !!v.email) || v.ask !== undefined || v.maxm !== undefined || v.lang !== undefined;
 
 // Construit la liste ordonnée des appels à Wazo pour passer de P (publié) à D (brouillon).
@@ -283,7 +284,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
 
   // 1. Créations (sans les liens, qui peuvent viser des éléments pas encore créés)
   for (const v of D.vm) if (isTemp(v.id) && v.kind === 'grp') steps.push({ l: `Création de la boîte vocale ${v.name}`, run: async () => {
-    const r = await w.post<any>('/confd/1.1/voicemails', { name: v.name, number: DIGITS(v.ext) || String(8000 + Math.floor(Math.random() * 999)), context: ctx.context, language: 'fr_FR', email: v.mail && v.email ? v.email : null, attach_audio: v.mail && !!v.email }, t); ids.set(v.id, `v${r.id}`); } });
+    const r = await w.post<any>('/confd/1.1/voicemails', { name: v.name, number: DIGITS(v.ext) || String(8000 + Math.floor(Math.random() * 999)), context: ctx.context, language: 'fr_FR', email: v.mail && v.email ? v.email : null, attach_audio: v.mail && !!v.email, ask_password: !!v.ask }, t); ids.set(v.id, `v${r.id}`); } });
   for (const g of D.grp) if (isTemp(g.id)) steps.push({ l: `Création du groupe ${g.name}`, run: async () => {
     const r = await w.post<any>('/confd/1.1/groups', { label: g.name, ring_strategy: GRP_STRAT[g.strat] ?? 'all', timeout: g.ring }, t); ids.set(g.id, `g${r.id}`);
     if (g.ext) { const e = await claimExten(w, t, ctx.context, 'group', g.ext); await w.put(`/confd/1.1/groups/${r.uuid}/extensions/${e.id}`, {}, t); } } });
@@ -314,12 +315,12 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const a = persoOf(P, u), b = persoOf(D, u);
     if (!a && b) steps.push({ l: `Messagerie de ${b.name}`, run: async () => {
       const number = DIGITS(b.ext) || DIGITS(users.get(u)?.ext ?? '') || '0';
-      const r = await w.post<any>(`/confd/1.1/users/${uuid(u)}/voicemails`, { name: b.name, number, context: ctx.context }, t).catch(async () => {
-        const v = await w.post<any>('/confd/1.1/voicemails', { name: b.name, number: DIGITS(b.ext), context: ctx.context, language: 'fr_FR' }, t); await w.put(`/confd/1.1/users/${uuid(u)}/voicemails/${v.id}`, {}, t); return v; });
+      const r = await w.post<any>(`/confd/1.1/users/${uuid(u)}/voicemails`, { name: b.name, number, context: ctx.context, ask_password: !!b.ask }, t).catch(async () => {
+        const v = await w.post<any>('/confd/1.1/voicemails', { name: b.name, number: DIGITS(b.ext), context: ctx.context, language: 'fr_FR', ask_password: !!b.ask }, t); await w.put(`/confd/1.1/users/${uuid(u)}/voicemails/${v.id}`, {}, t); return v; });
       if (!r?.id) return;
       // La boîte existe : les liens du brouillon la visent, et ses réglages faits avant publication partent aussi.
       ids.set(b.id, `v${r.id}`);
-      if (tuned(b)) await w.put(`/confd/1.1/voicemails/${r.id}`, vmBody(await w.get<any>(`/confd/1.1/voicemails/${r.id}`, t), b), t);
+      if (tuned(b)) await w.put(`/confd/1.1/voicemails/${r.id}`, vmBody(await w.get<any>(`/confd/1.1/voicemails/${r.id}`, t), { ...b, ask: !!b.ask }), t);
     } });
     if (a && !b) steps.push({ l: `Messagerie de ${a.name} retirée`, run: async () => { await w.call('DELETE', `/confd/1.1/users/${uuid(u)}/voicemails`, { tenant: t }); await w.call('DELETE', `/confd/1.1/voicemails/${a.id.slice(1)}`, { tenant: t }).catch(() => null); } });
   }

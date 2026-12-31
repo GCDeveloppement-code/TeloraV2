@@ -29,7 +29,7 @@ Utilisateurs, Numéros, Plan d'appel et Horaires envoient à Wazo (wazo-confd 1.
 | SVI : annonce, touches, rien tapé, erreurs | `ivr` (greeting_sound, choices, timeout_destination, invalid_destination) |
 | Boîte vocale partagée | `voicemails` ; les personnes qui la consultent sont une donnée Telora |
 | Messagerie personnelle | `POST /users/{uuid}/voicemails` et sa dissociation |
-| Options des messageries | ask_password, email, attach_audio, delete_messages, max_messages, language |
+| Options des messageries | ask_password, email, attach_audio, delete_messages, max_messages, language. Le code n'est pas demandé sur une boîte neuve ; une boîte déjà dans Wazo garde son réglage |
 | Musiques d'attente | `moh` (+ fichier, voir « Sons ») |
 | Annonces | `sounds`, catégorie `telora` (+ fichier, voir « Sons ») |
 | Utilisateur : nom, poste, renvoi | `users`, extension de sa ligne, `PUT /users/{uuid}/fallbacks` |
@@ -70,7 +70,7 @@ chacune est tracée dans le journal des actions.
 | --- | --- | --- |
 | À attribuer | `devices`, `lines`, `devices/unallocated` (GC seulement) | Attribuer un poste à une ligne libre (`PUT /devices/unallocated/{id}` puis `PUT /lines/{id}/devices/{id}`) |
 | Touches de fonction | `users/{uuid}/funckeys` | Tous les types de touches : ajouter, modifier, supprimer, glisser-déposer, et « Ajouter les collègues » (jamais de touche vers le poste lui-même). Détail dans [touches-programmables.md](touches-programmables.md) |
-| Présence et renvois | `users/{uuid}/services`, `users/{uuid}/forwards` | Glisser-déposer et inspecteur : Ne pas déranger et les trois renvois (voir plus bas) |
+| Présence et renvois | `users/{uuid}/services`, `users/{uuid}/forwards` | Ne pas déranger et les trois renvois, réglés sur la ligne de la personne (voir plus bas) |
 | Lignes SIP | `lines`, `endpoints/sip/{uuid}` (codecs seulement, jamais les mots de passe) | Aller au poste |
 | Filtrage d’appels | `callfilters` | Lecture |
 | Standard | `switchboards`, calld `switchboards/{uuid}/calls/queued` et `held` | Lecture, en direct |
@@ -126,10 +126,14 @@ l'appel passe. Appliquer ou retirer une règle qui autorise est réservé à GC.
 
 ## Présence et renvois (Utilisateurs > Présence et renvois)
 
-Quatre colonnes (Disponible, Ne pas déranger, Renvoyé, Renvoi conditionnel). On
-glisse une personne à la souris, au doigt (poignée) ou au clavier (Espace pour
-saisir, flèches, Entrée pour déposer, Échap pour annuler). Un clic ouvre
-l'inspecteur à droite. Tout part tout de suite dans Wazo et chaque action est
+Une ligne par personne : Ne pas déranger, puis renvoi immédiat, si occupé et si pas
+de réponse. Un clic sur une case ouvre le choix de la destination, juste à côté ;
+choisir suffit, il n'y a rien à enregistrer. « Tout couper » remet la personne
+disponible. Les filtres du haut comptent les personnes par état. Un renvoi en
+pointillés est en pause : le renvoi immédiat passe avant. Sans renvoi « si pas de
+réponse », la case rappelle la suite du plan d'appel. La fiche d'une personne garde
+les mêmes réglages, avec un bouton Enregistrer.
+Tout part tout de suite dans Wazo et chaque action est
 tracée dans le journal. Code : `backend/src/ops/forwards.service.ts`,
 `forward-rules.ts` (règles pures, testées dans `test/forwards.test.js`),
 `frontend/components/ops/Presence.tsx`.
@@ -137,11 +141,10 @@ tracée dans le journal. Code : `backend/src/ops/forwards.service.ts`,
 | Telora | API Telora | Wazo (wazo-confd 1.1) |
 | --- | --- | --- |
 | Lecture du tableau | `GET /clients/:id/ops/pres/board` | `users`, `lines`, `groups`, `outcalls`, `contexts`, `callpermissions`, `extensions/features`, puis pour chaque personne `users/{uuid}/services` et `users/{uuid}/forwards` |
-| Glisser vers « Disponible » | `PUT …/pres/:user/state` `{ state: 'ok' }` | `PUT users/{uuid}/services/dnd` `{ enabled: false }` puis `PUT users/{uuid}/forwards` avec les trois renvois `enabled: false` (les destinations sont gardées) |
-| Glisser vers « Ne pas déranger » | `PUT …/pres/:user/state` `{ state: 'dnd' }` | `PUT users/{uuid}/services/dnd` `{ enabled: true }` |
-| Glisser vers « Renvoyé » ou « Renvoi conditionnel » | ouvre l'inspecteur | rien tant qu'on n'a pas enregistré |
-| Inspecteur, « Enregistrer » | `PUT …/pres/:user/forwards` `{ unconditional, busy, noanswer, dnd }` | `PUT users/{uuid}/forwards` (les trois d'un coup) et, si besoin, `PUT users/{uuid}/services/dnd` |
-| Un seul renvoi | `PUT …/pres/:user/forwards/{unconditional\|busy\|noanswer}` `{ enabled, destination?, confirm? }` | `PUT users/{uuid}/forwards/{nom}` `{ enabled, destination }` |
+| « Tout couper » | `PUT …/pres/:user/state` `{ state: 'ok' }` | `PUT users/{uuid}/services/dnd` `{ enabled: false }` puis `PUT users/{uuid}/forwards` avec les trois renvois `enabled: false` (les destinations sont gardées) |
+| Ne pas déranger | `PUT …/pres/:user/dnd` `{ enabled }` | `PUT users/{uuid}/services/dnd` `{ enabled }` |
+| Fiche d'une personne, « Enregistrer » | `PUT …/pres/:user/forwards` `{ unconditional, busy, noanswer, dnd }` | `PUT users/{uuid}/forwards` (les trois d'un coup) et, si besoin, `PUT users/{uuid}/services/dnd` |
+| Une case de renvoi | `PUT …/pres/:user/forwards/{unconditional\|busy\|noanswer}` `{ enabled, destination?, confirm? }` | `PUT users/{uuid}/forwards/{nom}` `{ enabled, destination }` |
 | Aperçu pendant la saisie | `POST …/pres/:user/check` | rien n'est écrit |
 | Relier la sortie aux postes (GC) | `POST …/pres/outcalls/link` | `PUT contexts/{id}/contexts` : le contexte interne inclut le contexte de la sortie |
 

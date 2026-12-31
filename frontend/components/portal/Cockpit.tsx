@@ -14,7 +14,7 @@ import { LinesPage, Overview, TeamPage, useStats } from './Figures';
 import { Hours } from './Hours';
 import { CallBacks, Journal, type Back } from './Journal';
 import { Perso } from './Perso';
-import { Ask, Card, PERIODS, Say, Seg, int, useBlock, type HomeData, type Look, type Perm, type Period } from './parts';
+import { Ask, Card, Find, PeriodBar, Say, hit, int, useBlock, type HomeData, type Look, type Perm, type Period } from './parts';
 import { brandStyle } from './Shell';
 
 type View = 'perso' | 'vue' | 'appels' | 'rappels' | 'numeros' | 'equipe' | 'messages' | 'renvois' | 'horaires' | 'ouverture';
@@ -25,7 +25,7 @@ const GROUPS: [string, View[]][] = [['Vos appels', ['vue', 'appels', 'rappels', 
 const DATED: View[] = ['vue', 'appels', 'numeros', 'equipe'];
 
 export function Cockpit({ first, onOut }: { first: HomeData; onOut: () => void }) {
-  const [h, setH] = useState(first), [toast, setToast] = useState(''), [period, setPeriod] = useState<Period>('7d');
+  const [h, setH] = useState(first), [toast, setToast] = useState(''), [period, setPeriod] = useState<Period>({ period: '7d' });
   const allowed = VIEWS.filter(([k, , , , p]) => h.perms[p] && (k !== 'equipe' || h.perms.stats));
   const read = useCallback((): View | '' => (new URLSearchParams(window.location.search).get('page') as View) ?? '', []);
   const [want, setWant] = useState<View | ''>(read);
@@ -72,8 +72,8 @@ export function Cockpit({ first, onOut }: { first: HomeData; onOut: () => void }
 
 type P = { h: HomeData; view: View | null; allowed: View[]; go: (v: View) => void; onOut: () => void; period: Period; setPeriod: (p: Period) => void; title: React.RefObject<HTMLHeadingElement | null>; heading: string; put: (d: HomeData) => void; look: (n: Partial<Look>, save?: boolean) => void; dirty: React.RefObject<boolean> };
 function Menu({ h, view, allowed, go, onOut, period, setPeriod, title, heading, put, look, dirty }: P) {
-  const [back, setBack] = useState<{ total: number; calls: Back[] } | null>(null), [backErr, setBackErr] = useState('');
-  const miss = h.perms.miss;
+  const [back, setBack] = useState<{ total: number; calls: Back[] } | null>(null), [backErr, setBackErr] = useState(''), [q, setQ] = useState('');
+  const miss = h.perms.miss, found = (c: Back) => hit(q, c.num, c.name, c.line.num, c.line.label);
   useEffect(() => {
     if (!miss) return;
     const load = () => { if (document.visibilityState === 'visible') api('/portal/missed').then((d) => { setBack(d); setBackErr(''); }, (e) => { if (e.status === 401) onOut(); else setBackErr(e.message); }); };
@@ -97,7 +97,7 @@ function Menu({ h, view, allowed, go, onOut, period, setPeriod, title, heading, 
         {!view && <p className="mute">Aucune rubrique n’est ouverte pour le moment.</p>}
         {view && DATED.includes(view) && view !== 'appels' && <Dated view={view} period={period} setPeriod={setPeriod} home={h.look.home} back={miss ? back?.calls ?? null : null} go={go} log={allowed.includes('appels')} />}
         {view === 'appels' && <><PeriodBar period={period} setPeriod={setPeriod} /><Journal period={period} people={h.perms.people} /></>}
-        {view === 'rappels' && <Card title="Appels sans réponse des 7 derniers jours">{backErr && !back ? <p role="alert">{backErr}</p> : back ? <CallBacks list={back.calls} /> : <p className="mute">Lecture…</p>}</Card>}
+        {view === 'rappels' && <Card title="Appels sans réponse des 7 derniers jours" right={!!back?.calls.length && <Find label="Chercher un numéro ou un nom" value={q} onChange={setQ} />}>{backErr && !back ? <p role="alert">{backErr}</p> : back ? q.trim() && !back.calls.some(found) ? <p className="mute">Aucun appel ne correspond.</p> : <CallBacks list={back.calls.filter(found)} /> : <p className="mute">Lecture…</p>}</Card>}
         {view === 'messages' && <Messages />}
         {view === 'renvois' && <Forwards />}
         {view === 'horaires' && <Hours onHome={put} dirty={dirty} />}
@@ -108,13 +108,12 @@ function Menu({ h, view, allowed, go, onOut, period, setPeriod, title, heading, 
   </>);
 }
 
-const PeriodBar = ({ period, setPeriod, children }: { period: Period; setPeriod: (p: Period) => void; children?: React.ReactNode }) => <div className="esp-pb"><Seg label="Période" items={PERIODS} cur={period} onPick={setPeriod} />{children}</div>;
-
 function Dated({ view, period, setPeriod, home, back, go, log }: { view: View; period: Period; setPeriod: (p: Period) => void; home: Look['home']; back: Back[] | null; go: (v: View) => void; log: boolean }) {
-  const { data: d, wait, busy } = useStats(period);
+  const { data: d, wait, busy } = useStats(period), [q, setQ] = useState('');
   return (<>
-    <PeriodBar period={period} setPeriod={setPeriod}>{view === 'vue' && d && <span className="mute">{d.before ? `Comparé ${d.versus}` : 'Pas encore de période précédente à comparer'}</span>}</PeriodBar>
-    {wait ?? (view === 'vue' ? <Overview d={d!} busy={busy} home={home} back={back} onBack={() => go('rappels')} onCalls={log ? () => go('appels') : null} /> : view === 'numeros' ? <LinesPage d={d!} busy={busy} /> : <TeamPage list={d!.people ?? []} busy={busy} />)}
+    <PeriodBar period={period} setPeriod={setPeriod}>{view === 'vue' && d && <span className="mute">{d.before ? `Comparé ${d.versus}` : 'Pas encore de période précédente à comparer'}</span>}
+      {view !== 'vue' && <Find label={view === 'numeros' ? 'Chercher un numéro ou une file' : 'Chercher une personne'} value={q} onChange={setQ} />}</PeriodBar>
+    {wait ?? (view === 'vue' ? <Overview d={d!} busy={busy} home={home} back={back} onBack={() => go('rappels')} onCalls={log ? () => go('appels') : null} /> : view === 'numeros' ? <LinesPage d={d!} busy={busy} period={period} q={q} /> : <TeamPage list={d!.people ?? []} busy={busy} q={q} />)}
   </>);
 }
 

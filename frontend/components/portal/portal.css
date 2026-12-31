@@ -19,6 +19,9 @@
 /* Rangée de filtres, cartes */
 .esp-pb{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-bottom:18px;font-size:14px}
 .app.app .esp-pb .seg button,.app.app .esp-fl .seg button{height:36px;padding:0 14px;font-size:14px}
+.app.app .esp-pb .btn{height:42px;font-size:14px}.app.app .esp-pb .esp-pk.on{border-color:var(--ink);font-weight:600}.app.app .esp-pb .in{height:42px;font-size:14.5px}.esp-pb>.esp-q{margin-left:auto}
+.esp-ed.esp-pf{flex-direction:row;flex-wrap:wrap;align-items:flex-end;margin:-6px 0 18px}.esp-pf .esp-f{flex:0 1 170px}.app.app .esp-pf .in{height:42px;width:100%}.esp-pf .esp-acts{margin-left:auto}
+@media (max-width:640px){.esp-pb>.esp-pk,.esp-pb>.esp-q{flex:1 1 100%;margin:0;justify-content:center}.esp-pf .esp-f{flex:1 1 40%}.esp-pf .esp-acts{flex:1 1 100%}}
 .esp-card{min-width:0;display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
 .esp-ct{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;min-height:36px}.esp-app .esp-ct .sub3{display:flex;align-items:center;gap:6px;margin:0;font-size:16px}
 .esp-cr{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
