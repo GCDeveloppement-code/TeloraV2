@@ -46,7 +46,7 @@ with sync_playwright() as p:
         check(pg.locator('.fktile').count() == 0 and pg.locator('.fkty').count() == 1, 'touche programmée : ses réglages d’abord, les types à la demande')
         pg.get_by_role('button', name='Changer de type').click(); pg.locator('.fktile', has_text='Numéro rapide').click(); check(pg.get_by_label('Numéro à composer').count() == 1, 'touche : changer de type')
         pg.screenshot(path=os.path.join(SHOTS, f'pratique_touches_{w}.png'))
-        aller('Utilisateurs', 'Présence et renvois'); pg.locator('.pu').first.click(); voir(pg.locator('.pz-if'), 'renvois : Enregistrer à l’écran')
+        aller('Utilisateurs', 'Présence et renvois'); pg.locator('.pz-p').last.locator('.pz-v').last.click(); voir(pg.locator('.pop'), 'renvois : choix de la destination à l’écran')
         aller('Utilisateurs', 'Filtrage d’appels'); pg.get_by_role('button', name='Nouveau filtrage').click(); voir(pg.locator('.edf'), 'filtrage : Créer à l’écran')
         aller('Utilisateurs', 'Utilisateurs'); pg.get_by_role('button', name='Ajouter un utilisateur').click(); pg.wait_for_timeout(600)
         i, f = pg.locator('.edb input').first.bounding_box(), pg.locator('.edf').bounding_box(); check(i['y'] + i['height'] <= f['y'], f'{w}x{h} : le nom à saisir n’est pas caché par la barre du bas')
