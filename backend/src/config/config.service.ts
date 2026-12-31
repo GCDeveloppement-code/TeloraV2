@@ -10,7 +10,9 @@ import { emergencyExtens } from '../common/emergency';
 import { callDefaults } from './call-defaults';
 import { userFieldErrors } from './user-fields';
 import { restoreDraft } from './restore';
-import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds, settleDraft } from './wazo-config';
+import { fmtNum, fromDest, hhmm, planSteps, readConfig, remapIds, settleDraft, writeSchedule } from './wazo-config';
+import { type Week, dayText, toWeek } from './week';
+import { isPortalActor } from '../portal/portal.types';
 import { type ClosureNow, same, withoutAdded } from './periods';
 
 // Accès typé aux tables ajoutées par la migration 0002 (le client Prisma est
@@ -79,12 +81,17 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
 
   // seen : date du brouillon que l'écran avait sous les yeux. L'écran envoie le brouillon
   // entier : sans ce contrôle, il effacerait ce que Synapse vient d'y écrire.
-  async saveDraft(user: AuthUser, id: string, data: Config, seen?: string | null) {
+  // base : dernière version que l'écran connaissait, pour la même raison quand le client change ses horaires.
+  async saveDraft(user: AuthUser, id: string, data: Config, seen?: string | null, base?: string) {
     const c = await this.clients.get(user, id);
     if (!data || !Array.isArray((data as any).grp) || !(data as any).plan) throw new BadRequestException('Brouillon illisible');
     if (seen !== undefined) {
       const cur = await this.db.configDraft.findUnique({ where: { clientId: c.id } });
       if (cur?.updatedBy === 'Synapse' && (!seen || new Date(cur.updatedAt).getTime() > new Date(seen).getTime())) throw new ConflictException('Synapse vient de modifier ce brouillon : il a été rechargé, refais ta dernière modification');
+    }
+    if (base !== undefined) {
+      const last = await this.db.configVersion.findFirst({ where: { clientId: c.id }, orderBy: { at: 'desc' }, select: { id: true, actorName: true } });
+      if (last && last.id !== base && isPortalActor(last.actorName)) throw new ConflictException('Le client vient de changer ses horaires : la page a été rechargée, refais ta dernière modification');
     }
     await this.db.configDraft.upsert({ where: { clientId: c.id }, create: { clientId: c.id, data, updatedById: user.id, updatedBy: user.name }, update: { data, updatedById: user.id, updatedBy: user.name } });
     return { ok: true };
@@ -174,6 +181,36 @@ export class ConfigService implements OnModuleInit, OnModuleDestroy {
     }
     await this.audit.log({ actorId: user.id, actorName: user.name, action: undo ? `Publication du ${day} annulée dans le brouillon` : `Version du ${day} remise dans le brouillon`, clientId: c.id, ip, after: notes.length ? { aReprendre: notes } : undefined });
     return { ok: true, nothing, notes };
+  }
+
+  // ---------- horaires changés par le client, sans brouillon ----------
+  // `was` : la semaine que le client avait sous les yeux. Si elle a changé depuis, on n'écrase rien.
+  async setWeek(user: AuthUser, id: string, week: Week, was: Week, ip: string) {
+    const { c, cfg: P, ctx, closure } = await this.published(user, id);
+    if (this.running.has(c.id)) throw new ConflictException('Une publication est déjà en cours pour ce client');
+    const h = P.hor.find((x) => x.id === P.plan.hor);
+    if (!h || !/^h\d+$/.test(h.id)) throw new BadRequestException('Pas d’horaires publiés');
+    const old = toWeek(h.days);
+    if (!same(old, was)) throw new ConflictException('Les horaires ont changé entre-temps');
+    if (same(old, week)) return;
+    this.running.add(c.id);
+    try {
+      const days = week.map((d) => d.map(([a, b]) => [a / 60, b / 60]));
+      await writeSchedule(this.wazo, ctx.tenant, { ...h, days }, closure);
+      // Une version comme une autre : le technicien la voit et peut l'annuler.
+      const l = `Horaires ${h.name} : ${week.flatMap((d, i) => (same(d, old[i]) ? [] : [dayText(i, d)])).join(', ')}`;
+      const snapshot = { ...P, hor: P.hor.map((x) => (x.id === h.id ? { ...x, days } : x)) };
+      await this.db.configVersion.create({ data: { clientId: c.id, actorName: user.name, changes: [{ s: '~', l }], snapshot, before: P } });
+      await this.audit.log({ actorId: user.id, actorName: user.name, action: 'Horaires modifiés', target: l, clientId: c.id, ip });
+      // Un brouillon en cours suit, jour par jour, sauf les jours que le technicien y a changés :
+      // sinon, le publier remettrait les anciens horaires.
+      const draft = await this.db.configDraft.findUnique({ where: { clientId: c.id } }), D = draft?.data as Config | undefined, dh = D?.hor?.find((x) => x.id === h.id);
+      if (D && dh) {
+        const mine = toWeek(dh.days);
+        dh.days = dh.days.map((d, i) => (same(mine[i], old[i]) ? days[i] : d));
+        await this.db.configDraft.update({ where: { clientId: c.id }, data: { data: D } });
+      }
+    } finally { this.running.delete(c.id); }
   }
 
   // ---------- fermeture immédiate ----------

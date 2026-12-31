@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '../config/config.service';
+import { checkWeek, toWeek, type Week } from '../config/week';
 import { nightlyOn } from '../devices/clock';
 import { TELORA_RINGS } from '../devices/ringtones';
 import { SettingsService, type Apply } from '../devices/settings.service';
@@ -115,6 +116,26 @@ export class PortalService implements OnModuleInit, OnModuleDestroy {
   reopen(p: PortalCtx) {
     this.need(p, 'open');
     return this.safe(p, () => this.alone(p.client.id, async () => { await this.cfg.reopen(p.user, p.client.id, p.ip); return this.home(p); }));
+  }
+
+  // ---------- heures d'ouverture : celles que suit le plan d'appel ----------
+  hours(p: PortalCtx) {
+    this.need(p, 'hours');
+    return this.safe(p, async () => {
+      const { published: c } = await this.cfg.get(p.user, p.client.id), h = c.hor.find((x) => x.id === c.plan.hor && /^h\d+$/.test(x.id));
+      // more : des périodes réglées par GC (saison, demi-journée…) s'ajoutent à la semaine affichée.
+      return { days: h ? toWeek(h.days) : null, hol: h?.hol ?? [], more: !!h?.wz?.length };
+    });
+  }
+  setHours(p: PortalCtx, days: number[][][], was: number[][][]) {
+    this.need(p, 'hours');
+    return this.safe(p, () => this.alone(p.client.id, async () => {
+      const week = checkWeek(days);
+      if (typeof week === 'string') throw no(week);
+      await this.cfg.setWeek(p.user, p.client.id, week, was as Week, p.ip);
+      const [home, hours] = await Promise.all([this.home(p), this.hours(p)]);
+      return { home, hours };
+    }));
   }
 
   // ---------- fermetures prévues ----------

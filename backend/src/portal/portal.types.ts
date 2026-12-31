@@ -3,14 +3,15 @@ import type { Look } from './look';
 
 // Ce que GC peut ouvrir ou fermer à un client, un par un (onglet Info).
 // people : tout ce qui désigne un salarié (nom, ligne directe, chiffres par personne). Coupé par défaut.
-export const PERMS = ['stats', 'log', 'people', 'miss', 'open', 'exc', 'fwd', 'vm', 'phone', 'look'] as const;
+export const PERMS = ['stats', 'log', 'people', 'miss', 'open', 'hours', 'exc', 'fwd', 'vm', 'phone', 'look'] as const;
 export type Perm = (typeof PERMS)[number];
 export type Perms = Record<Perm, boolean>;
-export const ALL_PERMS: Perms = { stats: true, log: true, people: false, miss: true, open: true, exc: true, fwd: true, vm: true, phone: true, look: true };
+export const ALL_PERMS: Perms = { stats: true, log: true, people: false, miss: true, open: true, hours: true, exc: true, fwd: true, vm: true, phone: true, look: true };
 // Une permission absente ou illisible est fermée. Seule exception : les accès créés avant les
-// chiffres, le journal, la personnalisation et le choix des sonneries les reçoivent, sans ce qui concerne les salariés.
+// chiffres, le journal, la personnalisation et le choix des sonneries les reçoivent, sans ce qui concerne les salariés ; ceux
+// d'avant les horaires les règlent s'ils pouvaient déjà prévoir une fermeture.
 export const readPerms = (v: unknown): Perms => {
-  const x: any = v && typeof v === 'object' && typeof (v as any).open === 'boolean' ? { stats: true, log: true, look: true, phone: true, ...v } : v;
+  const x: any = v && typeof v === 'object' && typeof (v as any).open === 'boolean' ? { stats: true, log: true, look: true, phone: true, hours: (v as any).exc === true, ...v } : v;
   return Object.fromEntries(PERMS.map((k) => [k, x?.[k] === true])) as Perms;
 };
 

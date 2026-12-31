@@ -247,6 +247,15 @@ function exceptions(h: Hor, closed: any) {
   return [...h.hol.map((d) => one(d, '00:00')), ...h.exc.map((x) => one(x.d, x.mode === 'am' ? '12:00' : '00:00'))];
 }
 
+// Écrit un horaire dans Wazo, sans toucher aux périodes réglées là-bas ni à la fermeture en cours.
+// to : nouvelle destination « Fermé » ; absente, celle de Wazo reste.
+export async function writeSchedule(w: WazoService, t: string, h: Hor, closure: ClosureNow | null, to?: unknown) {
+  const id = h.id.slice(1), cur = await w.get<any>(`/confd/1.1/schedules/${id}`, t);
+  const closed = to === undefined ? cur.closed_destination : to, added = closure && String(closure.scheduleId) === id ? closure.added : [];
+  const only = wazoOnly(cur, withoutAdded(cur.exceptional_periods, added), h.wzx);
+  await w.put(`/confd/1.1/schedules/${id}`, { ...cur, name: h.name, timezone: cur.timezone || 'Europe/Paris', closed_destination: closed, open_periods: [...periods(h), ...only.open], exceptional_periods: [...exceptions(h, closed), ...only.exc, ...added], enabled: true }, t);
+}
+
 // Réglages d'une boîte vocale tels que Wazo les attend, à partir de ceux qu'il a déjà.
 function vmBody(cur: any, v: Vm) {
   const mail = v.mail && !!v.email;
@@ -419,11 +428,7 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
     const o = isTemp(h.id) ? null : byId(P.hor, h.id);
     const closedChanged = h.id === planHor && !same(P.plan.closed, D.plan.closed);
     if (o && (closedChanged || !same(o, h))) steps.push({ l: `Horaires ${h.name}`, run: async () => {
-      const id = h.id.slice(1); const cur = await w.get<any>(`/confd/1.1/schedules/${id}`, t);
-      const closed = h.id === planHor ? F(D.plan.closed) : cur.closed_destination;
-      const added = closure && String(closure.scheduleId) === id ? closure.added : [];
-      const only = wazoOnly(cur, withoutAdded(cur.exceptional_periods, added), h.wzx);
-      await w.put(`/confd/1.1/schedules/${id}`, { ...cur, name: h.name, timezone: cur.timezone || 'Europe/Paris', closed_destination: closed, open_periods: [...periods(h), ...only.open], exceptional_periods: [...exceptions(h, closed), ...only.exc, ...added], enabled: true }, t); } });
+      await writeSchedule(w, t, h, closure, h.id === planHor ? F(D.plan.closed) : undefined); } });
     // Le motif d'une fermeture retirée part avec elle : sinon un jour férié ajouté à la même date le reprendrait.
     const others = <T>(m: Record<string, T> = {}) => Object.fromEntries(Object.entries(m).filter(([k]) => !k.startsWith(`${h.id}:`)));
     newMeta.exc = { ...others(newMeta.exc), ...Object.fromEntries(h.exc.map((x) => [`${h.id}:${x.d}`, x.l])) };
