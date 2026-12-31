@@ -8,7 +8,11 @@ import { wall } from './open-state';
 
 const HOUR = 3600_000, DAY = 24 * HOUR;
 export const PERIODS = ['today', 'yesterday', '7d', '30d', '13w'] as const;
-export type Period = (typeof PERIODS)[number];
+export type Period = (typeof PERIODS)[number] | 'custom';
+// Ce que le client a choisi : une durée courante, ou des jours précis (`from` et `to` compris).
+// `h1` et `h2` ne gardent que cette tranche de chaque journée (`h2` exclu, 24:00 pour minuit).
+export interface Span { period: Period; from?: string; to?: string; h1?: string; h2?: string }
+export class BadSpan extends Error {}
 export type Kind = 'ok' | 'vm' | 'no';
 export interface Call {
   id: number; at: number; end: number; out: boolean; kind: Kind;
@@ -28,12 +32,44 @@ const iso = (w: number) => new Date(w).toISOString().slice(0, 10);
 
 // La comparaison porte toujours sur une durée égale, arrêtée à la même heure, et sur les mêmes
 // jours de la semaine pour un jour seul, 7 jours et 13 semaines.
-export function rangeOf(p: Period, now = Date.now()): Range {
-  const w = toWall(now), d0 = Math.floor(w / DAY) * DAY;
+// Jours choisis : la comparaison recule d'un nombre entier de semaines. `since` : premier appel du
+// journal, avant lequel il n'y a rien à lire.
+export function rangeOf(s: Span, now = Date.now(), since = -Infinity): Range {
+  const p = s.period, w = toWall(now), d0 = Math.floor(w / DAY) * DAY;
+  if (p === 'custom') {
+    const a = Date.parse(`${s.from}T00:00:00Z`), b = Math.min(Date.parse(`${s.to}T00:00:00Z`), d0);
+    if (isNaN(a) || isNaN(b)) throw new BadSpan('Indiquez deux dates.');
+    if (a > d0) throw new BadSpan('Choisissez des jours déjà passés.');
+    if (a > b) throw new BadSpan('La date de fin doit suivre la date de début.');
+    const start = Math.min(b, Math.max(a, since === -Infinity ? a : Math.floor(toWall(since) / DAY) * DAY)), end = b === d0 ? w : b + DAY, n = (b - start) / DAY + 1, weeks = Math.ceil(n / 7), at = (x: number) => (x === w ? now : fromWall(x));
+    return { from: at(start), to: at(end), prevFrom: fromWall(start - weeks * 7 * DAY), prevTo: fromWall(end - weeks * 7 * DAY), days: n, versus: `à la même période, ${weeks > 1 ? `${weeks} semaines` : 'une semaine'} avant` };
+  }
   const [first, last, back, days, versus] = p === 'today' ? [d0, w, 7, 1, 'au même moment, une semaine avant'] : p === 'yesterday' ? [d0 - DAY, d0, 7, 1, 'au même moment, une semaine avant']
     : p === '7d' ? [d0 - 6 * DAY, w, 7, 7, 'aux 7 jours précédents'] : p === '30d' ? [d0 - 29 * DAY, w, 30, 30, 'aux 30 jours précédents'] : [d0 - 90 * DAY, w, 91, 91, 'aux 13 semaines précédentes'];
   const at = (x: number) => (x === w ? now : fromWall(x));
   return { from: at(first), to: at(last), prevFrom: fromWall(first - back * DAY), prevTo: fromWall(last - back * DAY), days, versus };
+}
+
+const mins = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+// Tranche horaire en minutes, ou null pour la journée entière.
+export function hoursOf(s: Span): [number, number] | null {
+  if (!s.h1 && !s.h2) return null;
+  const a = mins(s.h1 ?? '00:00'), b = mins(s.h2 ?? '24:00');
+  if (a >= b) throw new BadSpan('L’heure de fin doit suivre l’heure de début.');
+  return a === 0 && b === 1440 ? null : [a, b];
+}
+export function inHours(l: Call[], h: [number, number] | null) {
+  return h ? l.filter((c) => { const m = (toWall(c.at) % DAY) / 60_000; return m >= h[0] && m < h[1]; }) : l;
+}
+const NAMES: Record<Exclude<Period, 'custom'>, string> = { today: 'aujourd’hui', yesterday: 'hier', '7d': '7 jours', '30d': '30 jours', '13w': '13 semaines' };
+const frDay = (d = '') => d.split('-').reverse().join('/');
+export const spanName = (s: Span) => `${s.period === 'custom' ? (s.from === s.to ? `le ${frDay(s.from)}` : `du ${frDay(s.from)} au ${frDay(s.to)}`) : NAMES[s.period]}${hoursOf(s) ? `, de ${s.h1 ?? '00:00'} à ${s.h2 ?? '24:00'}` : ''}`;
+// Découpe d'une longue période pour l'export, du plus récent au plus ancien. On coupe à 4 h du
+// matin : un appel transféré n'est pas compté deux fois.
+export function slices(from: number, to: number, days = 31): [number, number][] {
+  const out: [number, number][] = [];
+  for (let end = to; end > from;) { const a = Math.max(from, fromWall(Math.floor(toWall(end - 1) / DAY) * DAY - (days - 1) * DAY + 4 * HOUR)), start = a < end ? a : from; out.push([start, end]); end = start; }
+  return out;
 }
 
 // ---------- lecture du journal ----------
@@ -89,7 +125,7 @@ type Bucket = { k: string; to: string | null; ok: number; vm: number; no: number
 export function series(l: Call[], r: Range): { unit: 'hour' | 'day' | 'week'; items: Bucket[] } {
   const d0 = Math.floor(toWall(r.from) / DAY) * DAY, unit = r.days === 1 ? 'hour' as const : r.days <= 31 ? 'day' as const : 'week' as const;
   const step = unit === 'hour' ? HOUR : unit === 'day' ? DAY : 7 * DAY, n = unit === 'hour' ? 24 : Math.ceil((r.days * DAY) / step);
-  const items = Array.from({ length: n }, (_, i): Bucket => ({ k: unit === 'hour' ? String(i) : iso(d0 + i * step), to: unit === 'week' ? iso(d0 + i * step + 6 * DAY) : null, ok: 0, vm: 0, no: 0, out: 0 }));
+  const items = Array.from({ length: n }, (_, i): Bucket => ({ k: unit === 'hour' ? String(i) : iso(d0 + i * step), to: unit === 'week' ? iso(Math.min(d0 + i * step + 6 * DAY, d0 + (r.days - 1) * DAY)) : null, ok: 0, vm: 0, no: 0, out: 0 }));
   for (const c of l) { const b = items[Math.floor((toWall(c.at) - d0) / step)]; if (b) b[c.out ? 'out' : c.kind]++; }
   return { unit, items };
 }
@@ -154,9 +190,10 @@ export function filterCalls(l: Call[], f: LogQuery) {
 // Une cellule qui commence par un signe de formule est neutralisée : un nom d'appelant vient de l'extérieur.
 const cell = (v: string | number) => { const s = String(v).replace(/[\r\n]+/g, ' '), x = /^\s*[=+\-@\t]/.test(s) ? `'${s}` : s; return /[";]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
 export const RESULT: Record<Kind, string> = { ok: 'Décroché', vm: 'Messagerie', no: 'Manqué' };
-export function toCsv(l: Call[], people: boolean, lines: Line[]) {
+// `head` : la ligne de titres, au début du fichier seulement.
+export function toCsv(l: Call[], people: boolean, lines: Line[], head = true) {
   const line = lineOf(lines);
-  const head = ['Date', 'Heure', 'Sens', 'Résultat', 'Correspondant', 'Nom affiché', 'Numéro appelé', 'Ligne', 'Attente (s)', 'Conversation (s)', ...(people ? ['Salarié'] : [])];
+  const titles = ['Date', 'Heure', 'Sens', 'Résultat', 'Correspondant', 'Nom affiché', 'Numéro appelé', 'Ligne', 'Attente (s)', 'Conversation (s)', ...(people ? ['Salarié'] : [])];
   const rows = l.map((c) => { const w = new Date(toWall(c.at)).toISOString(); return [w.slice(0, 10), w.slice(11, 16), c.out ? 'Sortant' : 'Entrant', c.out && c.kind !== 'ok' ? 'Sans réponse' : RESULT[c.kind], c.num ? tidyNum(c.num) : 'Masqué', c.name, line(c.did).num, line(c.did).label, c.wait ?? '', c.kind === 'ok' ? c.talk : '', ...(people ? [c.who] : [])]; });
-  return `\uFEFF${[head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n')}\r\n`;
+  return (head ? '\uFEFF' : '') + (head ? [titles, ...rows] : rows).map((r) => `${r.map(cell).join(';')}\r\n`).join('');
 }

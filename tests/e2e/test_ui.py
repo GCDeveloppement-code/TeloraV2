@@ -63,8 +63,26 @@ def info_et_espace(b, pg, sub, shot):
     got = e.locator('.esp-t tbody tr').all_inner_texts(); check(len(got) > 0 and all('Manqué' in t for t in got), 'journal filtré sur les appels manqués')
     with e.expect_download() as d: e.get_by_role('button', name='Exporter').click()
     csv = open(d.value.path(), encoding='utf-8-sig').read(); check(csv.count('\n') > 1 and 'Dr Morin' not in csv, 'export du journal, sans nom de salarié'); snap('espace_appels')
-    go('Numéros et files'); e.wait_for_selector('.esp-t tbody tr'); check('Accueil' in e.inner_text('main'), 'chiffres par numéro et par file'); snap('espace_numeros')
-    go('À rappeler'); e.wait_for_selector('.esp-l > li'); check(e.locator('.esp-l a[href^="tel:"]').count() > 0, 'appels à rappeler, avec leur bouton'); snap('espace_rappeler')
+    # Jours et heures choisis : le journal, son export et les numéros suivent ; tout le journal peut sortir.
+    first = lambda s: int(re.sub(r'\D', '', re.split('appel', s)[0]) or 0)
+    e.get_by_role('button', name='Tous', exact=True).click(); e.get_by_label('Résultat').select_option('')
+    jour = lambda n: (date.today() - timedelta(days=n)).isoformat()
+    def choisir(a, z, de='00:00', a_='24:00'):
+        e.locator('.esp-pk').click(); f = e.locator('.esp-pf'); f.get_by_label('Du').fill(a); f.get_by_label('Au').fill(z); f.get_by_label('Chaque jour, de').select_option(de); f.get_by_label('Chaque jour, jusqu’à').select_option(a_)
+        check(f.evaluate('x => x.offsetHeight') < 120, 'choix des dates sur une seule ligne'); snap('espace_choix_dates'); f.get_by_role('button', name='Afficher').click(); e.wait_for_timeout(900)
+    choisir(jour(150), jour(10), '09:00', '12:30'); check('9 h à 12 h 30' in e.locator('.esp-pk').inner_text() and wide(), 'dates et heures choisies affichées'); snap('espace_dates')
+    with e.expect_download() as d: e.get_by_role('button', name='Exporter').click()
+    rows = open(d.value.path(), encoding='utf-8-sig').read().strip().split('\n')[1:]
+    check(len(rows) == first(e.locator('.esp-card h2').first.inner_text()) > 1000 and all(jour(150) <= r[:10] <= jour(10) and '09:00' <= r[11:16] < '12:30' for r in rows), f'export des dates et heures choisies, au complet ({len(rows)} appels)')
+    e.get_by_label('Chercher un numéro ou un nom').fill('zzzz'); e.get_by_text('Aucun appel.').wait_for(); e.get_by_label('Chercher un numéro ou un nom').fill('')
+    go('Numéros et files'); e.wait_for_selector('.esp-t tbody tr'); check('Accueil' in e.inner_text('main'), 'chiffres par numéro et par file'); check('9 h à 12 h 30' in e.locator('.esp-pk').inner_text(), 'mêmes dates et heures sur Numéros et files'); snap('espace_numeros')
+    with e.expect_download() as d: e.get_by_role('button', name='Exporter les numéros').click()
+    nums = open(d.value.path(), encoding='utf-8-sig').read().strip().split('\n'); check(len(nums) == e.locator('.esp-card').first.locator('tbody tr').count() + 1 and nums[0].startswith('Numéro;'), f'export des numéros : {d.value.suggested_filename}')
+    with e.expect_download() as d: e.get_by_role('button', name='Exporter les files').click()
+    check(open(d.value.path(), encoding='utf-8-sig').read().startswith('File;'), 'export des files')
+    e.get_by_label('Chercher un numéro ou une file').fill('+33 2 41 87 30 12'); check(e.locator('.esp-card').first.locator('tbody tr').count() == 1 and 'Aucune file' in e.inner_text('main'), 'recherche d’un numéro écrit autrement'); snap('espace_recherche')
+    e.locator('.esp-pb').get_by_role('button', name='7 jours').click(); e.wait_for_timeout(500); check('Choisir' in e.locator('.esp-pk').inner_text(), 'retour à une période courante')
+    go('À rappeler'); e.wait_for_selector('.esp-l > li'); check(e.locator('.esp-l a[href^="tel:"]').count() > 0, 'appels à rappeler, avec leur bouton'); e.get_by_label('Chercher un numéro ou un nom').fill('zzzz'); check('Aucun appel ne correspond' in e.inner_text('main'), 'recherche dans les appels à rappeler'); e.get_by_label('Chercher un numéro ou un nom').fill(''); snap('espace_rappeler')
 
     # Personnaliser : nom et logo, blocs déplacés et masqués, design ; tout revient après rechargement.
     go('Personnaliser'); bl = lambda t: e.locator('.esp-bl li', has_text=t)
@@ -97,7 +115,7 @@ def info_et_espace(b, pg, sub, shot):
     close.click(); e.locator('dialog[open]').get_by_role('button', name='Fermer').click(); e.get_by_role('button', name='Rouvrir maintenant').wait_for(); snap('espace_ferme')
     e.get_by_role('button', name='Rouvrir maintenant').click(); close.wait_for(); check(True, 'fermer puis rouvrir'); go('Vue d’ensemble'); e.wait_for_selector('.ovc')
     e.get_by_role('button', name='Passer en mode nuit').click(); e.wait_for_timeout(700); snap('espace_nuit')
-    e.set_viewport_size({'width': 360, 'height': 780}); e.wait_for_timeout(400); check(wide(), 'espace client sur téléphone : rien ne dépasse'); snap('espace_mobile')
+    e.set_viewport_size({'width': 360, 'height': 780}); e.wait_for_timeout(400); check(wide(), 'espace client sur téléphone : rien ne dépasse'); snap('espace_mobile'); e.locator('.esp-pk').click(); check(wide(), 'choix des dates sur téléphone : rien ne dépasse'); snap('espace_mobile_dates'); e.keyboard.press('Escape'); check(e.locator('.esp-pf').count() == 0, 'Échap ferme le choix des dates')
     e.get_by_role('button', name='Affichage et accessibilité').click(); e.get_by_role('button', name='Très grand').click(); e.get_by_role('switch', name='Contraste renforcé').click(); e.wait_for_timeout(300); check(e.evaluate("(() => { const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect(); return d.scrollWidth <= d.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth + 1 })()"), 'panneau d’accessibilité entier en très grand sur téléphone'); e.screenshot(path=os.path.join(SHOTS, 'espace_affichage.png')); e.keyboard.press('Escape'); e.wait_for_timeout(300)
     check(wide(), 'espace client en très grand sur téléphone : rien ne dépasse'); snap('espace_mobile_grand')
     e.reload(); e.wait_for_selector('.ovc'); check(True, 'la session survit au rechargement')
