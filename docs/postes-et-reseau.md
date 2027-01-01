@@ -128,7 +128,8 @@ Suisse, Monaco, outre-mer), l'heure d'été et un serveur de temps.
     seulement les postes dont le réglage n'est pas le bon (ancien poste, marque
     découverte depuis, fuseau changé). Jamais en journée : une resynchronisation
     peut couper un appel. Elle se désactive et change d'heure dans Admin, Postes
-    (`TELORA_CLOCK_NIGHTLY=0` la désactive aussi tant que rien n'est réglé dans Admin).
+    (`TELORA_CLOCK_NIGHTLY=0` la désactive aussi tant que rien n'est réglé dans Admin) ;
+  - un poste qui n'a pas relu son heure est compté en échec et renvoyé la nuit suivante.
 - Un ancien poste sans configuration propre en reçoit une qui ne contient que
   l'heure : son mot de passe d'administration ne change pas (il reste celui du
   modèle commun, la fiche du poste le signale toujours).

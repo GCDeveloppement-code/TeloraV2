@@ -17,7 +17,7 @@ function setup() {
   const clients = { get: async (_u, id) => rows[id] };
   const prisma = { client: {
     update: async ({ where, data }) => { rows[where.id].meta = data.meta; return rows[where.id]; },
-    findMany: async () => Object.values(rows),
+    findMany: async () => Object.values(rows), findUnique: async ({ where }) => rows[where.id],
   } };
   const audit = { log: async (e) => log.push(e) };
   const clock = new ClockService(prisma, f.wazo, audit, clients);
@@ -164,4 +164,30 @@ test('tâche de nuit : vers 3 h à Paris, une fois, seulement les postes à corr
   assert.equal(await clock.nightly(new Date('2026-12-15T02:15:00Z')), null, 'une seule fois par nuit');
   assert.equal(await clock.nightly(new Date('2026-12-16T02:05:00Z')), 0, 'la nuit suivante, rien à corriger');
   assert.equal(f.syncs.length, 2, 'aucune resynchronisation inutile');
+});
+
+test('un poste qui ne relit pas son heure est compté en échec, puis renvoyé la nuit suivante', async () => {
+  const { f, clock, log, rows } = setup(); const B = 'b'.repeat(32);
+  const call = f.wazo.call, get = f.wazo.get; let down = true, tries = 0;
+  const cut = (p) => { if (down && p.endsWith(`${B}/synchronize`)) { tries++; throw new Error('503'); } };
+  f.wazo.call = async (m, p, o) => { cut(p); return call.call(f.wazo, m, p, o); };
+  f.wazo.get = async (p, t) => { cut(p); return get.call(f.wazo, p, t); };
+  assert.equal(await clock.nightly(new Date('2026-12-15T02:05:00Z')), 1, 'seul le poste qui a relu est compté corrigé');
+  const l = log.find((x) => x.clientId === 'c2' && x.action === 'Heure des postes corrigée (nuit)');
+  assert.equal(l.ok, false); assert.deepEqual(l.after, { postes: 1, corriges: 0, dejaBons: 0, echecs: 1 });
+  assert.equal(tries, 2, 'un second essai la même nuit');
+  assert.deepEqual(rows.c2.meta, { timezone: 'America/Martinique', sites: ['x'], pendingSync: [B] });
+  assert.deepEqual(f.syncs, [A]);
+  down = false;
+  await clock.nightly(new Date('2026-12-16T02:05:00Z'));
+  assert.deepEqual(f.syncs, [A, B], 'renvoyé la nuit suivante, l’autre poste n’est pas dérangé');
+  assert.equal(rows.c2.meta.pendingSync, undefined);
+  await clock.nightly(new Date('2026-12-17T02:05:00Z')); assert.equal(f.syncs.length, 2);
+});
+
+test('remise à l’heure demandée : l’échec est annoncé et le poste attend la nuit', async () => {
+  const { f, clock, rows } = setup(); const get = f.wazo.get;
+  f.wazo.get = async (p, t) => { if (p.endsWith('/synchronize')) throw new Error('503'); return get.call(f.wazo, p, t); };
+  assert.deepEqual(await clock.applyClient(GC, 'c1', ''), { zone: 'Europe/Paris', postes: 1, corriges: 0, dejaBons: 0, echecs: 1 });
+  assert.deepEqual(rows.c1.meta.pendingSync, [A]);
 });

@@ -62,18 +62,32 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
   }
 
   // Tous les postes d'un client. sync : 'all' (bouton, on remet tout le monde à l'heure)
-  // ou 'changed' (tâche de nuit, seulement ceux qui ont changé).
+  // ou 'changed' (tâche de nuit, seulement ceux qui ont changé). ko : réglage écrit, mais le poste
+  // ne l'a pas relu. La nuit suivante il serait vu comme déjà bon : l'appelant le met en attente.
   private async applyTenant(t: string, zone: Zone, sync: 'all' | 'changed') {
+    const ko: string[] = [];
     const r = { postes: 0, corriges: 0, dejaBons: 0, echecs: 0 };
     for (const d of await this.devices(t)) {
       let res: Result;
       try { res = await this.applyDevice(t, zone, d); }
       catch (e) { r.echecs++; this.log.warn(`Poste ${d.mac ?? d.id} : ${(e as Error).message}`); continue; }
       if (res === 'skipped') continue;
-      r.postes++; if (res === 'written') r.corriges++; else r.dejaBons++;
-      if (sync === 'all' || res === 'written') await this.sync(t, d.id).catch(() => undefined);
+      r.postes++;
+      if (sync === 'all' || res === 'written') {
+        try { await this.sync(t, d.id); }
+        catch (e) { r.echecs++; ko.push(d.id); this.log.warn(`Poste ${d.mac ?? d.id}, heure non relue : ${(e as Error).message}`); continue; }
+      }
+      if (res === 'written') r.corriges++; else r.dejaBons++;
     }
-    return r;
+    return { r, ko };
+  }
+  // Ajoute des postes à ceux que la tâche de nuit doit renvoyer (voir pending). Rend le meta à jour.
+  private async later(clientId: string, ids: string[]) {
+    const meta = ((await this.prisma.client.findUnique({ where: { id: clientId }, select: { meta: true } }))?.meta ?? {}) as Record<string, unknown>;
+    const cur = Array.isArray(meta.pendingSync) ? meta.pendingSync.map(String) : [];
+    const next = { ...meta, pendingSync: cur.includes('*') ? cur : [...new Set([...cur, ...ids])] };
+    await this.prisma.client.update({ where: { id: clientId }, data: { meta: next } as any });
+    return next;
   }
 
   private async ctx(user: AuthUser, id: string) {
@@ -94,7 +108,9 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
   // Bouton « Mettre les postes à l'heure » : rattrapage des postes déjà installés.
   async applyClient(user: AuthUser, id: string, ip: string) {
     const x = await this.ctx(user, id);
-    const r = await this.trace(user, x.id, ip, 'Heure des postes appliquée', `${x.zone.l} (${x.zone.id}), serveur de temps ${ntpServer()}`, () => this.applyTenant(x.t, x.zone, 'all'));
+    const r = await this.trace(user, x.id, ip, 'Heure des postes appliquée', `${x.zone.l} (${x.zone.id}), serveur de temps ${ntpServer()}`, async () => {
+      const a = await this.applyTenant(x.t, x.zone, 'all'); if (a.ko.length) await this.later(x.id, a.ko); return a.r;
+    });
     return { zone: x.zone.id, ...r };
   }
 
@@ -130,12 +146,15 @@ export class ClockService implements OnModuleInit, OnModuleDestroy {
     let total = 0;
     for (const c of clients) {
       const zone = zoneOf(c.meta);
-      const r = await this.applyTenant(c.wazoTenantUuid, zone, 'changed').catch((e) => { this.log.warn(`Client ${c.id} : ${(e as Error).message}`); return null; });
+      const a = await this.applyTenant(c.wazoTenantUuid, zone, 'changed').catch((e) => { this.log.warn(`Client ${c.id} : ${(e as Error).message}`); return null; });
+      const r = a?.r;
       if (r && (r.corriges || r.echecs)) {
         total += r.corriges;
         await this.audit.log({ actorId: null, actorName: SYSTEM, action: 'Heure des postes corrigée (nuit)', target: `${zone.l} (${zone.id})`, clientId: c.id, ok: r.echecs === 0, after: r });
       }
-      await this.pending(c).catch((e) => this.log.warn(`Client ${c.id}, réglages en attente : ${(e as Error).message}`));
+      // Un nouvel essai part tout de suite ; s'il échoue encore, le poste attend la nuit suivante.
+      const meta = a?.ko.length ? await this.later(c.id, a.ko).catch((e) => { this.log.warn(`Client ${c.id} : ${(e as Error).message}`); return c.meta; }) : c.meta;
+      await this.pending({ ...c, meta }).catch((e) => this.log.warn(`Client ${c.id}, réglages en attente : ${(e as Error).message}`));
     }
     if (total) this.log.log(`${total} poste(s) remis à l'heure`);
     return total;
