@@ -106,6 +106,17 @@ test('boîte neuve : code non demandé, sauf si on l’active ; boîte en place 
   assert.deepEqual(asked(await publish(cfg([own]), cfg([{ ...own, maxm: 200 }]))), [true]);
 });
 
+test('boîte partagée neuve : les réglages faits avant la première publication partent à sa création', async () => {
+  const grp = (o) => box({ id: 'new-v-1', kind: 'grp', ext: '8600', ...o });
+  const made = async (o) => { const { calls } = await publish(cfg([]), cfg([grp(o)])); assert.equal(calls.length, 1, 'un seul appel'); return calls[0][2]; };
+  assert.deepEqual(await made({}), { name: 'Accueil', number: '8600', context: 'ctx', language: 'fr_FR', email: null, attach_audio: false, delete_messages: false, ask_password: false });
+  const b = await made({ email: 'accueil@arcades.fr', del: true, maxm: 200, lang: 'en_US' });
+  assert.deepEqual([b.email, b.attach_audio, b.delete_messages, b.max_messages, b.language], ['accueil@arcades.fr', true, true, 200, 'en_US']);
+  const c = await made({ email: 'accueil@arcades.fr', attach: false, del: true, maxm: 0 });
+  assert.deepEqual([c.attach_audio, c.delete_messages, c.max_messages], [false, false, null], 'sans pièce jointe, le message n’est pas supprimé ; 0 : sans limite');
+  assert.match((await made({ ext: '' })).number, /^8\d{3}$/);
+});
+
 test('messagerie coupée : la boîte de la personne est retirée, pas une autre', async () => {
   const own = box({ id: 'v7' }), other = { ...box({ id: 'v8' }), kind: 'grp' };
   const { calls } = await publish(cfg([own, other]), cfg([other]));

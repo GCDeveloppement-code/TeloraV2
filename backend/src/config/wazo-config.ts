@@ -284,7 +284,9 @@ export function planSteps(w: WazoService, P: Config, D: Config, ctx: Ctx, meta: 
 
   // 1. Créations (sans les liens, qui peuvent viser des éléments pas encore créés)
   for (const v of D.vm) if (isTemp(v.id) && v.kind === 'grp') steps.push({ l: `Création de la boîte vocale ${v.name}`, run: async () => {
-    const r = await w.post<any>('/confd/1.1/voicemails', { name: v.name, number: DIGITS(v.ext) || String(8000 + Math.floor(Math.random() * 999)), context: ctx.context, language: 'fr_FR', email: v.mail && v.email ? v.email : null, attach_audio: v.mail && !!v.email, ask_password: !!v.ask }, t); ids.set(v.id, `v${r.id}`); } });
+    const body = vmBody({ number: String(8000 + Math.floor(Math.random() * 999)), context: ctx.context, language: 'fr_FR', attach_audio: false }, { ...v, ask: !!v.ask });
+    if (v.maxm === undefined) delete body.max_messages; // pas touché : valeur par défaut de Wazo
+    const r = await w.post<any>('/confd/1.1/voicemails', body, t); ids.set(v.id, `v${r.id}`); } });
   for (const g of D.grp) if (isTemp(g.id)) steps.push({ l: `Création du groupe ${g.name}`, run: async () => {
     const r = await w.post<any>('/confd/1.1/groups', { label: g.name, ring_strategy: GRP_STRAT[g.strat] ?? 'all', timeout: g.ring }, t); ids.set(g.id, `g${r.id}`);
     if (g.ext) { const e = await claimExten(w, t, ctx.context, 'group', g.ext); await w.put(`/confd/1.1/groups/${r.uuid}/extensions/${e.id}`, {}, t); } } });
